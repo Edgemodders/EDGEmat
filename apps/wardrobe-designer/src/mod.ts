@@ -128,6 +128,11 @@ const status = ui.text("Waiting for V to be in the world...", { tone: "dim" });
 const NoPick = "Pick a piece of clothing V wears";
 const slotSelect = ui.select("Clothing", [], { placeholder: "Reading what V wears...", value: "", disabled: true, onChange: (slot) => void pickSlot(slot) });
 const picked = ui.text("Pick a piece of clothing V wears.", { tone: "dim" });
+/**
+ * Under the dropdown as well as in the title bar (the owner, 2026-11-28, did not find the title bar's
+ * icon). The list follows V's clothes by itself every few seconds; this reads them at once.
+ */
+const refreshButton = ui.button("Refresh the list", () => void (busy ? undefined : readWorn()), { variant: "ghost" });
 let words = "";
 const wordsInput = ui.input({ label: "How should it look?", placeholder: "red leather, yellow denim...", onChange: (v) => (words = v), onSubmit: (v) => { words = v; void restyle(); } });
 const restyleButton = ui.button("Restyle", () => void restyle(), { disabled: true });
@@ -222,6 +227,7 @@ function mainView() {
     status,
     ...(busy ? [working] : []),
     slotSelect,
+    ui.row(refreshButton),
     picked,
     wordsInput,
     ui.row(restyleButton, restoreButton, patternsButton),
@@ -234,10 +240,16 @@ function mainView() {
   ];
 }
 
+/**
+ * The window is made once and kept. When the player closes it, REDnode keeps it as it is, a set() still
+ * changes it, and the app's key (F11 in the owner's test) shows it again without telling the app: the
+ * window's `closed` turns false. The test of 2026-11-28 found the list stale after a close and F11, since
+ * the app had dropped the window on close and so stopped watching V's clothes for good.
+ */
 function show(next: View, children: UiNode<any>[]): void {
   view = next;
   const titleButtons = next === "main" ? mainTitleButtons() : [];
-  if (mainWindow && !mainWindow.closed) return mainWindow.set({ title: Titles[next], titleButtons, children });
+  if (mainWindow) return mainWindow.set({ title: Titles[next], titleButtons, children });
   mainWindow = ui.window({
     id: "main",
     title: Titles[next],
@@ -246,16 +258,12 @@ function show(next: View, children: UiNode<any>[]): void {
     x: 40,
     titleButtons,
     children,
-    onClose: () => {
-      mainWindow = undefined;
-      view = undefined;
-    },
   });
 }
 
 /**
- * The main view, made again (its item buttons follow what V wears). Only while it shows, unless
- * `force`: not over the keys view, and not again after the player closed the window.
+ * The main view, made again (its item buttons follow what V wears). Only while it is the view, unless
+ * `force`: not over the keys view. A window the player closed takes it too and stays closed.
  */
 function openMain(force = false): void {
   if (view !== "main" && !force) return;
@@ -281,6 +289,7 @@ const setBusy = (on: boolean) => {
   restyleButton.set({ disabled: on || !current });
   restoreButton.set({ disabled: on || !current || !readState().restyles[current.item.id] });
   slotSelect.set({ disabled: on || !worn.some((w) => w.item) });
+  refreshButton.set({ disabled: on });
   shapeButtons();
   if (on === was) return;
   clearInterval(workTimer);

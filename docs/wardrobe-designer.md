@@ -34,7 +34,7 @@ Not needed: Cyber Engine Tweaks, ArchiveXL, TweakXL, WolvenKit.
 | Restyle it again | It builds on the first: "make it glossier" keeps the red |
 | **Restore** | The item goes back to the game's own look |
 | While it works | A bar under the status line moves, the time so far counts up, and its label says what the step usually takes. While Tripo makes a model, the bar fills with Tripo's percentage |
-| Change V's clothes | **Clothing** follows within a few seconds. The refresh icon in the title bar reads it at once. The piece you picked stays picked while V still wears it |
+| Change V's clothes | **Clothing** follows within a few seconds, also after you close the window and show it again with the app's key. **Refresh the list**, under **Clothing**, reads it at once (the refresh icon in the title bar does the same). The piece you picked stays picked while V still wears it |
 
 What words do:
 
