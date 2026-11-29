@@ -336,7 +336,7 @@ async function viewIn3D(target: { mesh: string; appearance?: string } | undefine
   }
   if (typeof api?.openMesh === "function") return void (await api.openMesh(target.mesh, target.appearance ? { appearance: target.appearance } : undefined));
   // A project's copy opens as the file; a game mesh through REDcode's game files.
-  const uri =isFilePath(target.mesh) ? vscode.Uri.file(target.mesh) : vscode.Uri.from({ scheme: "redcode-game", path: "/" + target.mesh.replace(/\\/g, "/") });
+  const uri = isFilePath(target.mesh) ? vscode.Uri.file(target.mesh) : vscode.Uri.from({ scheme: "redcode-game", path: "/" + target.mesh.replace(/\\/g, "/") });
   await vscode.commands.executeCommand("vscode.openWith", uri, "redcode.cr2w");
   if (target.appearance) vscode.window.setStatusBarMessage(`$(eye) EDGEmat: pick the look "${target.appearance}" in the 3D view`, 15000);
 }
