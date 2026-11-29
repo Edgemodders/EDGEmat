@@ -44,9 +44,11 @@ function pickGameMaterial(l: GameMaterialList, material: string): Promise<Materi
   const show = (value: string) => {
     const found = searchGameMaterials(l, value, Infinity);
     const matches = found.map((m): MaterialItem => ({ label: m.name, description: [m.glass ? "glass" : "", m.glow ? "glows" : "", file(m.base)].filter(Boolean).join(" · "), detail: m.path, mi: m.path, alwaysShow: true }));
-    qp.items = [byPath, ...matches, ...(found.length ? [] : [{ label: `No game material matches "${value.trim()}"`, description: "try fewer words, or a game path", alwaysShow: true }])];
-    // New items make the first one active, the path box; after a search, Enter takes the first match.
-    if (value.trim() && matches.length) qp.activeItems = [matches[0]];
+    // New items make the first one active, so after a search with matches the first match comes first and the
+    // path box last: Enter takes the first match. Setting activeItems after the items left a gap of 15 to
+    // 30 ms after each key where the path box was active (EDGEweb's scripted run, 2026-11-28).
+    const none = { label: `No game material matches "${value.trim()}"`, description: "try fewer words, or a game path", alwaysShow: true };
+    qp.items = value.trim() && matches.length ? [...matches, byPath] : [byPath, ...matches, ...(found.length ? [] : [none])];
   };
   show("");
   qp.onDidChangeValue(show);
