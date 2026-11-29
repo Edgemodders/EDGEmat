@@ -18,6 +18,7 @@ How to keep it (the same way as [REDnode's](https://edgemodders.github.io/REDnod
 
 **Changed**
 
+- **View in 3D** on a look row opens REDcode's 3D view on that look, and switches an open view to it, instead of the mesh's first look (with REDcode's `openMesh`, REDcode #38, after REDcode 0.10.16). An older REDcode still opens the first look, and the status bar names the look to pick.
 - Every EDGEmat message starts with **EDGEmat:**, so it is not taken for another tool's (EDGEfab has a Desk and an Add to Project too). After **Add to Project**, **Use a Game Surface...** or **Use a Game Material...** on a project's mesh, the message has **Reveal in REDcode**, which selects the mesh or the new `.mi` in REDcode's Project view (REDcode 0.10.10 or later).
 
 **Other**

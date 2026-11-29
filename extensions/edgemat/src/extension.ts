@@ -30,6 +30,12 @@ interface REDcodeApi {
   packAndTry?(): Promise<"hot" | "installed" | undefined>;
   /** Selects a file of the open project in REDcode's Project view; false when it is not there. Since REDcode 0.10.10. */
   revealInProject?(file: string): Promise<boolean>;
+  /**
+   * Opens a mesh's 3D view on a look (matched without case; the first look when it has none of that name),
+   * or brings its open tab forward on that look. `path`: a game path or a file on disk. REDcode #38, after
+   * REDcode 0.10.16 (on its main 2026-11-28, not released yet).
+   */
+  openMesh?(path: string, options?: { appearance?: string }): Promise<unknown>;
 }
 
 /** The part of EDGEdeck's API (version 1) EDGEmat uses. */
@@ -308,8 +314,9 @@ async function finishProjectOpen(context: vscode.ExtensionContext): Promise<void
 }
 
 /**
- * Opens a mesh in REDcode's 3D view, which asks EDGEmat for its materials (renderMaterials below).
- * REDcode opens it at the mesh's first look; the look to pick is shown in the status bar.
+ * Opens a mesh in REDcode's 3D view, which asks EDGEmat for its materials (renderMaterials below), on the
+ * look asked for through REDcode's openMesh (REDcode #38). An older REDcode opens it at the mesh's first
+ * look, so the look to pick is shown in the status bar.
  */
 async function viewIn3D(target: { mesh: string; appearance?: string } | undefined): Promise<void> {
   if (!target) return;
@@ -327,8 +334,9 @@ async function viewIn3D(target: { mesh: string; appearance?: string } | undefine
     if (pick) await vscode.commands.executeCommand("redcode.restartBridge");
     return;
   }
+  if (typeof api?.openMesh === "function") return void (await api.openMesh(target.mesh, target.appearance ? { appearance: target.appearance } : undefined));
   // A project's copy opens as the file; a game mesh through REDcode's game files.
-  const uri = isFilePath(target.mesh) ? vscode.Uri.file(target.mesh) : vscode.Uri.from({ scheme: "redcode-game", path: "/" + target.mesh.replace(/\\/g, "/") });
+  const uri =isFilePath(target.mesh) ? vscode.Uri.file(target.mesh) : vscode.Uri.from({ scheme: "redcode-game", path: "/" + target.mesh.replace(/\\/g, "/") });
   await vscode.commands.executeCommand("vscode.openWith", uri, "redcode.cr2w");
   if (target.appearance) vscode.window.setStatusBarMessage(`$(eye) EDGEmat: pick the look "${target.appearance}" in the 3D view`, 15000);
 }
