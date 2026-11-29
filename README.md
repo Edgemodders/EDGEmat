@@ -24,10 +24,20 @@ It edits multilayered materials (`.mlsetup`, `.mltemplate`, `.mlmask`) first, th
 | Path | Contents |
 |---|---|
 | `extensions/edgemat` | The VS Code extension. `src/core` is everything that is not UI, with no VS Code imports |
-| `packages/edgemat-mcp` | The MCP server, bundling the extension's core |
+| `packages/edgemat-mcp` | The MCP server, bundling the extension's core (`@edgemodders/edgemat-mcp` on npm) |
+| `packages/edgemat-core` | The core as a package for other tools (`@edgemodders/edgemat-core` on npm) |
+| `apps/wardrobe-designer` | Wardrobe Designer, a REDnode app for players, released on its own ([its page](docs/wardrobe-designer.md)) |
 | `docs/` | Documentation site: the progress log, the changelog, the tests, the design, the behavior spec, dev setup |
-| `nexus/` | The Nexus Mods page source (not posted yet) |
-| `tools/brand/` | Renders the banner, icon and badges; `activity.svg` is the activity bar icon |
+| `nexus/` | The Nexus Mods page source ([mod 35422](https://www.nexusmods.com/cyberpunk2077/mods/35422)) |
+| `tools/` | Release steps (`release/`) and the banner, icon and badges (`brand/`) |
+
+## For other tools
+
+| Use | How |
+|---|---|
+| From a VS Code extension | `vscode.extensions.getExtension("edgemodders.edgemat")`, activated, exports `EDGEmatApi` ([`src/api.ts`](extensions/edgemat/src/api.ts); `apiVersion` 1): `renderMaterials` for a 3D view, `onDidChangeMaterials`, `materialsFromModel`, and a prop's parts (`parts`, `usePartSurface`, `usePartMaterial`, `partBackToModel`). REDcode's 3D view and EDGEfab use it. The old type name `EdgematApi` is a deprecated alias |
+| From Node, without VS Code | `@edgemodders/edgemat-core`: the same core the extension runs, on a REDbridge it starts (`BridgeClient`) or one your tool already has (`bridgeOver`, which forwards each call). Before 1.0, a change to an export's request or result is at least a minor version, named in the changelog |
+| From an assistant | `@edgemodders/edgemat-mcp`, the MCP server; the extension's **Connect an Assistant (MCP)...** sets it up |
 
 ## Prior art
 
