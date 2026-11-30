@@ -47,7 +47,9 @@ function pickGameMaterial(l: GameMaterialList, material: string): Promise<Materi
     // New items make the first one active, so after a search with matches the first match comes first and the
     // path box last: Enter takes the first match. Setting activeItems after the items left a gap of 15 to
     // 30 ms after each key where the path box was active (EDGEweb's scripted run, 2026-11-28).
-    const none = { label: `No game material matches "${value.trim()}"`, description: "try fewer words, or a game path", alwaysShow: true };
+    // The typed words stay out of the no-match row's label: the quick pick puts rows whose label matches the
+    // text first, which put this row above the path box (EDGEweb's scripted run, 2026-11-29).
+    const none = { label: "$(circle-slash) Nothing found", description: `for "${value.trim()}": try fewer words, or a game path`, alwaysShow: true };
     qp.items = value.trim() && matches.length ? [...matches, byPath] : [byPath, ...matches, ...(found.length ? [] : [none])];
   };
   show("");
