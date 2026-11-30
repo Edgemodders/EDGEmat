@@ -132,6 +132,14 @@ try {
   const lights = isPng(shoeMaps.dec_lights?.baseColor) ? PNG.sync.read(Buffer.from(shoeMaps.dec_lights.baseColor)).data : undefined;
   check(isPng(shoeMaps.red_yellow_graphic?.baseColor) && shoeMaps.red_yellow_graphic.fidelity === "approximate" && lights?.[0] === 255 && lights?.[1] === 187 && lights?.[2] === 0,
     `sneakers in ${Date.now() - t2} ms: the layered material's color map; dec_lights in its glow's amber`);
+  // Shine: the sneakers' eyelets are metal and their leather panels glossier than the canvas (seen 2026-11-30).
+  {
+    const grey = (u) => { const p = PNG.sync.read(Buffer.from(u)); let s = 0, hi = 0; for (let i = 0; i < p.data.length; i += 4) { s += p.data[i]; hi = Math.max(hi, p.data[i]); } return { avg: s / (p.data.length / 4) / 255, hi: hi / 255 }; };
+    const r = shoeMaps.red_yellow_graphic;
+    const rough = isPng(r?.roughness) ? grey(r.roughness) : undefined, metal = isPng(r?.metalness) ? grey(r.metalness) : undefined;
+    check(!!rough && rough.avg > 0.4 && rough.avg < 0.9 && !!metal && metal.hi > 0.9 && metal.avg < 0.1 && !shoeMaps.dec_lights?.roughness,
+      `sneakers' shine: roughness avg ${rough?.avg.toFixed(2)}, metal up to ${metal?.hi.toFixed(2)} (the eyelets), avg ${metal?.avg.toFixed(2)}; dec_lights sends none`);
+  }
   t2 = Date.now();
   const jacketMaps = await core.renderMaterials(bridge, lib, cache, { mesh: jacketPath, appearance: "default" });
   check(Object.keys(jacketMaps).length === 5 && isPng(jacketMaps.bags?.baseColor) && isPng(jacketMaps.decals?.baseColor),

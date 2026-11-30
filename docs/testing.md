@@ -55,6 +55,7 @@ Last updated 2026-10-26.
 | [View in 3D follows a part's change](#view-in-3d-follows-a-parts-change) | By hand, F5 or Ctrl+F5, with REDcode | The fix after 0.3.3 | 2026-11-22 | **Passed** (owner, all 6 steps; step 6 failed first and was fixed the same day: New Material Here now refreshes the Desk's copy). Built 2026-11-19 |
 | [Shared keys](#shared-keys) | By hand, F5 "Run EDGEmat with REDcode main", REDbridge 0.18.0, then Claude Code | #18, before 0.3.4 | 2026-11-22 | **Passed** (owner, all 7 steps; step 7, Don't Allow, added and run the same day). Built 2026-11-22. The key store client was checked against REDbridge 0.18.0 the same day (each service's `keys.info`; `keys.get`; REDbridge 0.12.1 gives the "needs 0.18.0" words; a wrong exe gives words, not a hang) |
 | [Glow and tint in the 3D view](#glow-and-tint-in-the-3d-view) | By hand, F5 or Ctrl+F5, with REDcode | After 0.3.3, before 0.3.4 | 2026-11-22 | **Passed** (owner, all 4 steps). Built 2026-11-22. Checked outside the game the same day: z emissive blue on a scratch copy of EDGEmat_PropParts draws (0, 138, 255); the smoke test's sneakers draw `dec_lights` amber (255, 187, 0) |
+| [Shine in the 3D view](#shine-in-the-3d-view) | By hand, Ctrl+F5, with REDcode 0.10.15 or later | Before 0.3.5 | | **Not run yet.** Built 2026-11-30: roughness and metal maps sent with the colors. `npm run shine-check` and the smoke test pass |
 | [The Desk's edits in the 3D view](#the-desks-edits-in-the-3d-view) | By hand, F5 or Ctrl+F5, with REDcode | #17, before 0.3.4 | 2026-11-22 | **Passed** (owner, all 8 steps). Built 2026-11-21. The no-library half of #17 is in the smoke test (passed 2026-11-21) |
 | [Normal check](#normal-check) | From `npm run normal-check`, then in the game | #11, before Wardrobe Designer 0.1.0 | 2026-11-15 | **Done: the game reads green down (DirectX).** The owner, laptop, midday sun from above: the **blue** rows (green down) look raised and the red rows (green up, EDGEmat until then) dented, clearest where the light falls fullest (the hip); some dots on the curving sides read either way. Claude's enlargement of the knee agrees: blue dots bright on top, red dots bright at the bottom. It matches EDGEfab's evidence. Fixed the same day: `normalMap()` green down by default, `materialsFromModel` flips glTF's by default; smoke checks the direction |
 | [Wardrobe Designer install](#wardrobe-designer-install) | By hand, in the game, from the release zip | Each Wardrobe Designer release | | Not run yet. Added 2026-10-30 with the release scaffolding; the draft zip builds (65 KB, the game-folder layout) |
@@ -954,6 +955,22 @@ Added 2026-11-22 (owner's ask, after **z emissive blue** on a part drew flat whi
 | Run | Result |
 |---|---|
 | 2026-11-22 (owner) | **Pass**, all 4 steps: z emissive blue draws blue on the back, another glowing material its own color, the sneakers' light strips amber, and **Remove** has its new name |
+
+### Shine in the 3D view
+
+Added 2026-11-30 (the owner's ask of 2026-11-18: the 3D view resembles the game's material). View in 3D now sends REDcode a roughness map and, where something is metal, a metal map with each material's colors. REDcode's 3D view has had the light for them since 0.10.15 ([REDcode #31](https://github.com/Edgemodders/REDcode/issues/31)). A layered material's shine is baked like its color: each layer's surface roughness and metal maps through the layer's **Roughness** and **Metal** presets, mixed by the masks. A textured material uses its own `Roughness` and `Metalness` maps under their scale and bias. Glass and bumps are not drawn yet. Checked outside VS Code: `npm run shine-check` writes the maps (sneakers: metal on the eyelets and a strip along the sole, the red leather panels glossier than the canvas; the vending machine's car paint front: metal 1, roughness 0.4); the smoke test checks the sneakers' maps.
+
+Needs REDcode 0.10.15 or later (its 3D view's **Light** control). Uses `E:\Modding\Cyberpunk 2077\Projects\EDGEmat_PropParts`, whose front wears car paint from "Game materials on a prop's parts".
+
+1. `npm run build` in `extensions\edgemat`, then **Ctrl+F5**. In the development host: **File › Open Folder...** › `E:\Modding\Cyberpunk 2077\Projects\EDGEmat_PropParts`.
+
+| # | Do | Expect |
+|---|---|---|
+| 1 | In REDcode's **Project** view, `source\archive\edgefab_partmaterials\props\vending_parts`, right-click `vending_parts.mesh` › **Open in EDGEmat**. On the Desk, the look row › the eye (**View in 3D**). Turn the model with the mouse | The front (`..._wit_front`, car paint) looks like painted metal: it reflects the room's light and has a highlight that moves as you turn it. Before, it was flat. Parts with no shine of their own (the model's texture) stay matte |
+| 2 | In the 3D view's toolbar, set **Light** to 2.5×, tick **Fixed light**, and turn the model | The highlight slides over the front as it turns; nothing goes black (a metal with nothing to reflect would) |
+| 3 | EDGEmat's activity bar icon › **Find** › its magnifier › `sunny ammo high-tops` › the item › a body › on its mesh line (`s1_055_p?a_shoe__converse.mesh`), **+** (Add to Desk). On the Desk, its look row › the eye. Pick the look `red_yellow_graphic` in the 3D view's look list if it is not shown | The eyelets shine like metal; the red leather panels round the laces are glossier than the yellow canvas; the black rubber sole is matte |
+| 4 | On the Desk, under the sneakers' look, click the layered material `red_yellow_graphic` (it opens in the setup editor). Click the yellow canvas on the setup map (a click picks its layer), and in that layer's **Roughness** list choose the glossiest (the lowest value). Do not save | Within a few seconds the canvas in the 3D view turns glossy, before any save |
+| 5 | Afterwards: close the setup editor › **Don't Save**; the sneakers' Desk line › **Remove** | |
 
 ### Shared keys
 

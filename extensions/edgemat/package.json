@@ -639,7 +639,8 @@
     "glow-check": "node scripts/glow-check.mjs",
     "desk-parts-check": "node scripts/desk-parts-check.mjs",
     "keep-check": "node scripts/keep-check.mjs",
-    "normal-check": "node scripts/normal-check.mjs"
+    "normal-check": "node scripts/normal-check.mjs",
+    "shine-check": "node scripts/shine-check.mjs"
   },
   "dependencies": {
     "pngjs": "7.0.0",

@@ -15,6 +15,7 @@ How to keep it (the same way as [REDnode's](https://edgemodders.github.io/REDnod
 **New**
 
 - **Game materials on a game mesh on the Desk.** Right-click a material of a game mesh on the Desk (one you put there with **Open in EDGEmat** or Find's **+**): **Use a Game Surface...** and **Use a Game Material...** work there as on a project's mesh, in the Desk entry's own copy of the mesh, and **Back to the Game's Material** undoes one. A surface's files go in `<mesh folder>\edgemat\<mesh name>`, a folder the game does not have, so they never replace a game file. **+** (Add to Project) carries the changed mesh and those files into the project; if the project already has its own copy with other materials there, it asks to replace or keep it. The MCP server's `mat_apply` and `mat_parts` take `desk_id` in place of `project` (`mat_apply` `game: true` puts the game's material back), and `mat_desk list` shows each entry's changed materials.
+- **Shine in View in 3D.** Materials now show their roughness and metal in REDcode's 3D view, not only their colors: car paint and metal trim reflect the light, leather is glossier than canvas, rubber stays matte. A layered material's shine follows each layer's **Roughness** and **Metal** presets, edits not saved yet included; a textured material uses its own roughness and metal maps. Needs REDcode 0.10.15 or later, whose 3D view has the light for it. Still approximate: no glass or bumps yet.
 
 **Changed**
 
@@ -24,6 +25,7 @@ How to keep it (the same way as [REDnode's](https://edgemodders.github.io/REDnod
 **Other**
 
 - For other tools: `materialsFromModel` takes `keep`, the texture slots per material whose source did not change, and keeps their `.xbm` files, so a new glow strength writes only the `.mi` (EDGEmat #13; `mat_from_model` `keep`); each material lists the textures `written` and `kept`. `generateImage` takes a `size` (1024, 1536 or 2048; OpenAI asks once more at 1024 when the model refuses it, Gemini 1K or 2K) and returns the service's `usage` (EDGEmat #9).
+- For other tools: `renderMaterials` fills `roughness` and, where something is metal, `metalness` (grey PNGs: white is rough, white is metal). Its optional `live` callback now returns the setup as edited (an `OpenedSetup`), not a color map's file, so the bake makes both color and shine from it: a change to an export's request, so a minor bump in `@edgemodders/edgemat-core`. `bakeShine` is exported beside `bakeColor`.
 
 **Fixed**
 

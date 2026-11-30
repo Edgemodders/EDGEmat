@@ -1,20 +1,20 @@
-// Renderable materials for REDcode's 3D view (REDcode issue #6; design, "Preview"), a first version:
-// each material's color only, marked approximate. A multilayered material shows its color map (each
-// layer's color laid through its mask, in texture space, as the setup editor draws it); a textured
-// material shows its own color texture, tinted by its BaseColorScale, with its glow's color laid over it
-// where its Emissive mask is on (the viewer has no glow of its own yet). Bumps, shine, metal and
-// microblends come with the bake (M5).
+// Renderable materials for REDcode's 3D view (REDcode issue #6; design, "Preview"), marked approximate.
+// A multilayered material shows its baked color and shine (bake.ts: each layer's surface through its
+// mask and microblend; roughness and metal through its presets); a textured material shows its own color
+// texture, tinted by its BaseColorScale, with its glow's color laid over it where its Emissive mask is on
+// (the viewer has no glow of its own yet), and its Roughness and Metalness maps under their scale and
+// bias. Bumps come later.
 
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { bakeColor } from "./bake";
+import { bakeColor, bakeShine } from "./bake";
 import type { BridgeClient } from "./bridgeClient";
 import { Desk } from "./desk";
 import { isFilePath, namedMaterials, meshMaterials, type MaterialUse } from "./find";
 import { wholeTexture } from "./images";
 import { readPng, resize, writePng, type Image } from "./maps";
 import type { Library } from "./library";
-import { openSetup, type SetupSource } from "./openSetup";
+import { openSetup, type OpenedSetup, type SetupSource } from "./openSetup";
 import { projectArchive } from "./project";
 
 /** The shape REDcode's viewer takes (REDcode `src/edgemat.ts`): PBR maps in the mesh's UV space, as PNG bytes. */
@@ -38,11 +38,11 @@ export interface RenderRequest {
 /**
  * Renders a mesh's materials, by name. A material with nothing to show (no setup, no mask set, no
  * color texture) is left out, so the viewer keeps its flat color for it. Problems go to `log`.
- * `live`: the color map of a setup open in an editor, by the game path a material names, so a 3D view shows
+ * `live`: a setup open in an editor, as edited, by the game path a material names, so a 3D view shows
  * edits not saved yet; undefined when no editor has it open. `roots` says which editors count: the folders
  * the mesh's files are read from (undefined for the game's).
  */
-export async function renderMaterials(bridge: BridgeClient, lib: Library | undefined, dir: string, req: RenderRequest, log: (line: string) => void = () => {}, live?: (setup: string, roots: (string | undefined)[]) => string | undefined): Promise<Record<string, RenderedMaterial>> {
+export async function renderMaterials(bridge: BridgeClient, lib: Library | undefined, dir: string, req: RenderRequest, log: (line: string) => void = () => {}, live?: (setup: string, roots: (string | undefined)[]) => OpenedSetup | undefined): Promise<Record<string, RenderedMaterial>> {
   const root = isFilePath(req.mesh) ? projectArchive(req.mesh) : undefined;
   // A game path, or the copy at that path in the mesh's project when there is one. A Desk entry's mesh copy
   // sits in the entry's own project-shaped folder, so its edits are read the same way, then the project it
@@ -55,8 +55,9 @@ export async function renderMaterials(bridge: BridgeClient, lib: Library | undef
   const out: Record<string, RenderedMaterial> = {};
   for (const use of uses) {
     try {
-      const png = (use.multilayered && use.setup ? live?.(use.setup, back ? [root, back] : [root]) : undefined) ?? (await colorMap(bridge, lib, dir, use, local));
-      if (png) out[use.name] = { baseColor: typeof png === "string" ? fs.readFileSync(png) : png, fidelity: "approximate" };
+      const editing = use.multilayered && use.setup ? live?.(use.setup, back ? [root, back] : [root]) : undefined;
+      const maps = editing ? layeredMaps(editing, lib, dir) : await materialMaps(bridge, lib, dir, use, local, log);
+      if (maps.baseColor) out[use.name] = { ...maps, fidelity: "approximate" };
     } catch (e) {
       log(`3D view, ${use.name}: ${e instanceof Error ? e.message : String(e)}`);
     }
@@ -64,24 +65,67 @@ export async function renderMaterials(bridge: BridgeClient, lib: Library | undef
   return out;
 }
 
-/** The PNG (a file, or bytes when tinted or glowing) that shows a material's colors, or undefined when there is none to show. */
-async function colorMap(bridge: BridgeClient, lib: Library | undefined, dir: string, use: MaterialUse, local: (p: string) => string | undefined): Promise<string | Buffer | undefined> {
+type Maps = Omit<RenderedMaterial, "fidelity">;
+const bytes = (png: string | Buffer | Uint8Array | undefined) => (typeof png === "string" ? fs.readFileSync(png) : png);
+
+/** A layered material's baked maps: color (or the flat color map without a mask set), roughness and metal. */
+function layeredMaps(opened: OpenedSetup, lib: Library | undefined, dir: string): Maps {
+  const shine = bakeShine(opened, lib, dir);
+  return { baseColor: bytes(bakeColor(opened, lib, dir) ?? opened.composite?.file), roughness: bytes(shine?.roughness), metalness: bytes(shine?.metalness) };
+}
+
+/** The maps that show a material: its colors (undefined when there are none to show) and, when it has them, its shine. */
+async function materialMaps(bridge: BridgeClient, lib: Library | undefined, dir: string, use: MaterialUse, local: (p: string) => string | undefined, log: (line: string) => void): Promise<Maps> {
   if (use.multilayered) {
-    if (!use.setup) return undefined;
+    if (!use.setup) return {};
     const file = local(use.setup);
     const source: SetupSource = file ? { file, gamePath: use.setup } : { gamePath: use.setup };
-    const opened = await openSetup(bridge, lib, dir, source, use.mask ? local(use.mask) ?? use.mask : undefined);
-    return bakeColor(opened, lib, dir) ?? opened.composite?.file;
+    return layeredMaps(await openSetup(bridge, lib, dir, source, use.mask ? local(use.mask) ?? use.mask : undefined), lib, dir);
   }
   const texture = (p: string) => {
     const file = local(p);
     return wholeTexture(bridge, dir, file ? { file } : { gamePath: p });
   };
   const color = use.baseColor ? await texture(use.baseColor) : undefined;
-  if (!use.tint && !use.glow) return color;
-  if (!color && !use.glow) return undefined;
-  const mask = use.glow?.mask ? readPng(fs.readFileSync(await texture(use.glow.mask))) : undefined;
-  return writePng(shade(color ? readPng(fs.readFileSync(color)) : undefined, use.tint, use.glow && { mask, color: use.glow.color, ev: use.glow.ev }));
+  let baseColor: Uint8Array | undefined;
+  if (!use.tint && !use.glow) baseColor = bytes(color);
+  else if (color || use.glow) {
+    const mask = use.glow?.mask ? readPng(fs.readFileSync(await texture(use.glow.mask))) : undefined;
+    baseColor = writePng(shade(color ? readPng(fs.readFileSync(color)) : undefined, use.tint, use.glow && { mask, color: use.glow.color, ev: use.glow.ev }));
+  }
+  if (!baseColor || !use.shine) return { baseColor };
+  const s = use.shine;
+  // A map that cannot be read is taken as the default's flat value, so one bad texture leaves the rest.
+  const read = async (p: string | undefined): Promise<Image | undefined> => {
+    if (!p) return undefined;
+    try {
+      return readPng(fs.readFileSync(await texture(p)));
+    } catch (e) {
+      log(`3D view, ${use.name}: ${p}: ${e instanceof Error ? e.message : String(e)}`);
+      return undefined;
+    }
+  };
+  const roughness = scaled(await read(s.roughness), 1, s.roughnessScale ?? 1, s.roughnessBias ?? 0);
+  const metal = scaled(await read(s.metalness), 0, s.metalnessScale ?? 1, s.metalnessBias ?? 0);
+  return { baseColor, roughness: writePng(roughness.image), metalness: metal.most >= 0.01 ? writePng(metal.image) : undefined };
+}
+
+/**
+ * A grey map as the game reads it: scale × map + bias, clamped to 0 to 1, from the map's red channel (a flat
+ * `flat` without one). `most`: the highest value, so a metal map with no metal can be left out.
+ */
+export function scaled(map: Image | undefined, flat: number, scale: number, bias: number): { image: Image; most: number } {
+  const src = map ?? { width: 1, height: 1, data: new Uint8Array([flat * 255, flat * 255, flat * 255, 255]) };
+  const image: Image = { width: src.width, height: src.height, data: new Uint8Array(src.width * src.height * 4) };
+  let most = 0;
+  for (let i = 0; i < image.data.length; i += 4) {
+    const v = Math.max(0, Math.min(1, scale * (src.data[i] / 255) + bias));
+    most = Math.max(most, v);
+    const b = Math.round(v * 255);
+    image.data[i] = image.data[i + 1] = image.data[i + 2] = b;
+    image.data[i + 3] = 255;
+  }
+  return { image, most };
 }
 
 /**

@@ -8,7 +8,11 @@
 // - A surface's color texture is detail around a neutral middle: the three measured on 2026-11-16 (felt,
 //   plastic, croc leather) average 186 to 188 of 255, 0.5 in linear. So color = preset × 2 × texture.
 // - The tiling is the layer's matTile times the surface's own multiplier (describeSetup's `tiling`).
-// Not used yet: colorMaskLevels, ratio, roughness, metal and normals (later parts of the bake).
+// Not used yet: colorMaskLevels, ratio and normals (later parts of the bake).
+//
+// The shine (bakeShine): each layer's roughness and metal maps, tiled as the color, through its In preset
+// and then its Out preset (each a × x + b, behavior spec section 3, clamped to 0 to 1), mixed by the
+// same coverage. The order of In and Out and the clamping are hypotheses, to check against the game.
 // Surface textures come from the user's game through REDbridge and are cached under `dir`; nothing here
 // ships with EDGEmat.
 
@@ -18,10 +22,11 @@ import * as path from "node:path";
 import { PNG } from "pngjs";
 import type { BridgeClient } from "./bridgeClient";
 import { wholeTexture, wholeTextureFile } from "./images";
-import type { Library } from "./library";
+import type { LevelPreset, Library, PresetKind, Template } from "./library";
 import { coverage, MaskSize } from "./masks";
 import { readMicroblend } from "./microblend";
 import type { OpenedSetup } from "./openSetup";
+import { flatTextureValue } from "./surface";
 
 /** The baked map's side, in pixels. */
 export const BakeSize = 1024;
@@ -40,15 +45,15 @@ interface Mips {
 
 const mipsRead = new Map<string, Mips | null>();
 
-/** Box-filtered halves down to one pixel. The texture is made square by sampling, which tiling hides. */
-function makeMips(png: PNG): Mips {
+/** Box-filtered halves down to one pixel. The texture is made square by sampling, which tiling hides. `raw`: data maps (roughness, metal), kept as stored, not taken to linear light. */
+function makeMips(png: PNG, raw = false): Mips {
   let size = 1;
   while (size * 2 <= Math.min(png.width, png.height)) size *= 2;
   const rgb = new Float32Array(size * size * 3);
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const sx = Math.floor((x * png.width) / size), sy = Math.floor((y * png.height) / size);
     const o = (sy * png.width + sx) * 4;
-    for (let k = 0; k < 3; k++) rgb[(y * size + x) * 3 + k] = toLinear(png.data[o + k] / 255);
+    for (let k = 0; k < 3; k++) rgb[(y * size + x) * 3 + k] = raw ? png.data[o + k] / 255 : toLinear(png.data[o + k] / 255);
   }
   const levels = [{ size, rgb }];
   while (levels[levels.length - 1].size > 1) {
@@ -63,27 +68,30 @@ function makeMips(png: PNG): Mips {
 }
 
 /** A cached surface texture, or undefined when it is not cached yet (loadSurfaceTextures) or unreadable. */
-function readSurfaceTexture(dir: string, gamePath: string): Mips | undefined {
+function readSurfaceTexture(dir: string, gamePath: string, raw = false): Mips | undefined {
   const file = wholeTextureFile(dir, { gamePath }, TextureSide);
-  if (mipsRead.has(file)) return mipsRead.get(file) ?? undefined;
+  const key = raw ? `${file}|raw` : file;
+  if (mipsRead.has(key)) return mipsRead.get(key) ?? undefined;
   if (!fs.existsSync(file)) return undefined;
   let mips: Mips | null = null;
   try {
-    mips = makeMips(PNG.sync.read(fs.readFileSync(file)));
+    mips = makeMips(PNG.sync.read(fs.readFileSync(file)), raw);
   } catch {
     // Drawn with a neutral texture instead.
   }
-  mipsRead.set(file, mips);
+  mipsRead.set(key, mips);
   return mips ?? undefined;
 }
 
-/** The surface color textures of these templates (game paths), cached for bakeColor. One that fails is left out. */
+/** The surface textures of these templates (game paths), cached for bakeColor and bakeShine: color, roughness and metal (not the game's flat defaults). One that fails is left out. */
 export async function loadSurfaceTextures(bridge: BridgeClient, lib: Library | undefined, dir: string, templates: string[]): Promise<void> {
   const byPath = new Map((lib?.templates ?? []).map((t) => [t.path.toLowerCase(), t]));
   for (const t of new Set(templates.map((p) => p.toLowerCase()))) {
-    const texture = byPath.get(t)?.textures.color;
-    if (!texture) continue;
-    await wholeTexture(bridge, dir, { gamePath: texture }, TextureSide).catch(() => undefined);
+    const textures = byPath.get(t)?.textures;
+    for (const texture of [textures?.color, textures?.roughness, textures?.metalness]) {
+      if (!texture || (texture !== textures?.color && flatTextureValue(texture) !== undefined)) continue;
+      await wholeTexture(bridge, dir, { gamePath: texture }, TextureSide).catch(() => undefined);
+    }
   }
 }
 
@@ -175,4 +183,105 @@ export function bakeColor(o: OpenedSetup, lib: Library | undefined, dir: string)
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, PNG.sync.write(out));
   return file;
+}
+
+/** What no layer covers: rough, not metal. */
+const UncoveredShine = { roughness: 1, metalness: 0 };
+/** Below this nowhere, a metal map is left out (the 3D view then draws no metal at all). */
+const SomeMetal = 0.01;
+
+/** A layer's level preset by name; a name the surface lacks (or None) falls back to the surface's default, then to no change. */
+function levelPreset(t: Template | undefined, kind: Extract<PresetKind, "roughLevelsIn" | "roughLevelsOut" | "metalLevelsIn" | "metalLevelsOut">, name: string): LevelPreset {
+  const list = t?.[kind] ?? [];
+  return list.find((p) => p.name === name) ?? list.find((p) => p.name === t?.defaults[kind]) ?? { name: "", scale: 1, bias: 0 };
+}
+
+/**
+ * The setup's shine as the game draws it (hypotheses at the top), BakeSize square in texture space, as
+ * grey PNGs in the cache under `dir`: `roughness` (white is rough) and `metalness` (white is metal; left
+ * out when nothing is metal). Undefined without a mask set. Textures not cached yet (loadSurfaceTextures)
+ * are taken as mid grey.
+ */
+export function bakeShine(o: OpenedSetup, lib: Library | undefined, dir: string): { roughness: string; metalness?: string } | undefined {
+  const { masks, setup, info } = o;
+  if (!masks) return undefined;
+  lib ??= o.templates;
+  const byPath = new Map((lib?.templates ?? []).map((t) => [t.path.toLowerCase(), t]));
+  const channel = (texture: string | undefined, fallback: number) => {
+    const flat = texture ? flatTextureValue(texture) : fallback;
+    return { texture, flat, mips: flat === undefined && texture ? readSurfaceTexture(dir, texture, true) : undefined };
+  };
+  const layers = info.layers.map((l, i) => {
+    const r = setup.layers[i];
+    const t = byPath.get(r.material.toLowerCase());
+    const mb = l.shown ? readMicroblend(dir, r.microblend) : undefined;
+    return {
+      shown: l.shown,
+      opacity: r.opacity,
+      microblend: mb && { mask: mb, tile: r.mbTile, offsetU: r.microblendOffsetU, offsetV: r.microblendOffsetV },
+      tiling: l.tiling || 1,
+      offset: [r.offsetU, r.offsetV],
+      // Without a template the game's defaults: white roughness, black metal.
+      rough: { ...channel(t?.textures.roughness, 1), levels: [levelPreset(t, "roughLevelsIn", r.roughLevelsIn), levelPreset(t, "roughLevelsOut", r.roughLevelsOut)] },
+      metal: { ...channel(t?.textures.metalness, 0), levels: [levelPreset(t, "metalLevelsIn", r.metalLevelsIn), levelPreset(t, "metalLevelsOut", r.metalLevelsOut)] },
+    };
+  });
+
+  const stamp = "file" in o.source && fs.existsSync(o.source.file) ? fs.statSync(o.source.file).mtimeMs : "";
+  const id = "file" in o.source ? o.source.file : o.source.gamePath;
+  const key = crypto.createHash("sha1")
+    .update(JSON.stringify(["bake-shine-1", id, stamp, masks.files[0], layers.map((l, i) => [l.shown, l.opacity, l.tiling, l.offset, l.microblend && [setup.layers[i].microblend, l.microblend.tile, l.microblend.offsetU, l.microblend.offsetV, l.microblend.mask.size], [l.rough.texture, l.rough.flat, !!l.rough.mips, l.rough.levels], [l.metal.texture, l.metal.flat, !!l.metal.mips, l.metal.levels]])]))
+    .digest("hex").slice(0, 20);
+  const roughFile = path.join(dir, "bakes", `${key}.roughness.png`);
+  const metalFile = path.join(dir, "bakes", `${key}.metalness.png`);
+  const noMetal = path.join(dir, "bakes", `${key}.nometal`);
+  if (fs.existsSync(roughFile) && (fs.existsSync(metalFile) || fs.existsSync(noMetal))) return { roughness: roughFile, metalness: fs.existsSync(metalFile) ? metalFile : undefined };
+
+  const { weights, remain } = coverage(masks, layers);
+  const S = BakeSize;
+  const rough = new Float32Array(S * S), metal = new Float32Array(S * S);
+  const texel = [0, 0, 0];
+  const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+  for (const [i, w] of weights) {
+    const l = layers[i];
+    for (const [ch, into] of [[l.rough, rough], [l.metal, metal]] as const) {
+      const [inP, outP] = ch.levels;
+      const through = (x: number) => clamp01(outP.scale * clamp01(inP.scale * x + inP.bias) + outP.bias);
+      const level = ch.mips ? ch.mips.levels[Math.min(ch.mips.levels.length - 1, Math.max(0, Math.round(Math.log2((l.tiling * ch.mips.levels[0].size) / S))))] : undefined;
+      const fixed = level ? undefined : through(ch.flat ?? 0.5);
+      for (let y = 0; y < S; y++) {
+        const v = (y + 0.5) / S;
+        for (let x = 0; x < S; x++) {
+          const u = (x + 0.5) / S;
+          const cw = weightAt(w, u, v);
+          if (cw <= 0) continue;
+          let value = fixed;
+          if (value === undefined) {
+            sample(level!, u * l.tiling + l.offset[0], v * l.tiling + l.offset[1], texel);
+            value = through(texel[0]);
+          }
+          into[y * S + x] += cw * value;
+        }
+      }
+    }
+  }
+  const roughPng = new PNG({ width: S, height: S }), metalPng = new PNG({ width: S, height: S });
+  let most = 0;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const p = y * S + x;
+    const left = weightAt(remain, (x + 0.5) / S, (y + 0.5) / S);
+    const r = Math.round(clamp01(rough[p] + left * UncoveredShine.roughness) * 255);
+    const m = clamp01(metal[p] + left * UncoveredShine.metalness);
+    most = Math.max(most, m);
+    roughPng.data.set([r, r, r, 255], p * 4);
+    metalPng.data.set([Math.round(m * 255), Math.round(m * 255), Math.round(m * 255), 255], p * 4);
+  }
+  fs.mkdirSync(path.dirname(roughFile), { recursive: true });
+  fs.writeFileSync(roughFile, PNG.sync.write(roughPng));
+  if (most < SomeMetal) {
+    fs.writeFileSync(noMetal, "");
+    return { roughness: roughFile };
+  }
+  fs.writeFileSync(metalFile, PNG.sync.write(metalPng));
+  return { roughness: roughFile, metalness: metalFile };
 }

@@ -38,6 +38,12 @@ export interface MaterialUse {
   tint?: [number, number, number];
   /** A textured material's glow, when its chain sets EmissiveEV above 0 (0 or below is off): the Emissive mask, EmissiveColor (0 to 255 a channel), EmissiveEV. */
   glow?: { mask?: string; color: [number, number, number]; ev: number };
+  /**
+   * A textured material's shine (metal_base.remt and kin), each value the nearest in its chain, only those
+   * the chain sets: the Roughness and Metalness maps (.xbm) and their scale and bias (the value is
+   * scale × map + bias). metal_base.remt's own defaults: Roughness white, Metalness black, scales 1, biases 0.
+   */
+  shine?: { roughness?: string; roughnessScale?: number; roughnessBias?: number; metalness?: string; metalnessScale?: number; metalnessBias?: number };
   /** The .mi files between the mesh and the base material, when the material is external. */
   instances: string[];
 }
@@ -149,6 +155,7 @@ async function resolveMaterial(read: Reader, material: Json, name: string, chunk
   const use: MaterialUse = { name, chunks, base: "", multilayered: false, instances: [] };
   // The glow's three values, each the nearest in the chain.
   let glowMask: string | undefined, glowColor: [number, number, number] | undefined, glowEV: number | undefined;
+  const shine: NonNullable<MaterialUse["shine"]> = {};
   let current: Json | undefined = material;
   for (let depth = 0; current && depth < 8; depth++) {
     for (const value of current.values ?? []) {
@@ -164,6 +171,15 @@ async function resolveMaterial(read: Reader, material: Json, name: string, chunk
       const c = value.EmissiveColor;
       if (c && !glowColor && [c.Red, c.Green, c.Blue].every((n) => typeof n === "number")) glowColor = [c.Red, c.Green, c.Blue];
       if (typeof value.EmissiveEV === "number" && glowEV === undefined) glowEV = value.EmissiveEV;
+      for (const key of ["Roughness", "Metalness"] as const) {
+        const p = value[key] !== undefined ? v(value[key]) : undefined;
+        const k = key === "Roughness" ? "roughness" : "metalness";
+        if (typeof p === "string" && /\.xbm$/i.test(p) && shine[k] === undefined) shine[k] = p;
+      }
+      for (const key of ["RoughnessScale", "RoughnessBias", "MetalnessScale", "MetalnessBias"] as const) {
+        const k = (key[0].toLowerCase() + key.slice(1)) as "roughnessScale";
+        if (typeof value[key] === "number" && shine[k] === undefined) shine[k] = value[key];
+      }
     }
     if (!use.normal) {
       const found = (current.values ?? []).map((value: Json) => v(value.Normal ?? value.NormalTexture)).find((p: unknown) => typeof p === "string" && /\.xbm$/i.test(p));
@@ -188,6 +204,7 @@ async function resolveMaterial(read: Reader, material: Json, name: string, chunk
   use.multilayered = !!use.setup || /multilayer/i.test(use.base);
   // EmissiveEV 0 or below is off (design, "How glow works in the game"). Without a color, the mask's own.
   if (glowEV !== undefined && glowEV > 0 && (glowMask || glowColor)) use.glow = { mask: glowMask, color: glowColor ?? [255, 255, 255], ev: glowEV };
+  if (!use.multilayered && Object.keys(shine).length) use.shine = shine;
   return use;
 }
 

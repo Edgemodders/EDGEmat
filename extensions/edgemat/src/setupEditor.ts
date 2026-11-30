@@ -10,7 +10,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import {
-  addToInventory, applyLayerEdit, bakeColor, Desk, deskLabel, describeSurface, gamePathInProject, isGameFile, itemsWearing, loadMicroblends, meshesToPoint, meshesUsing, newPathFor, openSetup, projectArchive, readMicroblend, sameSetup, saveToProject, setupToJson, suffixFor, withSetup,
+  addToInventory, applyLayerEdit, Desk, deskLabel, describeSurface, gamePathInProject, isGameFile, itemsWearing, loadMicroblends, meshesToPoint, meshesUsing, newPathFor, openSetup, projectArchive, readMicroblend, sameSetup, saveToProject, setupToJson, suffixFor, withSetup,
   type BridgeClient, type LayerPatch, type Library, type MeshSearch, type OpenedSetup, type Project, type Setup, type SetupSource, type WornBy,
 } from "./core";
 import type { SetupPageData, SurfaceChoices } from "./webview/setup";
@@ -92,7 +92,7 @@ class SetupDocument implements vscode.CustomDocument {
   warnedInPlace = false;
   /** Where Save to Project last wrote it, as a game path: the project's meshes point there now. */
   savedTo?: string;
-  /** The page's last view of the setup as edited, with its color map, for 3D views (liveColorMap). */
+  /** The page's last view of the setup as edited, with its color map, for 3D views (liveSetup). */
   view?: OpenedSetup;
   readonly panels = new Set<vscode.WebviewPanel>();
   /** The mesh and mesh appearance it was opened under, when opened from Find or the Desk. */
@@ -155,7 +155,7 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
   readonly onDidChangeCustomDocument = this.changes.event;
   /** The document of the setup editor in front, for the Save to Project command. */
   private active?: SetupDocument;
-  /** Every document with a tab open, for liveColorMap. */
+  /** Every document with a tab open, for liveSetup. */
   private readonly open = new Set<SetupDocument>();
   private liveTimer?: ReturnType<typeof setTimeout>;
   /** The Desk entries the pending live change is for; `undefined` in it: a change outside the Desk. */
@@ -164,29 +164,23 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
   constructor(private readonly host: SetupEditorHost) {}
 
   /**
-   * The color map of a setup as an open editor has it now, unsaved edits included, by the game path a mesh's
-   * material names: the setup's own path, or where Save to Project wrote it. REDcode's 3D view draws it.
+   * A setup as an open editor has it now, unsaved edits included, by the game path a mesh's material names:
+   * the setup's own path, or where Save to Project wrote it. REDcode's 3D view draws its color and shine.
    * Only for a mesh read from the same place as the editor's setup (`roots`, undefined for the game): a setup
    * opened from a Desk entry shows on that entry's mesh, a project's file on that project's meshes, a game
    * file on the game's.
    */
-  liveColorMap(setup: string, roots: (string | undefined)[]): string | undefined {
+  liveSetup(setup: string, roots: (string | undefined)[]): OpenedSetup | undefined {
     const want = setup.toLowerCase();
     const same = (a?: string, b?: string) => (a ? path.resolve(a).toLowerCase() : "") === (b ? path.resolve(b).toLowerCase() : "");
     for (const doc of this.open) {
-      if (doc.savedTo?.toLowerCase() === want) return this.look(doc);
+      if (doc.savedTo?.toLowerCase() === want) return doc.view;
       if (doc.gamePath?.toLowerCase() !== want) continue;
       const file = "file" in doc.source ? doc.source.file : undefined;
       const place = doc.deskId ? this.host.desk.archiveOf({ id: doc.deskId }) : file ? projectArchive(file) : undefined;
-      if (roots.some((r) => same(r, place))) return this.look(doc);
+      if (roots.some((r) => same(r, place))) return doc.view;
     }
     return undefined;
-  }
-
-  /** A document's setup as edited, as the game draws its color (core bake.ts); its flat color map without a mask set. */
-  private look(doc: SetupDocument): string | undefined {
-    if (!doc.view) return undefined;
-    return bakeColor(doc.view, this.host.library(), this.host.cacheDir()) ?? doc.view.composite?.file;
   }
 
   /** The setups open from the Desk (from the entries `ids`, else any) with edits not saved yet, by name. */
