@@ -13,6 +13,12 @@
 // The shine (bakeShine): each layer's roughness and metal maps, tiled as the color, through its In preset
 // and then its Out preset (each a × x + b, behavior spec section 3, clamped to 0 to 1), mixed by the
 // same coverage. The order of In and Out and the clamping are hypotheses, to check against the game.
+//
+// The bumps (bakeNormal): each layer's normal map, tiled as the color, its X and Y times the layer's
+// normal strength preset, mixed by the same coverage, then laid over the material's global normal (a
+// garment's folds) by the whiteout blend (behavior spec section 5's hypothesis). Microblend normals are
+// left out for now (microblendNormalStrength is 0 in most setups). Maps keep the game's convention, green
+// pointing down (DirectX; test "Normal check", 2026-11-15).
 // Surface textures come from the user's game through REDbridge and are cached under `dir`; nothing here
 // ships with EDGEmat.
 
@@ -23,6 +29,7 @@ import { PNG } from "pngjs";
 import type { BridgeClient } from "./bridgeClient";
 import { wholeTexture, wholeTextureFile } from "./images";
 import type { LevelPreset, Library, PresetKind, Template } from "./library";
+import { resize } from "./maps";
 import { coverage, MaskSize } from "./masks";
 import { readMicroblend } from "./microblend";
 import type { OpenedSetup } from "./openSetup";
@@ -83,12 +90,17 @@ function readSurfaceTexture(dir: string, gamePath: string, raw = false): Mips | 
   return mips ?? undefined;
 }
 
-/** The surface textures of these templates (game paths), cached for bakeColor and bakeShine: color, roughness and metal (not the game's flat defaults). One that fails is left out. */
+/** A normal map with no bumps: none, or one of the game's flat defaults (a surface's `default_n.xbm`, the engine's `normal.xbm`). */
+export function isFlatNormal(texture?: string): boolean {
+  return !texture || /(^|\\)surfaces\\materials\\default\\default_n\.xbm$|^engine\\textures\\editor\\normal\.xbm$/i.test(texture);
+}
+
+/** The surface textures of these templates (game paths), cached for bakeColor, bakeShine and bakeNormal: color, roughness, metal and normal (not the game's flat defaults). One that fails is left out. */
 export async function loadSurfaceTextures(bridge: BridgeClient, lib: Library | undefined, dir: string, templates: string[]): Promise<void> {
   const byPath = new Map((lib?.templates ?? []).map((t) => [t.path.toLowerCase(), t]));
   for (const t of new Set(templates.map((p) => p.toLowerCase()))) {
     const textures = byPath.get(t)?.textures;
-    for (const texture of [textures?.color, textures?.roughness, textures?.metalness]) {
+    for (const texture of [textures?.color, textures?.roughness, textures?.metalness, isFlatNormal(textures?.normal) ? undefined : textures?.normal]) {
       if (!texture || (texture !== textures?.color && flatTextureValue(texture) !== undefined)) continue;
       await wholeTexture(bridge, dir, { gamePath: texture }, TextureSide).catch(() => undefined);
     }
@@ -284,4 +296,102 @@ export function bakeShine(o: OpenedSetup, lib: Library | undefined, dir: string)
   }
   fs.writeFileSync(metalFile, PNG.sync.write(metalPng));
   return { roughness: roughFile, metalness: metalFile };
+}
+
+/** A layer's normal strength by preset name; a name the surface lacks (or None) falls back to the surface's default, then to 1. */
+function normalStrength(t: Template | undefined, name: string): number {
+  const list = t?.normalStrength ?? [];
+  return (list.find((p) => p.name === name) ?? list.find((p) => p.name === t?.defaults.normalStrength))?.value ?? 1;
+}
+
+/**
+ * The setup's bumps as the game draws them (hypotheses at the top), BakeSize square in texture space, as a
+ * normal map in the cache under `dir`, green pointing down as the game's. `global`: the material's global
+ * normal (a garment's folds) as a PNG file, the same convention, laid under the layers' bumps. Undefined
+ * without a mask set, or when nothing has bumps (no layer's normal map is cached and no global normal).
+ */
+export function bakeNormal(o: OpenedSetup, lib: Library | undefined, dir: string, global?: string): string | undefined {
+  const { masks, setup, info } = o;
+  if (!masks) return undefined;
+  lib ??= o.templates;
+  const byPath = new Map((lib?.templates ?? []).map((t) => [t.path.toLowerCase(), t]));
+  const layers = info.layers.map((l, i) => {
+    const r = setup.layers[i];
+    const t = byPath.get(r.material.toLowerCase());
+    const mb = l.shown ? readMicroblend(dir, r.microblend) : undefined;
+    const texture = isFlatNormal(t?.textures.normal) ? undefined : t?.textures.normal;
+    return {
+      shown: l.shown,
+      opacity: r.opacity,
+      microblend: mb && { mask: mb, tile: r.mbTile, offsetU: r.microblendOffsetU, offsetV: r.microblendOffsetV },
+      tiling: l.tiling || 1,
+      offset: [r.offsetU, r.offsetV],
+      texture,
+      strength: normalStrength(t, r.normalStrength),
+      mips: texture ? readSurfaceTexture(dir, texture, true) : undefined,
+    };
+  });
+  if (!global && !layers.some((l) => l.mips && l.strength)) return undefined;
+
+  const stamp = "file" in o.source && fs.existsSync(o.source.file) ? fs.statSync(o.source.file).mtimeMs : "";
+  const id = "file" in o.source ? o.source.file : o.source.gamePath;
+  const globalStamp = global && fs.existsSync(global) ? `${global}:${fs.statSync(global).mtimeMs}` : "";
+  const key = crypto.createHash("sha1")
+    .update(JSON.stringify(["bake-normal-1", id, stamp, masks.files[0], globalStamp, layers.map((l, i) => [l.shown, l.opacity, l.tiling, l.offset, l.microblend && [setup.layers[i].microblend, l.microblend.tile, l.microblend.offsetU, l.microblend.offsetV, l.microblend.mask.size], l.texture, !!l.mips, l.strength])]))
+    .digest("hex").slice(0, 20);
+  const file = path.join(dir, "bakes", `${key}.normal.png`);
+  if (fs.existsSync(file)) return file;
+
+  const S = BakeSize;
+  // The layers' bumps: X and Y (from -1 to 1), each layer's times its strength and coverage.
+  const nx = new Float32Array(S * S), ny = new Float32Array(S * S);
+  const { weights } = coverage(masks, layers);
+  const texel = [0, 0, 0];
+  for (const [i, w] of weights) {
+    const l = layers[i];
+    if (!l.mips || !l.strength) continue;
+    const level = l.mips.levels[Math.min(l.mips.levels.length - 1, Math.max(0, Math.round(Math.log2((l.tiling * l.mips.levels[0].size) / S))))];
+    for (let y = 0; y < S; y++) {
+      const v = (y + 0.5) / S;
+      for (let x = 0; x < S; x++) {
+        const u = (x + 0.5) / S;
+        const cw = weightAt(w, u, v);
+        if (cw <= 0) continue;
+        sample(level, u * l.tiling + l.offset[0], v * l.tiling + l.offset[1], texel);
+        const p = y * S + x;
+        nx[p] += cw * l.strength * (texel[0] * 2 - 1);
+        ny[p] += cw * l.strength * (texel[1] * 2 - 1);
+      }
+    }
+  }
+  let base: Uint8Array | undefined;
+  if (global) {
+    try {
+      const g = PNG.sync.read(fs.readFileSync(global));
+      base = resize({ width: g.width, height: g.height, data: new Uint8Array(g.data.buffer, g.data.byteOffset, g.data.length) }, S, S, false).data;
+    } catch {
+      // Drawn without the folds.
+    }
+  }
+  const out = new PNG({ width: S, height: S });
+  for (let p = 0; p < S * S; p++) {
+    // The layers' normal, then laid over the folds by the whiteout blend (X and Y added, Z multiplied).
+    let dx = nx[p], dy = ny[p], dz = 1;
+    let l = Math.hypot(dx, dy, dz);
+    dx /= l; dy /= l; dz /= l;
+    if (base) {
+      // Global normal maps keep two channels (blue 0), so Z is rebuilt.
+      const gx = base[p * 4] / 127.5 - 1, gy = base[p * 4 + 1] / 127.5 - 1, gz = Math.sqrt(Math.max(0, 1 - gx * gx - gy * gy));
+      dx += gx; dy += gy; dz *= gz;
+      l = Math.hypot(dx, dy, dz) || 1;
+      dx /= l; dy /= l; dz /= l;
+    }
+    out.data[p * 4] = Math.round((dx * 0.5 + 0.5) * 255);
+    out.data[p * 4 + 1] = Math.round((dy * 0.5 + 0.5) * 255);
+    out.data[p * 4 + 2] = Math.round((dz * 0.5 + 0.5) * 255);
+    out.data[p * 4 + 3] = 255;
+  }
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, PNG.sync.write(out));
+  return file;
 }

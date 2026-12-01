@@ -141,6 +141,16 @@ try {
     check(!!rough && rough.avg > 0.4 && rough.avg < 0.9 && !!metal && metal.hi > 0.9 && metal.avg < 0.1 && !shoeMaps.dec_lights?.roughness,
       `sneakers' shine: roughness avg ${rough?.avg.toFixed(2)}, metal up to ${metal?.hi.toFixed(2)} (the eyelets), avg ${metal?.avg.toFixed(2)}; dec_lights sends none`);
   }
+  // Bumps: the sneakers' layers and global normal baked into one normal map, sent green up with blue rebuilt
+  // (the game's maps are green down with blue 0); a game pixel tilted down the image reads tilted up.
+  {
+    const n = isPng(shoeMaps.red_yellow_graphic?.normal) ? PNG.sync.read(Buffer.from(shoeMaps.red_yellow_graphic.normal)) : undefined;
+    let tilted = 0, blueOk = true;
+    if (n) for (let i = 0; i < n.data.length; i += 4) { if (n.data[i + 2] < 128) blueOk = false; if (n.data[i + 2] < 250) tilted++; }
+    const one = core.viewerNormal({ width: 1, height: 1, data: new Uint8Array([128, 200, 0, 255]) }).data;
+    check(!!n && blueOk && tilted > n.data.length / 40 && one[1] === 55 && one[2] > 128 && !shoeMaps.dec_lights?.normal,
+      `sneakers' bumps: a normal map, ${n ? ((400 * tilted) / n.data.length).toFixed(0) : 0}% of it tilted, blue rebuilt; a game pixel's green 200 sent as ${one[1]}, blue ${one[2]}; dec_lights sends none`);
+  }
   // Masks the .mlmask keeps small come out of WolvenKit's export in blocks; EDGEmat enlarges them smoothly,
   // as the game filters them (the white sneakers' dark patches had stairs, EDGEweb's run of 2026-11-30).
   {

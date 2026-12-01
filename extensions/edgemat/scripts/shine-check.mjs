@@ -1,5 +1,6 @@
-// The shine check: what View in 3D gets for roughness and metal (core render.ts, bake.ts bakeShine), on
-// game meshes and a project's prop, written out as PNGs to look at, with each map's average.
+// The shine check: what View in 3D gets for roughness, metal and bumps (core render.ts, bake.ts bakeShine
+// and bakeNormal), on game meshes and a project's prop, written out as PNGs to look at, with each map's
+// average (for bumps, how far the normals tilt).
 //
 //   node scripts/shine-check.mjs [--out <dir>] [mesh[@look] ...]
 //
@@ -47,6 +48,21 @@ const stats = (bytes) => {
   return `avg ${f(sum / (p.data.length / 4))} (${f(lo)} to ${f(hi)})`;
 };
 
+/** A normal map (as sent: green up, blue rebuilt): how far it tilts on average, and how much of it tilts more than 10 degrees. */
+const bumps = (bytes) => {
+  const p = PNG.sync.read(Buffer.from(bytes));
+  let tilt = 0, steep = 0, blueOk = 0;
+  const n = p.data.length / 4;
+  for (let i = 0; i < p.data.length; i += 4) {
+    const z = p.data[i + 2] / 127.5 - 1;
+    const a = Math.acos(Math.max(-1, Math.min(1, z))) * 180 / Math.PI;
+    tilt += a;
+    if (a > 10) steep++;
+    if (p.data[i + 2] >= 128) blueOk++;
+  }
+  return `tilt avg ${(tilt / n).toFixed(1)} deg, ${((100 * steep) / n).toFixed(0)}% over 10 deg, blue rebuilt ${blueOk === n ? "yes" : "NO"}`;
+};
+
 try {
   for (const m of meshes) {
     const [mesh, appearance] = m.split("@");
@@ -55,8 +71,8 @@ try {
     console.log(`\n${path.basename(mesh)}${appearance ? ` @ ${appearance}` : ""}: ${Object.keys(maps).length} materials in ${Date.now() - t} ms`);
     for (const [name, r] of Object.entries(maps)) {
       const base = path.join(out, `${path.basename(mesh, ".mesh")}.${name}`);
-      for (const k of ["baseColor", "roughness", "metalness"]) if (r[k]) fs.writeFileSync(`${base}.${k}.png`, Buffer.from(r[k]));
-      console.log(`  ${name}: roughness ${r.roughness ? stats(r.roughness) : "none"}; metal ${r.metalness ? stats(r.metalness) : "none"}`);
+      for (const k of ["baseColor", "normal", "roughness", "metalness"]) if (r[k]) fs.writeFileSync(`${base}.${k}.png`, Buffer.from(r[k]));
+      console.log(`  ${name}: roughness ${r.roughness ? stats(r.roughness) : "none"}; metal ${r.metalness ? stats(r.metalness) : "none"}; bumps ${r.normal ? bumps(r.normal) : "none"}`);
     }
   }
   console.log(`\nmaps in ${out}`);

@@ -3,11 +3,13 @@
 // mask and microblend; roughness and metal through its presets); a textured material shows its own color
 // texture, tinted by its BaseColorScale, with its glow's color laid over it where its Emissive mask is on
 // (the viewer has no glow of its own yet), and its Roughness and Metalness maps under their scale and
-// bias. Bumps come later.
+// bias. Bumps: a layered material's baked normal (its layers' bumps over its global normal), a textured
+// one's own normal map. The game's normal maps point green down (DirectX); REDcode's viewer is three.js
+// with glTF's conventions, green up, so green is turned over before sending (viewerNormal).
 
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { bakeColor, bakeShine } from "./bake";
+import { bakeColor, bakeNormal, bakeShine, isFlatNormal } from "./bake";
 import type { BridgeClient } from "./bridgeClient";
 import { Desk } from "./desk";
 import { isFilePath, namedMaterials, meshMaterials, type MaterialUse } from "./find";
@@ -56,7 +58,7 @@ export async function renderMaterials(bridge: BridgeClient, lib: Library | undef
   for (const use of uses) {
     try {
       const editing = use.multilayered && use.setup ? live?.(use.setup, back ? [root, back] : [root]) : undefined;
-      const maps = editing ? layeredMaps(editing, lib, dir) : await materialMaps(bridge, lib, dir, use, local, log);
+      const maps = editing ? layeredMaps(editing, lib, dir, await globalNormal(bridge, dir, use, local, log)) : await materialMaps(bridge, lib, dir, use, local, log);
       if (maps.baseColor) out[use.name] = { ...maps, fidelity: "approximate" };
     } catch (e) {
       log(`3D view, ${use.name}: ${e instanceof Error ? e.message : String(e)}`);
@@ -68,10 +70,50 @@ export async function renderMaterials(bridge: BridgeClient, lib: Library | undef
 type Maps = Omit<RenderedMaterial, "fidelity">;
 const bytes = (png: string | Buffer | Uint8Array | undefined) => (typeof png === "string" ? fs.readFileSync(png) : png);
 
-/** A layered material's baked maps: color (or the flat color map without a mask set), roughness and metal. */
-function layeredMaps(opened: OpenedSetup, lib: Library | undefined, dir: string): Maps {
+/** A layered material's baked maps: color (or the flat color map without a mask set), roughness, metal and bumps. `global`: its global normal, as a PNG file. */
+function layeredMaps(opened: OpenedSetup, lib: Library | undefined, dir: string, global?: string): Maps {
   const shine = bakeShine(opened, lib, dir);
-  return { baseColor: bytes(bakeColor(opened, lib, dir) ?? opened.composite?.file), roughness: bytes(shine?.roughness), metalness: bytes(shine?.metalness) };
+  const normal = bakeNormal(opened, lib, dir, global);
+  return {
+    baseColor: bytes(bakeColor(opened, lib, dir) ?? opened.composite?.file),
+    normal: normal ? writePng(viewerNormal(readPng(fs.readFileSync(normal)))) : undefined,
+    roughness: bytes(shine?.roughness),
+    metalness: bytes(shine?.metalness),
+  };
+}
+
+/** A texture as a PNG file, from the mesh's project when it has a copy there, else from the game. */
+function textureFile(bridge: BridgeClient, dir: string, p: string, local: (p: string) => string | undefined): Promise<string> {
+  const file = local(p);
+  return wholeTexture(bridge, dir, file ? { file } : { gamePath: p });
+}
+
+/** A layered material's global normal (a garment's folds) as a PNG file; undefined when it is flat or cannot be read. */
+async function globalNormal(bridge: BridgeClient, dir: string, use: MaterialUse, local: (p: string) => string | undefined, log: (line: string) => void): Promise<string | undefined> {
+  if (isFlatNormal(use.globalNormal)) return undefined;
+  try {
+    return await textureFile(bridge, dir, use.globalNormal!, local);
+  } catch (e) {
+    log(`3D view, ${use.name}: ${use.globalNormal}: ${e instanceof Error ? e.message : String(e)}`);
+    return undefined;
+  }
+}
+
+/**
+ * A game normal map (green down, blue often 0 since the game keeps two channels) as REDcode's viewer reads
+ * one: green up, blue rebuilt from red and green.
+ */
+export function viewerNormal(map: Image): Image {
+  const out: Image = { width: map.width, height: map.height, data: new Uint8Array(map.data.length) };
+  for (let i = 0; i < map.data.length; i += 4) {
+    const x = map.data[i] / 127.5 - 1, y = -(map.data[i + 1] / 127.5 - 1);
+    const z = Math.sqrt(Math.max(0, 1 - x * x - y * y));
+    out.data[i] = map.data[i];
+    out.data[i + 1] = 255 - map.data[i + 1];
+    out.data[i + 2] = Math.round((z * 0.5 + 0.5) * 255);
+    out.data[i + 3] = 255;
+  }
+  return out;
 }
 
 /** The maps that show a material: its colors (undefined when there are none to show) and, when it has them, its shine. */
@@ -80,12 +122,9 @@ async function materialMaps(bridge: BridgeClient, lib: Library | undefined, dir:
     if (!use.setup) return {};
     const file = local(use.setup);
     const source: SetupSource = file ? { file, gamePath: use.setup } : { gamePath: use.setup };
-    return layeredMaps(await openSetup(bridge, lib, dir, source, use.mask ? local(use.mask) ?? use.mask : undefined), lib, dir);
+    return layeredMaps(await openSetup(bridge, lib, dir, source, use.mask ? local(use.mask) ?? use.mask : undefined), lib, dir, await globalNormal(bridge, dir, use, local, log));
   }
-  const texture = (p: string) => {
-    const file = local(p);
-    return wholeTexture(bridge, dir, file ? { file } : { gamePath: p });
-  };
+  const texture = (p: string) => textureFile(bridge, dir, p, local);
   const color = use.baseColor ? await texture(use.baseColor) : undefined;
   let baseColor: Uint8Array | undefined;
   if (!use.tint && !use.glow) baseColor = bytes(color);
@@ -93,8 +132,7 @@ async function materialMaps(bridge: BridgeClient, lib: Library | undefined, dir:
     const mask = use.glow?.mask ? readPng(fs.readFileSync(await texture(use.glow.mask))) : undefined;
     baseColor = writePng(shade(color ? readPng(fs.readFileSync(color)) : undefined, use.tint, use.glow && { mask, color: use.glow.color, ev: use.glow.ev }));
   }
-  if (!baseColor || !use.shine) return { baseColor };
-  const s = use.shine;
+  if (!baseColor) return {};
   // A map that cannot be read is taken as the default's flat value, so one bad texture leaves the rest.
   const read = async (p: string | undefined): Promise<Image | undefined> => {
     if (!p) return undefined;
@@ -105,9 +143,13 @@ async function materialMaps(bridge: BridgeClient, lib: Library | undefined, dir:
       return undefined;
     }
   };
+  const bumps = isFlatNormal(use.normal) ? undefined : await read(use.normal);
+  const normal = bumps && writePng(viewerNormal(bumps));
+  if (!use.shine) return { baseColor, normal };
+  const s = use.shine;
   const roughness = scaled(await read(s.roughness), 1, s.roughnessScale ?? 1, s.roughnessBias ?? 0);
   const metal = scaled(await read(s.metalness), 0, s.metalnessScale ?? 1, s.metalnessBias ?? 0);
-  return { baseColor, roughness: writePng(roughness.image), metalness: metal.most >= 0.01 ? writePng(metal.image) : undefined };
+  return { baseColor, normal, roughness: writePng(roughness.image), metalness: metal.most >= 0.01 ? writePng(metal.image) : undefined };
 }
 
 /**
