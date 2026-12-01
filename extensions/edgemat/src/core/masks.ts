@@ -54,7 +54,8 @@ export function rankMaskSets(setupPath: string, masks: string[]): string[] {
 export async function loadMaskSet(bridge: BridgeClient, dir: string, source: MaskSource): Promise<MaskSet> {
   const text = sourceText(source);
   const stamp = "file" in source ? `${fs.statSync(source.file).mtimeMs}` : "";
-  const key = crypto.createHash("sha1").update(`${text.toLowerCase()}:${stamp}`).digest("hex").slice(0, 20);
+  // "smooth-1": masks stored small are enlarged smoothly (smoothBlocks); older caches had them blocky.
+  const key = crypto.createHash("sha1").update(`${text.toLowerCase()}:${stamp}:smooth-1`).digest("hex").slice(0, 20);
   const out = path.join(dir, "masks", key);
   const name = (text.split(/[\\/]/).pop() ?? text).replace(/\.mlmask$/i, "");
   const meta = path.join(out, "maskset.json");
@@ -83,6 +84,7 @@ export async function loadMaskSet(bridge: BridgeClient, dir: string, source: Mas
     for (const { w, i } of pngs) {
       const f = `${i}.png`;
       writeThumbnail(path.isAbsolute(w) ? w : path.join(raw, w), path.join(out, f), MaskSize, "relief", "none");
+      smoothBlocks(path.join(out, f));
       files.push(f);
     }
     fs.writeFileSync(meta, JSON.stringify({ source: text, files }));
@@ -90,6 +92,53 @@ export async function loadMaskSet(bridge: BridgeClient, dir: string, source: Mas
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+}
+
+/**
+ * The side of the blocks a mask is made of: WolvenKit's export enlarges a mask the .mlmask keeps small
+ * (128 or 256 px on the s1_055 sneakers) to full size by repeating each pixel, so it is k × k blocks of one
+ * value. 1 when it is not.
+ */
+export function blockSide(grey: Uint8Array, side: number): number {
+  let k = 1;
+  for (let t = 2; t <= side; t *= 2) {
+    if (side % t) break;
+    for (let y = 0; y < side; y++) {
+      const row = y * side, top = (y - (y % t)) * side;
+      for (let x = 0; x < side; x++) if (grey[row + x] !== grey[top + x - (x % t)]) return k;
+    }
+    k = t;
+  }
+  return k;
+}
+
+/**
+ * Rewrites a square greyscale mask PNG made of k × k blocks (blockSide) as the small mask enlarged
+ * bilinearly, as the game filters it: smooth edges, not stairs. Unchanged when it has no blocks.
+ */
+export function smoothBlocks(file: string): void {
+  const png = PNG.sync.read(fs.readFileSync(file));
+  const side = png.width;
+  if (png.height !== side) return;
+  const grey = new Uint8Array(side * side);
+  for (let i = 0; i < grey.length; i++) grey[i] = png.data[i * 4];
+  const k = blockSide(grey, side);
+  if (k < 2) return;
+  const n = side / k;
+  const small = (x: number, y: number) => grey[y * k * side + x * k];
+  for (let y = 0; y < side; y++) {
+    const fy = Math.min(n - 1, Math.max(0, (y + 0.5) / k - 0.5));
+    const y0 = Math.floor(fy), y1 = Math.min(n - 1, y0 + 1), ty = fy - y0;
+    for (let x = 0; x < side; x++) {
+      const fx = Math.min(n - 1, Math.max(0, (x + 0.5) / k - 0.5));
+      const x0 = Math.floor(fx), x1 = Math.min(n - 1, x0 + 1), tx = fx - x0;
+      const v = (small(x0, y0) * (1 - tx) + small(x1, y0) * tx) * (1 - ty) + (small(x0, y1) * (1 - tx) + small(x1, y1) * tx) * ty;
+      const p = (y * side + x) * 4;
+      png.data[p] = png.data[p + 1] = png.data[p + 2] = Math.round(v);
+      png.data[p + 3] = 255;
+    }
+  }
+  fs.writeFileSync(file, PNG.sync.write(png));
 }
 
 export interface CompositeLayer {

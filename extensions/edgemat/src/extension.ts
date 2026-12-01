@@ -532,10 +532,15 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
       const entry = DeskView.entryOf(node);
       if (!entry) return;
       const edits = desk.edited(entry).length;
-      if (edits) {
-        const go = await vscode.window.showWarningMessage(`EDGEmat: Remove ${deskLabel(entry)} from the Desk?`, { modal: true, detail: `Its ${edits === 1 ? "edit" : `${edits} edited setups`} on the Desk ${edits === 1 ? "is" : "are"} deleted. Your projects keep what you added to them.` }, "Remove");
+      // Setups open from it with edits not saved yet count too (EDGEweb's run of 2026-11-30: none was asked).
+      const unsaved = setupEditor.unsavedOnDesk([entry.id]);
+      if (edits || unsaved.length) {
+        const saved = edits ? `Its ${edits === 1 ? "edit" : `${edits} edited setups`} on the Desk ${edits === 1 ? "is" : "are"} deleted. ` : "";
+        const open = unsaved.length ? `${unsaved.join(", ")} ${unsaved.length === 1 ? "has" : "have"} edits not saved yet, which are dropped and ${unsaved.length === 1 ? "its tab" : "their tabs"} closed. ` : "";
+        const go = await vscode.window.showWarningMessage(`EDGEmat: Remove ${deskLabel(entry)} from the Desk?`, { modal: true, detail: `${saved}${open}Your projects keep what you added to them.` }, "Remove");
         if (!go) return;
       }
+      await setupEditor.closeDesk([entry.id]);
       if (!deskView.remove([entry])) heldNote();
       materialsChanged.fire({ materials: [] });
     }),
@@ -753,7 +758,11 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
       log(`${what === "the Desk" ? "The Desk" : what} added to ${project.archive}: ${r.written.join(", ") || "nothing written"}`);
       for (const s of r.setups) log(`  ${s.from} saved as ${s.to}${s.meshes.length ? `, pointed at by ${s.meshes.join(", ")}` : ""}`);
       for (const n of r.notes) log(`  ${n}`);
-      if (go === clearWord && !deskView.remove(desk.entries().filter((e) => r.added.includes(e.id) && !r.kept.includes(e.id)))) heldNote();
+      if (go === clearWord) {
+        const cleared = desk.entries().filter((e) => r.added.includes(e.id) && !r.kept.includes(e.id));
+        await setupEditor.closeDesk(cleared.map((e) => e.id));
+        if (!deskView.remove(cleared)) heldNote();
+      }
       materialsChanged.fire({ materials: [] });
       const pack = packAndPlayFor(project);
       const kept = r.kept.length ? ` ${plural(r.kept.length, "mesh")} stayed on the Desk with ${r.kept.length === 1 ? "its" : "their"} edits, since the project keeps its own.` : "";

@@ -8,6 +8,7 @@
 
 import * as fs from "node:fs";
 import { createRequire } from "node:module";
+import * as os from "node:os";
 import * as path from "node:path";
 
 const require = createRequire(import.meta.url);
@@ -139,6 +140,23 @@ try {
     const rough = isPng(r?.roughness) ? grey(r.roughness) : undefined, metal = isPng(r?.metalness) ? grey(r.metalness) : undefined;
     check(!!rough && rough.avg > 0.4 && rough.avg < 0.9 && !!metal && metal.hi > 0.9 && metal.avg < 0.1 && !shoeMaps.dec_lights?.roughness,
       `sneakers' shine: roughness avg ${rough?.avg.toFixed(2)}, metal up to ${metal?.hi.toFixed(2)} (the eyelets), avg ${metal?.avg.toFixed(2)}; dec_lights sends none`);
+  }
+  // Masks the .mlmask keeps small come out of WolvenKit's export in blocks; EDGEmat enlarges them smoothly,
+  // as the game filters them (the white sneakers' dark patches had stairs, EDGEweb's run of 2026-11-30).
+  {
+    const set = await core.loadMaskSet(bridge, cache, { gamePath: "base\\characters\\garment\\player_equipment\\feet\\s1_055_shoe__converse\\textures\\ml_s1_055_pma_shoe__converse_masksset.mlmask" });
+    const greyOf = (f) => { const p = PNG.sync.read(fs.readFileSync(f)); const g = new Uint8Array(p.width * p.height); for (let i = 0; i < g.length; i++) g[i] = p.data[i * 4]; return { g, side: p.width }; };
+    const m1 = greyOf(set.files[1]);
+    const blocky = new Uint8Array(16 * 16);
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) blocky[y * 16 + x] = ((x >> 2) + (y >> 2)) % 2 ? 200 : 0;
+    const tmpMask = path.join(os.tmpdir(), "edgemat-smoke-blocks.png");
+    const img = new PNG({ width: 16, height: 16 });
+    for (let i = 0; i < 256; i++) img.data.set([blocky[i], blocky[i], blocky[i], 255], i * 4);
+    fs.writeFileSync(tmpMask, PNG.sync.write(img));
+    core.smoothBlocks(tmpMask);
+    const after = greyOf(tmpMask);
+    check(core.blockSide(blocky, 16) === 4 && core.blockSide(m1.g, m1.side) === 1 && after.g[1 * 16 + 3] > 0 && after.g[1 * 16 + 3] < 200,
+      `masks: a 4 px blocked mask is found and enlarged smoothly (${after.g[1 * 16 + 3]} between 0 and 200 at a block's edge); the sneakers' mask 1 (stored at 128 px) has no blocks left`);
   }
   t2 = Date.now();
   const jacketMaps = await core.renderMaterials(bridge, lib, cache, { mesh: jacketPath, appearance: "default" });

@@ -188,6 +188,25 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
     return [...this.open].filter((d) => d.deskId && (!ids || ids.includes(d.deskId)) && d.dirty).map((d) => this.title(d));
   }
 
+  /**
+   * Closes the tabs of setups opened from the Desk entries `ids`, as those entries leave the Desk: their
+   * unsaved edits are dropped without a save question, since the copy they would save to is gone.
+   */
+  async closeDesk(ids: string[]): Promise<void> {
+    const uris = new Set([...this.open].filter((d) => d.deskId && ids.includes(d.deskId)).map((d) => d.uri.toString()));
+    const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs.filter((t) => t.input instanceof vscode.TabInputCustom && uris.has(t.input.uri.toString())).map((t) => ({ uri: (t.input as vscode.TabInputCustom).uri, column: g.viewColumn, dirty: t.isDirty })));
+    for (const t of tabs) {
+      if (t.dirty) {
+        // Revert and Close works on the editor in front, so bring this one there first.
+        await vscode.commands.executeCommand("vscode.openWith", t.uri, SetupEditor.viewType, { viewColumn: t.column, preserveFocus: false });
+        await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
+        continue;
+      }
+      const tab = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.toString() === t.uri.toString());
+      if (tab) await vscode.window.tabGroups.close(tab);
+    }
+  }
+
   /** Tells 3D views to draw again once edits pause, so dragging a color does not ask for a render per step. */
   private changedLive(doc: SetupDocument): void {
     this.livePending.add(doc.deskId && this.host.desk.get(doc.deskId) ? doc.deskId : undefined);

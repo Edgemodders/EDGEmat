@@ -25,13 +25,15 @@ How to keep it (the same way as [REDnode's](https://edgemodders.github.io/REDnod
 **Other**
 
 - For other tools: `materialsFromModel` takes `keep`, the texture slots per material whose source did not change, and keeps their `.xbm` files, so a new glow strength writes only the `.mi` (EDGEmat #13; `mat_from_model` `keep`); each material lists the textures `written` and `kept`. `generateImage` takes a `size` (1024, 1536 or 2048; OpenAI asks once more at 1024 when the model refuses it, Gemini 1K or 2K) and returns the service's `usage` (EDGEmat #9).
-- For other tools: `renderMaterials` fills `roughness` and, where something is metal, `metalness` (grey PNGs: white is rough, white is metal). Its optional `live` callback now returns the setup as edited (an `OpenedSetup`), not a color map's file, so the bake makes both color and shine from it: a change to an export's request, so a minor bump in `@edgemodders/edgemat-core`. `bakeShine` is exported beside `bakeColor`.
+- For other tools: `renderMaterials` fills `roughness` and, where something is metal, `metalness` (grey PNGs: white is rough, white is metal). Its optional `live` callback now returns the setup as edited (an `OpenedSetup`), not a color map's file, so the bake makes both color and shine from it: a change to an export's request, so a minor bump in `@edgemodders/edgemat-core`. `bakeShine` is exported beside `bakeColor`. `loadMaskSet` enlarges masks stored small smoothly (`smoothBlocks`, `blockSide` exported), so `coverage` and the bakes see smooth edges.
 
 **Fixed**
 
 - **Connect an Assistant (MCP)...** › **Connect Claude Code** finds Claude Code's `claude` where its installer put it (`%USERPROFILE%\.local\bin`, or npm's folder) when that folder is not on the Windows PATH, as with Claude Code's own installer. Before, it said `claude` was not on the PATH.
 - **Use a Game Material...** finds a material by every word you type, in its name, its path, "glow" for one that glows and "glass" for glass, as the assistants' `mat_materials` does. Before, `glow blue` found nothing, since VS Code's list wanted the words together. After a search, the materials found come first and **A game path...** last, so Enter takes the first material found. When nothing is found, **A game path...** stays first, above **Nothing found**.
 - **Back to the Game's Material** on the Desk says the part is as the game made it again. Before, its message said the part had changed on the Desk.
+- **Layer edges are smooth** in View in 3D and on the setup map. A mask set keeps some masks small, and they came out in blocks, so a layer's edge had stair steps (the s1_055 sneakers' `white` look had blocky dark patches). EDGEmat now enlarges them smoothly, as the game does; mask sets are read again once.
+- **Remove** on the Desk asks first when a setup opened from that entry has edits not saved yet, and closes its tab. Before, it asked nothing and left the tab open and unsaved, with nowhere to save to. **Add to Project** with **Clear the Desk** closes those tabs too.
 
 ## 0.3.4 (2026-11-22)
 
