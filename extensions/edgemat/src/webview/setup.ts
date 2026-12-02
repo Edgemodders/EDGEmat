@@ -307,7 +307,12 @@ function render(d: Extract<SetupPageData, { kind: "setup" }>): void {
           b.onclick = (ev) => { ev.stopPropagation(); edit(i, { colorScale: c.name }); };
           return b;
         }));
-        if (!shown.length) grid.append(el("span", { class: "note" }, "No color of this surface fits those words."));
+        if (!shown.length) {
+          // A surface offers only the game's presets for it: many (asphalt, concrete, most metals) have greys and browns only.
+          const kinds = [...new Set(s.colors.map((c) => c.plain))];
+          const listed = kinds.length > 8 ? `${kinds.slice(0, 8).join(", ")} and ${kinds.length - 8} more` : kinds.join(", ");
+          grid.append(el("span", { class: "note" }, `This surface has no color that fits "${filter.value.trim()}". Its colors: ${listed}. Clear the filter to see all ${s.colors.length}, or use Change... to pick a surface with more colors.`));
+        }
       };
       filter.oninput = () => { state.colorFilter = filter.value; save(); paint(); };
       paint();
