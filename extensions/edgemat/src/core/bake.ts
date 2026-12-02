@@ -16,8 +16,9 @@
 //
 // The bumps (bakeNormal): each layer's normal map, tiled as the color, its X and Y times the layer's
 // normal strength preset, mixed by the same coverage, then laid over the material's global normal (a
-// garment's folds) by the whiteout blend (behavior spec section 5's hypothesis). Microblend normals are
-// left out for now (microblendNormalStrength is 0 in most setups). Maps keep the game's convention, green
+// garment's folds) by the whiteout blend (behavior spec section 5's hypothesis). A layer's microblend adds
+// its own normal (red and green of its texture), tiled as it cuts the mask, at the layer's
+// microblendNormalStrength (negative turns it over). Maps keep the game's convention, green
 // pointing down (DirectX; test "Normal check", 2026-11-15).
 // Surface textures come from the user's game through REDbridge and are cached under `dir`; nothing here
 // ships with EDGEmat.
@@ -31,7 +32,7 @@ import { wholeTexture, wholeTextureFile } from "./images";
 import type { LevelPreset, Library, PresetKind, Template } from "./library";
 import { resize } from "./maps";
 import { coverage, MaskSize } from "./masks";
-import { readMicroblend } from "./microblend";
+import { readMicroblend, readMicroblendNormal, type MicroblendNormal } from "./microblend";
 import type { OpenedSetup } from "./openSetup";
 import { flatTextureValue } from "./surface";
 
@@ -298,6 +299,19 @@ export function bakeShine(o: OpenedSetup, lib: Library | undefined, dir: string)
   return { roughness: roughFile, metalness: metalFile };
 }
 
+/** Bilinear sample of a microblend normal's level at (u, v), wrapping: X and Y from -1 to 1 into out[0] and out[1]. */
+function sampleXY(n: MicroblendNormal["levels"][number], u: number, v: number, out: number[]): void {
+  const s = n.size;
+  const fx = (u - Math.floor(u)) * s - 0.5, fy = (v - Math.floor(v)) * s - 0.5;
+  const x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0;
+  const wrap = (i: number) => ((i % s) + s) % s;
+  const a = (wrap(y0) * s + wrap(x0)) * 2, b = (wrap(y0) * s + wrap(x0 + 1)) * 2;
+  const c = (wrap(y0 + 1) * s + wrap(x0)) * 2, d = (wrap(y0 + 1) * s + wrap(x0 + 1)) * 2;
+  for (let k = 0; k < 2; k++) {
+    out[k] = (n.xy[a + k] * (1 - tx) + n.xy[b + k] * tx) * (1 - ty) + (n.xy[c + k] * (1 - tx) + n.xy[d + k] * tx) * ty;
+  }
+}
+
 /** A layer's normal strength by preset name; a name the surface lacks (or None) falls back to the surface's default, then to 1. */
 function normalStrength(t: Template | undefined, name: string): number {
   const list = t?.normalStrength ?? [];
@@ -329,15 +343,17 @@ export function bakeNormal(o: OpenedSetup, lib: Library | undefined, dir: string
       texture,
       strength: normalStrength(t, r.normalStrength),
       mips: texture ? readSurfaceTexture(dir, texture, true) : undefined,
+      mbNormal: l.shown && r.microblendNormalStrength ? readMicroblendNormal(dir, r.microblend) : undefined,
+      mbStrength: r.microblendNormalStrength,
     };
   });
-  if (!global && !layers.some((l) => l.mips && l.strength)) return undefined;
+  if (!global && !layers.some((l) => (l.mips && l.strength) || l.mbNormal)) return undefined;
 
   const stamp = "file" in o.source && fs.existsSync(o.source.file) ? fs.statSync(o.source.file).mtimeMs : "";
   const id = "file" in o.source ? o.source.file : o.source.gamePath;
   const globalStamp = global && fs.existsSync(global) ? `${global}:${fs.statSync(global).mtimeMs}` : "";
   const key = crypto.createHash("sha1")
-    .update(JSON.stringify(["bake-normal-1", id, stamp, masks.files[0], globalStamp, layers.map((l, i) => [l.shown, l.opacity, l.tiling, l.offset, l.microblend && [setup.layers[i].microblend, l.microblend.tile, l.microblend.offsetU, l.microblend.offsetV, l.microblend.mask.size], l.texture, !!l.mips, l.strength])]))
+    .update(JSON.stringify(["bake-normal-2", id, stamp, masks.files[0], globalStamp, layers.map((l, i) => [l.shown, l.opacity, l.tiling, l.offset, l.microblend && [setup.layers[i].microblend, l.microblend.tile, l.microblend.offsetU, l.microblend.offsetV, l.microblend.mask.size], l.texture, !!l.mips, l.strength, l.mbNormal?.levels[0].size, l.mbStrength])]))
     .digest("hex").slice(0, 20);
   const file = path.join(dir, "bakes", `${key}.normal.png`);
   if (fs.existsSync(file)) return file;
@@ -349,18 +365,28 @@ export function bakeNormal(o: OpenedSetup, lib: Library | undefined, dir: string
   const texel = [0, 0, 0];
   for (const [i, w] of weights) {
     const l = layers[i];
-    if (!l.mips || !l.strength) continue;
-    const level = l.mips.levels[Math.min(l.mips.levels.length - 1, Math.max(0, Math.round(Math.log2((l.tiling * l.mips.levels[0].size) / S))))];
+    const own = l.mips && l.strength ? l.mips.levels[Math.min(l.mips.levels.length - 1, Math.max(0, Math.round(Math.log2((l.tiling * l.mips.levels[0].size) / S))))] : undefined;
+    // The microblend's bumps, tiled as it cuts the mask (masks.ts), at microblendNormalStrength.
+    const mbLevels = l.mbNormal?.levels;
+    const mb = mbLevels && l.microblend ? { n: mbLevels[Math.min(mbLevels.length - 1, Math.max(0, Math.round(Math.log2((l.microblend.tile * mbLevels[0].size) / S))))], tile: l.microblend.tile, offU: l.microblend.offsetU, offV: l.microblend.offsetV, k: l.mbStrength } : undefined;
+    if (!own && !mb) continue;
     for (let y = 0; y < S; y++) {
       const v = (y + 0.5) / S;
       for (let x = 0; x < S; x++) {
         const u = (x + 0.5) / S;
         const cw = weightAt(w, u, v);
         if (cw <= 0) continue;
-        sample(level, u * l.tiling + l.offset[0], v * l.tiling + l.offset[1], texel);
         const p = y * S + x;
-        nx[p] += cw * l.strength * (texel[0] * 2 - 1);
-        ny[p] += cw * l.strength * (texel[1] * 2 - 1);
+        if (own) {
+          sample(own, u * l.tiling + l.offset[0], v * l.tiling + l.offset[1], texel);
+          nx[p] += cw * l.strength * (texel[0] * 2 - 1);
+          ny[p] += cw * l.strength * (texel[1] * 2 - 1);
+        }
+        if (mb) {
+          sampleXY(mb.n, u * mb.tile + mb.offU, v * mb.tile + mb.offV, texel);
+          nx[p] += cw * mb.k * texel[0];
+          ny[p] += cw * mb.k * texel[1];
+        }
       }
     }
   }

@@ -23,6 +23,50 @@ const read = new Map<string, MicroblendMask | null>();
 
 const fileFor = (dir: string, gamePath: string) =>
   path.join(dir, Folder, crypto.createHash("sha1").update(gamePath.toLowerCase()).digest("hex").slice(0, 20) + ".png");
+/** The microblend's normal (its red and green), cached beside its mask; a `.flat` file when it has none. */
+const normalFileFor = (dir: string, gamePath: string) => fileFor(dir, gamePath).replace(/\.png$/, ".normal.png");
+const flatFileFor = (dir: string, gamePath: string) => fileFor(dir, gamePath).replace(/\.png$/, ".normal.flat");
+
+export interface MicroblendNormal {
+  /** Box-filtered halves down to one texel: X and Y from -1 to 1, two a texel, row by row; green down, as the game's. */
+  levels: { size: number; xy: Float32Array }[];
+}
+
+const normalsRead = new Map<string, MicroblendNormal | null>();
+
+/** A cached microblend normal, or undefined when it is not cached (loadMicroblends), unreadable or flat. */
+export function readMicroblendNormal(dir: string, gamePath: string): MicroblendNormal | undefined {
+  if (!gamePath) return undefined;
+  const file = normalFileFor(dir, gamePath);
+  if (normalsRead.has(file)) return normalsRead.get(file) ?? undefined;
+  if (!fs.existsSync(file)) return undefined;
+  let n: MicroblendNormal | null = null;
+  try {
+    const png = PNG.sync.read(fs.readFileSync(file));
+    let size = 1;
+    while (size * 2 <= Math.min(png.width, png.height)) size *= 2;
+    const xy = new Float32Array(size * size * 2);
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const o = (Math.floor((y * png.height) / size) * png.width + Math.floor((x * png.width) / size)) * 4;
+      xy[(y * size + x) * 2] = png.data[o] / 127.5 - 1;
+      xy[(y * size + x) * 2 + 1] = png.data[o + 1] / 127.5 - 1;
+    }
+    const levels = [{ size, xy }];
+    while (levels[levels.length - 1].size > 1) {
+      const prev = levels[levels.length - 1], s = prev.size / 2, next = new Float32Array(s * s * 2);
+      for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) for (let k = 0; k < 2; k++) {
+        const at = (dx: number, dy: number) => prev.xy[((y * 2 + dy) * prev.size + x * 2 + dx) * 2 + k];
+        next[(y * s + x) * 2 + k] = (at(0, 0) + at(1, 0) + at(0, 1) + at(1, 1)) / 4;
+      }
+      levels.push({ size: s, xy: next });
+    }
+    n = { levels };
+  } catch {
+    // Drawn without the microblend's bumps.
+  }
+  normalsRead.set(file, n);
+  return n ?? undefined;
+}
 
 /** A cached microblend mask, or undefined when it is not cached yet (or could not be read). */
 export function readMicroblend(dir: string, gamePath: string): MicroblendMask | undefined {
@@ -38,11 +82,12 @@ export function readMicroblend(dir: string, gamePath: string): MicroblendMask | 
   return mask;
 }
 
-/** Exports and caches the masks of these microblends (game paths) that are not cached yet. One that fails is left out. */
+/** Exports and caches the masks and normals of these microblends (game paths) that are not cached yet. One that fails is left out. */
 export async function loadMicroblends(bridge: BridgeClient, dir: string, gamePaths: string[]): Promise<void> {
   for (const gamePath of new Set(gamePaths.filter(Boolean))) {
     const file = fileFor(dir, gamePath);
-    if (fs.existsSync(file)) continue;
+    const normalFile = normalFileFor(dir, gamePath), flatFile = flatFileFor(dir, gamePath);
+    if (fs.existsSync(file) && (fs.existsSync(normalFile) || fs.existsSync(flatFile))) continue;
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const tmp = `${file}.tmp-${process.pid}.png`;
     try {
@@ -63,6 +108,20 @@ export async function loadMicroblends(bridge: BridgeClient, dir: string, gamePat
         out.data[o + 3] = 255;
       }
       fs.writeFileSync(file, PNG.sync.write(out));
+      // Its normal: red and green, sampled the same way. Flat (every texel near 128) is only marked.
+      const n = new PNG({ width: side, height: side });
+      let bumpy = false;
+      for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) {
+        const s = (y * step * src.width + x * step) * 4, o = (y * side + x) * 4;
+        const r = src.data[s], g = src.data[s + 1];
+        if (Math.abs(r - 128) > 3 || Math.abs(g - 128) > 3) bumpy = true;
+        n.data[o] = r;
+        n.data[o + 1] = g;
+        n.data[o + 2] = 255;
+        n.data[o + 3] = 255;
+      }
+      if (bumpy) fs.writeFileSync(normalFile, PNG.sync.write(n));
+      else fs.writeFileSync(flatFile, "");
     } catch {
       // Without its mask the layer is drawn by its own mask alone.
     } finally {
