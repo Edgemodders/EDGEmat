@@ -381,7 +381,7 @@
       "view/item/context": [
         {
           "command": "edgemat.openMesh",
-          "when": "view == redcode.assets && viewItem =~ /^assetFile(\\.(model|mesh|mlsetup|mltemplate))?$/",
+          "when": "view == redcode.assets && viewItem =~ /^assetFile\\.(mesh|mlsetup|mltemplate)$/",
           "group": "2_open@8"
         },
         {
