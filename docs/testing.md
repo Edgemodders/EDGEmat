@@ -56,9 +56,9 @@ Last updated 2026-10-26.
 | [Shared keys](#shared-keys) | By hand, F5 "Run EDGEmat with REDcode main", REDbridge 0.18.0, then Claude Code | #18, before 0.3.4 | 2026-11-22 | **Passed** (owner, all 7 steps; step 7, Don't Allow, added and run the same day). Built 2026-11-22. The key store client was checked against REDbridge 0.18.0 the same day (each service's `keys.info`; `keys.get`; REDbridge 0.12.1 gives the "needs 0.18.0" words; a wrong exe gives words, not a hang) |
 | [Glow and tint in the 3D view](#glow-and-tint-in-the-3d-view) | By hand, F5 or Ctrl+F5, with REDcode | After 0.3.3, before 0.3.4 | 2026-11-22 | **Passed** (owner, all 4 steps). Built 2026-11-22. Checked outside the game the same day: z emissive blue on a scratch copy of EDGEmat_PropParts draws (0, 138, 255); the smoke test's sneakers draw `dec_lights` amber (255, 187, 0) |
 | [Shine in the 3D view](#shine-in-the-3d-view) | By hand, Ctrl+F5, with REDcode 0.10.15 or later | Before 0.3.5 | 2026-11-30 (scripted) | **Partly run, by script: steps 1 to 3** (the EDGEweb session, pictures for the owner, EM9): the front reflects with hard-edged white patches (REDcode's room light mirrored by an even metal 1, roughness 0.4: the owner judges); the leather glossier than the canvas, the sole matte. Steps 4 and 5 not run. Built 2026-11-30: roughness and metal maps sent with the colors. `npm run shine-check` and the smoke test pass |
-| [Smooth mask edges](#smooth-mask-edges) | By hand, Ctrl+F5 | Before 0.3.5 | | **Not run yet.** Built 2026-12-01 from EDGEweb's run: masks stored small enlarged smoothly; Remove asks about a setup's unsaved edits and closes its tab. The smoke test checks the masks |
-| [Open in EDGEmat on meshes only](#open-in-edgemat-on-meshes-only) | By hand, Ctrl+F5, with REDcode 0.10.5 or later | Before 0.3.5 | | **Not run yet.** Built 2026-12-01: Game Assets shows Open in EDGEmat only on a mesh, setup or surface (REDcode #15's kinds) |
-| [Bumps in the 3D view](#bumps-in-the-3d-view) | By hand, Ctrl+F5, with REDcode 0.10.15 or later | Before 0.3.5 | | **Not run yet.** Built 2026-12-01: normal maps sent with the colors (layered baked over the global normal, textured its own), green turned up for REDcode's view. `npm run shine-check` and the smoke test pass; on the normal check's jeans the blue rows' dots come out raised, as in the game |
+| [Smooth mask edges](#smooth-mask-edges) | By hand, Ctrl+F5 | Before 0.3.5 | 2026-12-01 (scripted) | **Passed by script** (the EDGEweb session, on 99a1433, all 4 steps): smooth rounded patch edges on the white sneakers, smooth areas on the setup map, Remove's question names the unsaved setup, Cancel keeps it, Remove closes its tabs. Built 2026-12-01 from EDGEweb's run of 2026-11-30 |
+| [Open in EDGEmat on meshes only](#open-in-edgemat-on-meshes-only) | By hand, Ctrl+F5, with REDcode 0.10.5 or later | Before 0.3.5 | 2026-12-01 (scripted) | **Passed by script** (the EDGEweb session, on e429550, all 4 steps): on the jacket's `.mesh` and `.mlsetup`, not on its `.ent`, `.mlmask` or `_n01.xbm` |
+| [Bumps in the 3D view](#bumps-in-the-3d-view) | By hand, Ctrl+F5, with REDcode 0.10.15 or later | Before 0.3.5 | 2026-12-01 (scripted) | **Run by script, every step as expected; the owner's look still to come** (the EDGEweb session; pictures for the owner, EM9): the normal check's blue dots raised and red dented, as in the game; folds, seams, stitching and the jacket's wrinkle creases as relief; nothing inside out. At Light 2.5× the jacket and jeans come out near white: brightness for the owner to judge. Built 2026-12-01 (microblends' own bumps the same day) |
 | [The Desk's edits in the 3D view](#the-desks-edits-in-the-3d-view) | By hand, F5 or Ctrl+F5, with REDcode | #17, before 0.3.4 | 2026-11-22 | **Passed** (owner, all 8 steps). Built 2026-11-21. The no-library half of #17 is in the smoke test (passed 2026-11-21) |
 | [Normal check](#normal-check) | From `npm run normal-check`, then in the game | #11, before Wardrobe Designer 0.1.0 | 2026-11-15 | **Done: the game reads green down (DirectX).** The owner, laptop, midday sun from above: the **blue** rows (green down) look raised and the red rows (green up, EDGEmat until then) dented, clearest where the light falls fullest (the hip); some dots on the curving sides read either way. Claude's enlargement of the knee agrees: blue dots bright on top, red dots bright at the bottom. It matches EDGEfab's evidence. Fixed the same day: `normalMap()` green down by default, `materialsFromModel` flips glTF's by default; smoke checks the direction |
 | [Wardrobe Designer install](#wardrobe-designer-install) | By hand, in the game, from the release zip | Each Wardrobe Designer release | | Not run yet. Added 2026-10-30 with the release scaffolding; the draft zip builds (65 KB, the game-folder layout) |
@@ -997,6 +997,15 @@ Same start as "Shine in the 3D view" (Ctrl+F5, the PropParts folder).
 | 3 | In the setup editor, change any layer's color (do not save). On the Desk, the sneakers' line › **Remove** | A question: Remove from the Desk?, naming the setup with edits not saved yet, which are dropped and its tab closed. **Cancel**: nothing changes, the tab stays unsaved |
 | 4 | **Remove** again › **Remove** | The entry leaves the Desk and the setup's tab closes, with no save question |
 
+**Scripted run, 2026-12-01** (the EDGEweb session, on `dist\edgemat-main-99a1433.vsix` in a trial EDGEkit, REDcode main 8be7500, REDbridge 0.21.0, a scratch Desk): all four steps as expected.
+
+| # | Result |
+|---|---|
+| 1 | The white look's dark grey patches on the sides and heel have smooth, rounded edges, no stair steps |
+| 2 | The setup map of `ml_s1_055_pma_shoe__white` shows smooth-edged areas at Fit (not zoomed in) |
+| 3 | "EDGEmat: Remove s1_055_pwa_shoe__converse.mesh from the Desk?" / "ml_s1_055_pma_shoe__white has edits not saved yet, which are dropped and its tab closed. Your projects keep what you added to them.", with Remove and Cancel. Cancel changed nothing; the tab stayed unsaved |
+| 4 | The entry left the Desk and both of its setup tabs closed, with no save question |
+
 ### Bumps in the 3D view
 
 Added 2026-12-01 (the owner's ask of 2026-11-18: the 3D view resembles the game's material; next after shine). View in 3D now sends REDcode a normal map with each material's colors and shine. A layered material's bumps are baked: each layer's surface normal map, tiled as its color, at the layer's **Bumps** preset, mixed by the masks, laid over the material's global normal (a garment's folds and seams). A textured material sends its own `Normal` map. The game's normal maps point green down; REDcode's 3D view reads glTF's way, green up (WolvenKit's exported meshes carry tangents), so EDGEmat turns green over before sending. A layer's microblend adds its own bumps at the layer's microblend bump strength (added the same day: on the Arasaka jacket, `wrinkles_01h` at −0.71, `edgewear_01` at 1.49, `dust_fine` at 0.97; its panels gain the wrinkles' creases). Checked outside VS Code: `npm run shine-check` writes the normal maps (the jacket: its folds with the fabric's weave over them); on the normal check's jeans, the blue rows' dots come out raised and the red rows' dented, as in the game on 2026-11-15; the smoke test checks the sneakers' map.
@@ -1013,6 +1022,17 @@ Needs REDcode 0.10.15 or later. Uses `E:\Modding\Cyberpunk 2077\Projects\EDGEmat
 | 4 | **File › Open Folder...** › `E:\Modding\Cyberpunk 2077\Projects\EDGEmat_PropParts`. Project view, `source\archive\edgefab_partmaterials\props\vending_parts`, right-click `vending_parts.mesh` › **Open in EDGEmat**; on the Desk, the eye. Turn the model | The model's own textured parts (body, back) show their dents and panel lines as relief. The car paint front stays smooth (its car paint has no bumps of its own) |
 | 5 | Afterwards: on the Desk, each line from this test › **Remove** | |
 
+**Scripted run, 2026-12-01** (the EDGEweb session, trial EDGEkit, scratch copies of the projects; steps 1 and 2 on b43ec86 with REDcode main 8be7500, step 3 on 99a1433, step 4 and the jacket on e429550 with REDcode main 6d030cd; pictures for the owner, EM9). Every step as expected; Claude read the pictures and agrees. The owner judges the look.
+
+| # | Result |
+|---|---|
+| 1 | The blue rows' dots read as raised domes, the red rows' as dents with a lit far rim: the same way round as on V in the game (2026-11-15) |
+| 2 | Folds, creases and seams show as relief that catches the light. The fine denim weave is not visible at that distance. At Light 2.5× the jeans come out near white (the bake's light grey, brightened); the owner judges the brightness |
+| 3 | The canvas shows its weave, the seams their stitching, the eyelets a rim; nothing looks inside out |
+| 4 | The textured parts show their dents, grille and panel lines as relief; the car paint front stays smooth (its mirrored white patches as on 2026-11-30); the back is the flat pale glow |
+| 5 | The entries were removed |
+| Extra | The Arasaka jacket on e429550: the panels show the wrinkle microblend's creases and the weave over the folds. At 2.5× it too is near white with a grey hex camo |
+
 ### Open in EDGEmat on meshes only
 
 Added 2026-12-01 (EDGEmat's to-do since REDcode #15 shipped file kinds in REDcode 0.10.5): in REDcode's **Game Assets** view, **Open in EDGEmat** shows only on a `.mesh`, `.mlsetup` or `.mltemplate`, not on every file. Needs REDcode 0.10.5 or later (an older one shows it on no game file).
@@ -1023,6 +1043,8 @@ Added 2026-12-01 (EDGEmat's to-do since REDcode #15 shipped file kinds in REDcod
 | 2 | Right-click `t2_078_ma_jacket__samurai.ent` (in `torso`), then `ml_t2_078_ma_jacket__samurai_masksset.mlmask` and `t2_078_ma_jacket__samurai_n01.xbm` (both in `textures`) | No **Open in EDGEmat** on any of them (the texture keeps REDcode's own entries) |
 | 3 | Right-click `ml_t2_078_ma_jacket__samurai.mlsetup` (in `textures`) | **Open in EDGEmat** is there; it puts the setup on the Desk |
 | 4 | Afterwards: on the Desk, both lines › **Remove** | |
+
+**Scripted run, 2026-12-01** (the EDGEweb session, on e429550 in a trial EDGEkit, REDcode main 6d030cd): **passed**, all four steps. The `.mesh` and `.mlsetup` menus hold **Open in EDGEmat** (between Open as JSON and Copy Game Path); the `.ent`, `.mlmask` and `_n01.xbm` menus do not. The mesh put the jacket on the Desk; the `.mlsetup` put a setup line on the Desk and opened it; both lines removed.
 
 ### Shared keys
 
