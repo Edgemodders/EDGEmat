@@ -1,9 +1,10 @@
 // Renderable materials for REDcode's 3D view (REDcode issue #6; design, "Preview"), marked approximate.
 // A multilayered material shows its baked color and shine (bake.ts: each layer's surface through its
 // mask and microblend; roughness and metal through its presets); a textured material shows its own color
-// texture, tinted by its BaseColorScale, with its glow's color laid over it where its Emissive mask is on
-// (the viewer has no glow of its own yet), and its Roughness and Metalness maps under their scale and
-// bias. Bumps: a layered material's baked normal (its layers' bumps over its global normal), a textured
+// texture, tinted by its BaseColorScale, and its Roughness and Metalness maps under their scale and bias.
+// Its glow goes to the viewer as `emissive` (REDcode #42, 0.10.18): the Emissive mask times EmissiveColor,
+// as bright as its EmissiveEV says; glass as a see-through tint (`opacity`). An older viewer, and pictures,
+// get the glow's color painted into the color instead, and no glass (`RenderOptions.basic`). Bumps: a layered material's baked normal (its layers' bumps over its global normal), a textured
 // one's own normal map. The game's normal maps point green down (DirectX); REDcode's viewer is three.js
 // with glTF's conventions, green up, so green is turned over before sending (viewerNormal).
 
@@ -25,8 +26,29 @@ export interface RenderedMaterial {
   normal?: Uint8Array;
   roughness?: Uint8Array;
   metalness?: Uint8Array;
+  /** 0 to 1, for glass: see-through, with baseColor as the tint (REDcode #42, REDcode 0.10.18). */
+  opacity?: number;
+  /** PNG, the glow's color in the mesh's UV space, black where it does not glow (REDcode #42). */
+  emissive?: Uint8Array;
+  /** How bright the glow is: EmissiveEV under 1 dims it (EV itself), from 1 up 2 ** (EV - 1), so 1 at the dimmest full glow. */
+  emissiveIntensity?: number;
   fidelity: "approximate" | "checked";
 }
+
+export interface RenderOptions {
+  /**
+   * For a viewer without `opacity` and `emissive` (REDcode before 0.10.18) and for pictures (Reshape's views):
+   * a glow's color painted into `baseColor`, and glass left out, as before REDcode #42. By default a glow goes
+   * in `emissive` and glass is sent see-through.
+   */
+  basic?: boolean;
+}
+
+/**
+ * Glass, until it is checked against the game (design, "Toward the game's look", step 1): how much light it
+ * lets through, and its finish. Unverified guesses: clear glass mostly see-through and smooth, frosted less so.
+ */
+const Glass = { clear: { opacity: 0.3, roughness: 0.05 }, frosted: { opacity: 0.7, roughness: 0.45 } };
 
 export interface RenderRequest {
   /** A game path, or a .mesh file on disk (a project's copy). */
@@ -44,7 +66,7 @@ export interface RenderRequest {
  * edits not saved yet; undefined when no editor has it open. `roots` says which editors count: the folders
  * the mesh's files are read from (undefined for the game's).
  */
-export async function renderMaterials(bridge: BridgeClient, lib: Library | undefined, dir: string, req: RenderRequest, log: (line: string) => void = () => {}, live?: (setup: string, roots: (string | undefined)[]) => OpenedSetup | undefined): Promise<Record<string, RenderedMaterial>> {
+export async function renderMaterials(bridge: BridgeClient, lib: Library | undefined, dir: string, req: RenderRequest, log: (line: string) => void = () => {}, live?: (setup: string, roots: (string | undefined)[]) => OpenedSetup | undefined, opts: RenderOptions = {}): Promise<Record<string, RenderedMaterial>> {
   const root = isFilePath(req.mesh) ? projectArchive(req.mesh) : undefined;
   // A game path, or the copy at that path in the mesh's project when there is one. A Desk entry's mesh copy
   // sits in the entry's own project-shaped folder, so its edits are read the same way, then the project it
@@ -58,7 +80,7 @@ export async function renderMaterials(bridge: BridgeClient, lib: Library | undef
   for (const use of uses) {
     try {
       const editing = use.multilayered && use.setup ? live?.(use.setup, back ? [root, back] : [root]) : undefined;
-      const maps = editing ? layeredMaps(editing, lib, dir, await globalNormal(bridge, dir, use, local, log)) : await materialMaps(bridge, lib, dir, use, local, log);
+      const maps = editing ? layeredMaps(editing, lib, dir, await globalNormal(bridge, dir, use, local, log)) : await materialMaps(bridge, lib, dir, use, local, log, !!opts.basic);
       if (maps.baseColor) out[use.name] = { ...maps, fidelity: "approximate" };
     } catch (e) {
       log(`3D view, ${use.name}: ${e instanceof Error ? e.message : String(e)}`);
@@ -117,7 +139,7 @@ export function viewerNormal(map: Image): Image {
 }
 
 /** The maps that show a material: its colors (undefined when there are none to show) and, when it has them, its shine. */
-async function materialMaps(bridge: BridgeClient, lib: Library | undefined, dir: string, use: MaterialUse, local: (p: string) => string | undefined, log: (line: string) => void): Promise<Maps> {
+async function materialMaps(bridge: BridgeClient, lib: Library | undefined, dir: string, use: MaterialUse, local: (p: string) => string | undefined, log: (line: string) => void, basic: boolean): Promise<Maps> {
   if (use.multilayered) {
     if (!use.setup) return {};
     const file = local(use.setup);
@@ -125,14 +147,6 @@ async function materialMaps(bridge: BridgeClient, lib: Library | undefined, dir:
     return layeredMaps(await openSetup(bridge, lib, dir, source, use.mask ? local(use.mask) ?? use.mask : undefined), lib, dir, await globalNormal(bridge, dir, use, local, log));
   }
   const texture = (p: string) => textureFile(bridge, dir, p, local);
-  const color = use.baseColor ? await texture(use.baseColor) : undefined;
-  let baseColor: Uint8Array | undefined;
-  if (!use.tint && !use.glow) baseColor = bytes(color);
-  else if (color || use.glow) {
-    const mask = use.glow?.mask ? readPng(fs.readFileSync(await texture(use.glow.mask))) : undefined;
-    baseColor = writePng(shade(color ? readPng(fs.readFileSync(color)) : undefined, use.tint, use.glow && { mask, color: use.glow.color, ev: use.glow.ev }));
-  }
-  if (!baseColor) return {};
   // A map that cannot be read is taken as the default's flat value, so one bad texture leaves the rest.
   const read = async (p: string | undefined): Promise<Image | undefined> => {
     if (!p) return undefined;
@@ -145,11 +159,56 @@ async function materialMaps(bridge: BridgeClient, lib: Library | undefined, dir:
   };
   const bumps = isFlatNormal(use.normal) ? undefined : await read(use.normal);
   const normal = bumps && writePng(viewerNormal(bumps));
-  if (!use.shine) return { baseColor, normal };
+  if (use.glass) {
+    if (basic) return {};
+    // Glass: its tint (the GlassTint texture times TintColor) as the color, see-through and smooth.
+    const g = use.glass;
+    const look = g.frosted ? Glass.frosted : Glass.clear;
+    return { baseColor: writePng(shade(await read(g.tintTexture), [g.tint[0] / 255, g.tint[1] / 255, g.tint[2] / 255], undefined)), normal, roughness: writePng(flat(look.roughness)), opacity: look.opacity };
+  }
+  const color = use.baseColor ? await texture(use.baseColor) : undefined;
+  const glowMask = use.glow?.mask ? await read(use.glow.mask) : undefined;
+  // A glow whose mask cannot be read is left out, not spread over the whole part.
+  const g = use.glow && (!use.glow.mask || glowMask) ? use.glow : undefined;
+  let baseColor: Uint8Array | undefined;
+  let glow: Pick<Maps, "emissive" | "emissiveIntensity"> = {};
+  if (!use.tint && !g) baseColor = bytes(color);
+  else if (color || g) {
+    const image = color ? readPng(fs.readFileSync(color)) : undefined;
+    if (g && !basic) {
+      // The lit color under the glow goes dark where it glows, as before; the glow itself is the viewer's to draw.
+      baseColor = writePng(shade(image, use.tint, { mask: glowMask, color: [0, 0, 0], ev: g.ev }));
+      glow = { emissive: writePng(glowColor(glowMask, g.color)), emissiveIntensity: glowIntensity(g.ev) };
+    } else baseColor = writePng(shade(image, use.tint, g && { mask: glowMask, color: g.color, ev: g.ev }));
+  }
+  if (!baseColor) return {};
+  if (!use.shine) return { baseColor, normal, ...glow };
   const s = use.shine;
   const roughness = scaled(await read(s.roughness), 1, s.roughnessScale ?? 1, s.roughnessBias ?? 0);
   const metal = scaled(await read(s.metalness), 0, s.metalnessScale ?? 1, s.metalnessBias ?? 0);
-  return { baseColor, normal, roughness: writePng(roughness.image), metalness: metal.most >= 0.01 ? writePng(metal.image) : undefined };
+  return { baseColor, normal, roughness: writePng(roughness.image), metalness: metal.most >= 0.01 ? writePng(metal.image) : undefined, ...glow };
+}
+
+/** A small flat grey map. */
+function flat(v: number): Image {
+  const b = Math.round(Math.max(0, Math.min(1, v)) * 255);
+  return { width: 4, height: 4, data: new Uint8Array(4 * 4 * 4).map((_, i) => (i % 4 === 3 ? 255 : b)) };
+}
+
+/** EmissiveEV as a viewer's glow strength: off at 0 or below, dimming under 1 (design, "How glow works in the game"), 2 ** (EV - 1) from 1 up. */
+export function glowIntensity(ev: number): number {
+  return ev <= 0 ? 0 : ev < 1 ? ev : 2 ** (ev - 1);
+}
+
+/** The glow's color through its Emissive mask (each channel), black where the mask is; the color all over without a mask. */
+export function glowColor(mask: Image | undefined, color: [number, number, number]): Image {
+  const src = mask ?? { width: 4, height: 4, data: new Uint8Array(4 * 4 * 4).fill(255) };
+  const out: Image = { width: src.width, height: src.height, data: new Uint8Array(src.data.length) };
+  for (let i = 0; i < src.data.length; i += 4) {
+    for (let c = 0; c < 3; c++) out.data[i + c] = Math.round((color[c] * src.data[i + c]) / 255);
+    out.data[i + 3] = 255;
+  }
+  return out;
 }
 
 /**

@@ -39,6 +39,12 @@ export interface MaterialUse {
   /** A textured material's glow, when its chain sets EmissiveEV above 0 (0 or below is off): the Emissive mask, EmissiveColor (0 to 255 a channel), EmissiveEV. */
   glow?: { mask?: string; color: [number, number, number]; ev: number };
   /**
+   * Glass (base\materials\glass.mt, glass_onesided.mt, vehicle_glass.mt, frosted_glass.mt and their kin): its
+   * TintColor (0 to 255 a channel; glass.mt's default 229 grey) and GlassTint texture, each the nearest in its
+   * chain; `frosted` for frosted glass, which lets less through.
+   */
+  glass?: { tint: [number, number, number]; tintTexture?: string; frosted: boolean };
+  /**
    * A textured material's shine (metal_base.remt and kin), each value the nearest in its chain, only those
    * the chain sets: the Roughness and Metalness maps (.xbm) and their scale and bias (the value is
    * scale × map + bias). metal_base.remt's own defaults: Roughness white, Metalness black, scales 1, biases 0.
@@ -148,6 +154,9 @@ class Reader {
   }
 }
 
+/** A glass template: glass.mt, glass_onesided.mt, glass_deferred.mt, vehicle_glass.mt, frosted_glass.mt and their kin in base\materials. */
+export const isGlass = (base: string) => /^base\\materials\\(vehicle_|frosted_)?glass[a-z_]*\.mt$/i.test(base);
+
 const isShadow = (meshPath: string) => /\\shadow_meshes\\|_shadow\.mesh$/i.test(meshPath);
 
 /** A material's chain through .mi files to its base, and the multilayered parameters found on the way (the nearest wins). */
@@ -155,6 +164,7 @@ async function resolveMaterial(read: Reader, material: Json, name: string, chunk
   const use: MaterialUse = { name, chunks, base: "", multilayered: false, instances: [] };
   // The glow's three values, each the nearest in the chain.
   let glowMask: string | undefined, glowColor: [number, number, number] | undefined, glowEV: number | undefined;
+  let glassTint: [number, number, number] | undefined, glassTexture: string | undefined;
   const shine: NonNullable<MaterialUse["shine"]> = {};
   let current: Json | undefined = material;
   for (let depth = 0; current && depth < 8; depth++) {
@@ -171,6 +181,12 @@ async function resolveMaterial(read: Reader, material: Json, name: string, chunk
       const c = value.EmissiveColor;
       if (c && !glowColor && [c.Red, c.Green, c.Blue].every((n) => typeof n === "number")) glowColor = [c.Red, c.Green, c.Blue];
       if (typeof value.EmissiveEV === "number" && glowEV === undefined) glowEV = value.EmissiveEV;
+      const tc = value.TintColor;
+      if (tc && !glassTint && [tc.Red, tc.Green, tc.Blue].every((n) => typeof n === "number")) glassTint = [tc.Red, tc.Green, tc.Blue];
+      if (value.GlassTint && glassTexture === undefined) {
+        const p = v(value.GlassTint);
+        if (typeof p === "string" && /\.xbm$/i.test(p)) glassTexture = p;
+      }
       for (const key of ["Roughness", "Metalness"] as const) {
         const p = value[key] !== undefined ? v(value[key]) : undefined;
         const k = key === "Roughness" ? "roughness" : "metalness";
@@ -205,6 +221,11 @@ async function resolveMaterial(read: Reader, material: Json, name: string, chunk
   // EmissiveEV 0 or below is off (design, "How glow works in the game"). Without a color, the mask's own.
   if (glowEV !== undefined && glowEV > 0 && (glowMask || glowColor)) use.glow = { mask: glowMask, color: glowColor ?? [255, 255, 255], ev: glowEV };
   if (!use.multilayered && Object.keys(shine).length) use.shine = shine;
+  if (isGlass(use.base)) {
+    // A plain white tint texture (the template's placeholder) adds nothing.
+    const plain = !glassTexture || /(placeholder|editor)\\white\.xbm$|\\small_white\.xbm$/i.test(glassTexture);
+    use.glass = { tint: glassTint ?? [229, 229, 229], tintTexture: plain ? undefined : glassTexture, frosted: /frosted_glass/i.test(use.base) };
+  }
   return use;
 }
 

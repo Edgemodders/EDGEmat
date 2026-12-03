@@ -76,6 +76,17 @@ function activeApi<T extends { apiVersion: number }>(id: string): T | undefined 
 
 const REDcodeId = "edgemodders.redcode-cyberpunk";
 const redcode = () => activeApi<REDcodeApi>(REDcodeId);
+
+/**
+ * Whether the 3D view draws glow and glass from a rendered material's `emissive` and `opacity`: REDcode 0.10.18
+ * or later (REDcode #42), or a caller other than REDcode. An older REDcode gets the glow painted into the color.
+ */
+function viewerDrawsGlow(): boolean {
+  const v = vscode.extensions.getExtension(REDcodeId)?.packageJSON?.version as string | undefined;
+  if (!v) return true;
+  const [a, b, c] = v.split(/[.-]/).map((n) => parseInt(n, 10) || 0);
+  return a > 0 || b > 10 || (b === 10 && c >= 18);
+}
 const edgedeck = () => activeApi<EDGEdeckApi>("edgemodders.edgedeck");
 
 /** Shows a project file in REDcode's Project view (#15); says so when REDcode does not have it open. */
@@ -804,7 +815,7 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
       // Layer colors come from the library: wait for a first build.
       if (!view.current && building) await building;
       const started = Date.now();
-      const maps = await renderMaterials(bridge, library(), cacheDir, req, log, (setup, roots) => setupEditor.liveSetup(setup, roots));
+      const maps = await renderMaterials(bridge, library(), cacheDir, req, log, (setup, roots) => setupEditor.liveSetup(setup, roots), { basic: !viewerDrawsGlow() });
       log(`3D view: ${Object.keys(maps).length} of ${req.materials?.length ?? "the"} materials for ${req.mesh}${req.appearance ? `, look ${req.appearance}` : ""}, in ${Date.now() - started} ms`);
       return maps;
     },

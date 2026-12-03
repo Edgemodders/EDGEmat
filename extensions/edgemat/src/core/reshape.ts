@@ -401,7 +401,7 @@ export async function reshapeViews(bridge: BridgeClient, lib: Library | undefine
     const g = readGlb(fs.readFileSync(glb));
     const bones: string[] = (g.json.skins?.[0]?.joints ?? []).map((j: number) => g.json.nodes[j].name);
     out.push({ mesh: m.mesh, appearance: m.appearance, glb, chunkMaterials, bones });
-    const maps = await renderMaterials(bridge, lib, cacheDir, { mesh: local ? meshFile : m.mesh, appearance: m.appearance }, log);
+    const maps = await renderMaterials(bridge, lib, cacheDir, { mesh: local ? meshFile : m.mesh, appearance: m.appearance }, log, undefined, { basic: true });
     const textures = new Map(Object.entries(maps).filter(([, v]) => v.baseColor).map(([k, v]) => [k, readPng(Buffer.from(v.baseColor!))]));
     for (const p of primitives(g)) {
       const chunk = Number(/submesh_(\d+)/i.exec(p.mesh)?.[1] ?? -1);
@@ -967,7 +967,7 @@ export async function reshapeFit(bridge: BridgeClient, v: ReshapeViews, change: 
     // The fitted picture in the look's own materials, when the library is at hand.
     let textures = new Map<string, Image>();
     if (opts.cacheDir) {
-      const maps = await renderMaterials(bridge, opts.lib, opts.cacheDir, { mesh: target.mesh, appearance: target.appearance }, log).catch(() => ({}) as Awaited<ReturnType<typeof renderMaterials>>);
+      const maps = await renderMaterials(bridge, opts.lib, opts.cacheDir, { mesh: target.mesh, appearance: target.appearance }, log, undefined, { basic: true }).catch(() => ({}) as Awaited<ReturnType<typeof renderMaterials>>);
       textures = new Map(Object.entries(maps).filter(([, m]) => m.baseColor).map(([k, m]) => [k, readPng(Buffer.from(m.baseColor!))]));
     }
     const drawn: DrawPart[] = chunks.map((c, k) => {

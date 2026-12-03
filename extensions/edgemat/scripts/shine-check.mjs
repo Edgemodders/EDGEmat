@@ -1,4 +1,4 @@
-// The shine check: what View in 3D gets for roughness, metal and bumps (core render.ts, bake.ts bakeShine
+// The shine check: what View in 3D gets for roughness, metal, bumps, glow and glass (core render.ts, bake.ts bakeShine
 // and bakeNormal), on game meshes and a project's prop, written out as PNGs to look at, with each map's
 // average (for bumps, how far the normals tilt).
 //
@@ -71,8 +71,10 @@ try {
     console.log(`\n${path.basename(mesh)}${appearance ? ` @ ${appearance}` : ""}: ${Object.keys(maps).length} materials in ${Date.now() - t} ms`);
     for (const [name, r] of Object.entries(maps)) {
       const base = path.join(out, `${path.basename(mesh, ".mesh")}.${name}`);
-      for (const k of ["baseColor", "normal", "roughness", "metalness"]) if (r[k]) fs.writeFileSync(`${base}.${k}.png`, Buffer.from(r[k]));
-      console.log(`  ${name}: roughness ${r.roughness ? stats(r.roughness) : "none"}; metal ${r.metalness ? stats(r.metalness) : "none"}; bumps ${r.normal ? bumps(r.normal) : "none"}`);
+      for (const k of ["baseColor", "normal", "roughness", "metalness", "emissive"]) if (r[k]) fs.writeFileSync(`${base}.${k}.png`, Buffer.from(r[k]));
+      const glow = r.emissive ? `; glow ${stats(r.emissive)} x ${r.emissiveIntensity}` : "";
+      const glass = r.opacity !== undefined ? `; see-through, opacity ${r.opacity}` : "";
+      console.log(`  ${name}: roughness ${r.roughness ? stats(r.roughness) : "none"}; metal ${r.metalness ? stats(r.metalness) : "none"}; bumps ${r.normal ? bumps(r.normal) : "none"}${glow}${glass}`);
     }
   }
   console.log(`\nmaps in ${out}`);
