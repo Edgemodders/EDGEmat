@@ -130,14 +130,14 @@ try {
   let t2 = Date.now();
   const shoeMaps = await core.renderMaterials(bridge, lib, cache, { mesh: fem.meshes[0].mesh, appearance: "red_yellow_graphic", materials: ["red_yellow_graphic", "dec_lights"] });
   // dec_lights has no color texture but glows (EmissiveColor amber, EmissiveEV 1.4): its glow goes as emissive
-  // (REDcode #42) at 2 ** 0.4, the lit color under it black; for an older viewer (basic) the amber is painted in.
+  // (REDcode #42) at 2 ** 0.4 = 1.32, capped at 1 for the viewer (ViewerGlowMost), the lit color under it black; for an older viewer (basic) the amber is painted in.
   const px = (u) => (isPng(u) ? PNG.sync.read(Buffer.from(u)).data : undefined);
   const lit = px(shoeMaps.dec_lights?.baseColor), glowing = px(shoeMaps.dec_lights?.emissive);
   const basicMaps = await core.renderMaterials(bridge, lib, cache, { mesh: fem.meshes[0].mesh, appearance: "red_yellow_graphic", materials: ["dec_lights"] }, undefined, undefined, { basic: true });
   const painted = px(basicMaps.dec_lights?.baseColor);
   const amber = (d) => d?.[0] === 255 && d?.[1] === 187 && d?.[2] === 0;
-  check(isPng(shoeMaps.red_yellow_graphic?.baseColor) && shoeMaps.red_yellow_graphic.fidelity === "approximate" && amber(glowing) && lit?.[0] === 0 && Math.abs(shoeMaps.dec_lights.emissiveIntensity - 2 ** 0.4) < 0.01 && amber(painted) && !basicMaps.dec_lights.emissive,
-    `sneakers in ${Date.now() - t2} ms: the layered material's color map; dec_lights glows amber at ${shoeMaps.dec_lights?.emissiveIntensity?.toFixed(2)} (emissive), painted amber for an older viewer`);
+  check(isPng(shoeMaps.red_yellow_graphic?.baseColor) && shoeMaps.red_yellow_graphic.fidelity === "approximate" && amber(glowing) && lit?.[0] === 0 && Math.abs(shoeMaps.dec_lights.emissiveIntensity - 1) < 0.01 && core.glowIntensity(1.4) > 1.3 && Math.abs(core.viewerGlow(8, { width: 1, height: 1, data: new Uint8Array([147, 254, 255, 255]) }) - 1) < 0.01 && amber(painted) && !basicMaps.dec_lights.emissive,
+    `sneakers in ${Date.now() - t2} ms: the layered material's color map; dec_lights glows amber at ${shoeMaps.dec_lights?.emissiveIntensity?.toFixed(2)} (emissive; 2 ** 0.4 capped at 1, as a strong cyan is, so a glow keeps its color), painted amber for an older viewer`);
   // Shine: the sneakers' eyelets are metal and their leather panels glossier than the canvas (seen 2026-11-30).
   {
     const grey = (u) => { const p = PNG.sync.read(Buffer.from(u)); let s = 0, hi = 0; for (let i = 0; i < p.data.length; i += 4) { s += p.data[i]; hi = Math.max(hi, p.data[i]); } return { avg: s / (p.data.length / 4) / 255, hi: hi / 255 }; };

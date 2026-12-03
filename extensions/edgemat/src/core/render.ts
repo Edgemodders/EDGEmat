@@ -178,7 +178,8 @@ async function materialMaps(bridge: BridgeClient, lib: Library | undefined, dir:
     if (g && !basic) {
       // The lit color under the glow goes dark where it glows, as before; the glow itself is the viewer's to draw.
       baseColor = writePng(shade(image, use.tint, { mask: glowMask, color: [0, 0, 0], ev: g.ev }));
-      glow = { emissive: writePng(glowColor(glowMask, g.color)), emissiveIntensity: glowIntensity(g.ev) };
+      const emissive = glowColor(glowMask, g.color);
+      glow = { emissive: writePng(emissive), emissiveIntensity: viewerGlow(glowIntensity(g.ev), emissive) };
     } else baseColor = writePng(shade(image, use.tint, g && { mask: glowMask, color: g.color, ev: g.ev }));
   }
   if (!baseColor) return {};
@@ -198,6 +199,23 @@ function flat(v: number): Image {
 /** EmissiveEV as a viewer's glow strength: off at 0 or below, dimming under 1 (design, "How glow works in the game"), 2 ** (EV - 1) from 1 up. */
 export function glowIntensity(ev: number): number {
   return ev <= 0 ? 0 : ev < 1 ? ev : 2 ** (ev - 1);
+}
+
+/**
+ * The most a viewer's glow is sent at: its brightest channel times the strength. REDcode's view has no bloom
+ * or exposure of its own (the game has both), so a stronger glow only clips to flat white and loses its color
+ * (EDGEweb's run of 2026-12-03: the vending machine's cyan back, EV about 4.2, came out white, 248, 253, 253;
+ * through three.js's ACES curve at Light 1x, 1.5 gives a pale 201, 232, 231 and 1 a cyan 175, 218, 218). Capped, a glow
+ * keeps its color and stays the brightest thing in view; above the cap the view cannot tell glows apart.
+ * How the view's light and exposure should match the game is M5's step 3 (design, "Toward the game's look").
+ */
+export const ViewerGlowMost = 1;
+
+/** A glow's strength for the viewer: the game's, capped so the glow's brightest channel stays under ViewerGlowMost. */
+export function viewerGlow(intensity: number, emissive: Image): number {
+  let most = 0;
+  for (let i = 0; i < emissive.data.length; i += 4) most = Math.max(most, emissive.data[i], emissive.data[i + 1], emissive.data[i + 2]);
+  return most ? Math.min(intensity, ViewerGlowMost / (most / 255)) : intensity;
 }
 
 /** The glow's color through its Emissive mask (each channel), black where the mask is; the color all over without a mask. */

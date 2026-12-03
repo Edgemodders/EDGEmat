@@ -25,7 +25,7 @@ export { bakeColor, bakeNormal, bakeShine, BakeSize, isFlatNormal, loadSurfaceTe
 export { gamePathInProject, openSetup, readSetup, withSetup, type OpenedSetup, type SetupSource } from "./openSetup";
 export { addToInventory, isFilePath, itemMaterials, itemsWearing, loadItems, meshMaterials, namedMaterials, searchItems, type ItemEntry, type ItemLook, type ItemMaterials, type MaterialUse, type MeshLook, type WornBy } from "./find";
 export { Desk, deskLabel, deskProjectName, type DeskConflict, type DeskEntry, type DeskResult } from "./desk";
-export { glowColor, glowIntensity, renderMaterials, viewerNormal, type RenderedMaterial, type RenderOptions, type RenderRequest } from "./render";
+export { glowColor, glowIntensity, renderMaterials, viewerGlow, ViewerGlowMost, viewerNormal, type RenderedMaterial, type RenderOptions, type RenderRequest } from "./render";
 export { blendNormals, makeSeamless, normalMap, readPng, repeat, resize, roughnessMap, seamScore, squareCrop, tilesAlready, tiling, writePng, type Image } from "./maps";
 export { editImage, errorText, generateImage, generateTexture, listModels, texturePrompt, ImageServiceError, Services, type CallOptions, type DetailSize, type GeneratedImage, type ImageModel, type ImageSize, type ImageUsage, type Quality, type ServiceId, type ServiceInfo } from "./imageServices";
 export { imageAsPng, makeMaterial, materialSlug, type MadeBy, type MaterialResult, type MaterialTarget, type NewMaterial, type Shine } from "./material";
