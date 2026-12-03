@@ -59,6 +59,7 @@ Last updated 2026-10-26.
 | [Smooth mask edges](#smooth-mask-edges) | By hand, Ctrl+F5 | Before 0.3.5 | 2026-12-01 (scripted) | **Passed by script** (the EDGEweb session, on 99a1433, all 4 steps): smooth rounded patch edges on the white sneakers, smooth areas on the setup map, Remove's question names the unsaved setup, Cancel keeps it, Remove closes its tabs. Built 2026-12-01 from EDGEweb's run of 2026-11-30 |
 | [Open in EDGEmat on meshes only](#open-in-edgemat-on-meshes-only) | By hand, Ctrl+F5, with REDcode 0.10.5 or later | Before 0.3.5 | 2026-12-01 (scripted) | **Passed by script** (the EDGEweb session, on e429550, all 4 steps): on the jacket's `.mesh` and `.mlsetup`, not on its `.ent`, `.mlmask` or `_n01.xbm` |
 | [Bumps in the 3D view](#bumps-in-the-3d-view) | By hand, Ctrl+F5, with REDcode 0.10.15 or later | Before 0.3.5 | 2026-12-01 (scripted) | **Run by script, every step as expected; the owner's look still to come** (the EDGEweb session; pictures for the owner, EM9): the normal check's blue dots raised and red dented, as in the game; folds, seams, stitching and the jacket's wrinkle creases as relief; nothing inside out. At Light 2.5× the jacket and jeans come out near white: brightness for the owner to judge. Built 2026-12-01 (microblends' own bumps the same day) |
+| [Closest colors in the setup editor](#closest-colors-in-the-setup-editor) | By hand, Ctrl+F5 | #20, before 0.3.5 | | **Not run yet.** Built 2026-12-02 |
 | [The Desk's edits in the 3D view](#the-desks-edits-in-the-3d-view) | By hand, F5 or Ctrl+F5, with REDcode | #17, before 0.3.4 | 2026-11-22 | **Passed** (owner, all 8 steps). Built 2026-11-21. The no-library half of #17 is in the smoke test (passed 2026-11-21) |
 | [Normal check](#normal-check) | From `npm run normal-check`, then in the game | #11, before Wardrobe Designer 0.1.0 | 2026-11-15 | **Done: the game reads green down (DirectX).** The owner, laptop, midday sun from above: the **blue** rows (green down) look raised and the red rows (green up, EDGEmat until then) dented, clearest where the light falls fullest (the hip); some dots on the curving sides read either way. Claude's enlargement of the knee agrees: blue dots bright on top, red dots bright at the bottom. It matches EDGEfab's evidence. Fixed the same day: `normalMap()` green down by default, `materialsFromModel` flips glTF's by default; smoke checks the direction |
 | [Wardrobe Designer install](#wardrobe-designer-install) | By hand, in the game, from the release zip | Each Wardrobe Designer release | | Not run yet. Added 2026-10-30 with the release scaffolding; the draft zip builds (65 KB, the game-folder layout) |
@@ -1032,6 +1033,21 @@ Needs REDcode 0.10.15 or later. Uses `E:\Modding\Cyberpunk 2077\Projects\EDGEmat
 | 4 | The textured parts show their dents, grille and panel lines as relief; the car paint front stays smooth (its mirrored white patches as on 2026-11-30); the back is the flat pale glow |
 | 5 | The entries were removed |
 | Extra | The Arasaka jacket on e429550: the panels show the wrinkle microblend's creases and the weave over the folds. At 2.5× it too is near white with a grey hex camo |
+
+### Closest colors in the setup editor
+
+Added 2026-12-02 ([EDGEmat #20](https://github.com/Edgemodders/EDGEmat/issues/20), the owner's finding in REDcode's sector test M2-3). A layer can only take its surface's own colors, and world surfaces such as asphalt have greys only, so the color filter found nothing for `red`. Now, when no color's name fits and the words read as a color, the surface's closest colors show first with a note; `gray` finds `grey`; other words get a note naming the surface's colors.
+
+Same start as "Shine in the 3D view" (Ctrl+F5, the PropParts folder).
+
+| # | Do | Expect |
+|---|---|---|
+| 1 | EDGEmat's activity bar icon › **Find** › its magnifier › `sunny ammo high-tops` › the item › a body › on its mesh line (`s1_055_p?a_shoe__converse.mesh`), **+** (Add to Desk). On the Desk, under its look `white`, click the layered material `white` | The setup editor opens on `ml_s1_055_pma_shoe__white` |
+| 2 | Click the sole on the setup map (it picks its layer). In the layer's **Surface** row › **Change...** › type `asphalt road` › pick `asphalt_road_01_300` | The layer's surface is the road's; under **Color**, "72 colors on this surface", all dark grey, grey or light grey swatches |
+| 3 | In the **Color** row's filter box (placeholder "Filter: red, dark blue, grey..."), type `red` | A note "None is red; the closest of this surface's colors first. Use Change... for a surface with more colors.", then up to 24 grey swatches. Click the first: the layer's **Color** row shows it |
+| 4 | Clear the box and type `gray` | The grey swatches, as `grey` gives, with no note |
+| 5 | Type `zzz` | "This surface has no color that fits "zzz". Its colors: dark grey, grey, light grey. Clear the filter to see all 72, or use Change... to pick a surface with more colors." |
+| 6 | Afterwards: close the setup editor › **Don't Save**; the sneakers' Desk line › **Remove** | |
 
 ### Open in EDGEmat on meshes only
 

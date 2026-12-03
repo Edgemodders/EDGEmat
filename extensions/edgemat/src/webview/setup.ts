@@ -4,6 +4,7 @@
 // extension, which applies it (undoable) and sends the page back. Bundled for the browser by esbuild.
 
 import type { LayerInfo, SetupInfo } from "../core/setup";
+import { colorDistance, parseColor, type Rgb } from "../core/colors";
 
 interface Choice { name: string; plain: string; raw: string; isDefault: boolean }
 
@@ -12,7 +13,7 @@ export interface SurfaceChoices {
   thumb?: string;
   /** The surface's own tiling multiplier. */
   factor: number;
-  colors: { name: string; plain: string; hex: string; isDefault: boolean }[];
+  colors: { name: string; plain: string; hex: string; rgb: Rgb; isDefault: boolean }[];
   roughLevelsOut: Choice[];
   roughLevelsIn: Choice[];
   metalLevelsOut: Choice[];
@@ -298,21 +299,32 @@ function render(d: Extract<SetupPageData, { kind: "setup" }>): void {
     if (s) {
       const filter = el("input", { type: "text", placeholder: "Filter: red, dark blue, grey...", value: state.colorFilter ?? "" }) as HTMLInputElement;
       const grid = el("div", { class: "swatches" });
+      const swatch = (c: SurfaceChoices["colors"][number]) => {
+        const b = el("button", { class: `swatch${c.name === l.raw.colorScale ? " on" : ""}${c.isDefault ? " def" : ""}`, title: `${c.plain}${c.isDefault ? " (the surface's default)" : ""}\n${c.name}` });
+        b.style.background = c.hex;
+        b.onclick = (ev) => { ev.stopPropagation(); edit(i, { colorScale: c.name }); };
+        return b;
+      };
       const paint = () => {
-        const words = filter.value.toLowerCase().split(/\s+/).filter(Boolean);
+        const text = filter.value.trim();
+        // Plain names say "grey"; "gray" finds them too.
+        const words = text.toLowerCase().replace(/gray/g, "grey").split(/\s+/).filter(Boolean);
         const shown = s.colors.filter((c) => words.every((w) => c.plain.includes(w) || c.name.toLowerCase().includes(w)));
-        grid.replaceChildren(...shown.map((c) => {
-          const b = el("button", { class: `swatch${c.name === l.raw.colorScale ? " on" : ""}${c.isDefault ? " def" : ""}`, title: `${c.plain}${c.isDefault ? " (the surface's default)" : ""}\n${c.name}` });
-          b.style.background = c.hex;
-          b.onclick = (ev) => { ev.stopPropagation(); edit(i, { colorScale: c.name }); };
-          return b;
-        }));
-        if (!shown.length) {
-          // A surface offers only the game's presets for it: many (asphalt, concrete, most metals) have greys and browns only.
-          const kinds = [...new Set(s.colors.map((c) => c.plain))];
-          const listed = kinds.length > 8 ? `${kinds.slice(0, 8).join(", ")} and ${kinds.length - 8} more` : kinds.join(", ");
-          grid.append(el("span", { class: "note" }, `This surface has no color that fits "${filter.value.trim()}". Its colors: ${listed}. Clear the filter to see all ${s.colors.length}, or use Change... to pick a surface with more colors.`));
+        if (shown.length) {
+          grid.replaceChildren(...shown.map(swatch));
+          return;
         }
+        // A surface offers only the game's presets for it: many (asphalt, concrete, most metals) have greys and browns only.
+        // When the words read as a color, its closest colors come first (#20).
+        const target = parseColor(text);
+        if (target) {
+          const closest = s.colors.map((c) => ({ c, d: colorDistance(c.rgb, target) })).sort((a, b) => a.d - b.d).slice(0, 24).map((x) => x.c);
+          grid.replaceChildren(el("div", { class: "note" }, `None is ${text}; the closest of this surface's colors first. Use Change... for a surface with more colors.`), ...closest.map(swatch));
+          return;
+        }
+        const kinds = [...new Set(s.colors.map((c) => c.plain))];
+        const listed = kinds.length > 8 ? `${kinds.slice(0, 8).join(", ")} and ${kinds.length - 8} more` : kinds.join(", ");
+        grid.replaceChildren(el("span", { class: "note" }, `This surface has no color that fits "${text}". Its colors: ${listed}. Clear the filter to see all ${s.colors.length}, or use Change... to pick a surface with more colors.`));
       };
       filter.oninput = () => { state.colorFilter = filter.value; save(); paint(); };
       paint();

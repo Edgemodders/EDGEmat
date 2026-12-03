@@ -673,7 +673,7 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
       surfaces[l.surface.path] = {
         thumb: t.thumbnail ? uri(path.join(this.host.cacheDir(), "thumbs", t.thumbnail)) : undefined,
         factor: t.tiling,
-        colors: s.colors.map((c) => ({ name: c.name, plain: c.plain, hex: c.hex, isDefault: c.isDefault })),
+        colors: s.colors.map((c) => ({ name: c.name, plain: c.plain, hex: c.hex, rgb: c.rgb, isDefault: c.isDefault })),
         roughLevelsOut: presets(s.roughness),
         roughLevelsIn: presets(s.roughnessContrast),
         metalLevelsOut: presets(s.metal),
