@@ -279,7 +279,14 @@ function render(d: Extract<SetupPageData, { kind: "setup" }>): void {
   const presetSelect = (index: number, field: keyof SurfaceChoices, current: string, choices: Choice[] | undefined) => {
     if (!choices?.length) return el("span", {}, current);
     const s = el("select", { title: field }) as HTMLSelectElement;
-    const options = choices.map((c) => el("option", { value: c.name }, `${c.plain}${c.isDefault ? " (default)" : ""}${state.raw ? ` · ${c.name}` : ""}`));
+    // Presets often share a plain label ("satin to rough" twice): those also show the range they give (bias to scale + bias; for roughness 0 is glossy, 1 rough), or a bumps value.
+    const repeated = new Set(choices.map((c) => c.plain).filter((p, k, all) => all.indexOf(p) !== k));
+    const range = (c: Choice) => {
+      const m = c.raw.match(/^scale (-?[\d.]+), bias (-?[\d.]+)$/);
+      const r2 = (v: number) => String(Math.round(v * 100) / 100);
+      return m ? `${r2(Number(m[2]))} to ${r2(Number(m[1]) + Number(m[2]))}` : c.raw;
+    };
+    const options = choices.map((c) => el("option", { value: c.name }, `${c.plain}${repeated.has(c.plain) && c.raw ? ` (${range(c)})` : ""}${c.isDefault ? " (default)" : ""}${state.raw ? ` · ${c.name}` : ""}`));
     if (!choices.some((c) => c.name === current)) options.unshift(el("option", { value: current }, `${current}: not in this surface`));
     s.append(...options);
     s.value = current;
