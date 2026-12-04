@@ -178,7 +178,9 @@ async function resolveMaterial(read: Reader, material: Json, name: string, chunk
         const p = v(value.Emissive);
         if (typeof p === "string" && /\.xbm$/i.test(p)) glowMask = p;
       }
-      const c = value.EmissiveColor;
+      // EmissiveColor; device_diode.mt (neon tubes, signs) names it EmissiveColor1, with an EmissiveColor2 it
+      // may switch to (UseTwoEmissiveColors): the first is shown.
+      const c = value.EmissiveColor ?? value.EmissiveColor1;
       if (c && !glowColor && [c.Red, c.Green, c.Blue].every((n) => typeof n === "number")) glowColor = [c.Red, c.Green, c.Blue];
       if (typeof value.EmissiveEV === "number" && glowEV === undefined) glowEV = value.EmissiveEV;
       const tc = value.TintColor;
