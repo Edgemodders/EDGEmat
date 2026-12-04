@@ -15,6 +15,14 @@ export interface PartRequest {
 /** materialsFromModel's request: as the core's, with the project as a folder (or its .cpmodproj). */
 export type ModelMaterialsRequest = Omit<FromModelRequest, "project" | "log"> & { project: string };
 
+/** onDidChangeMaterials' event (REDcode `src/edgemat.ts` MaterialsChange). */
+export interface MaterialsChange {
+  mesh?: string;
+  materials: string[];
+  /** By material name: a live shader's new numbers by uniform name (REDcode #43). */
+  uniforms?: Record<string, Record<string, number | number[]>>;
+}
+
 /** EDGEmat's API, named as the other EDGE tools' are (REDcodeApi, EDGEdeckApi; EDGEmat #19). */
 export interface EDGEmatApi {
   readonly apiVersion: 1;
@@ -34,8 +42,14 @@ export interface EDGEmatApi {
    * the mesh's game path (`...\EDGEmat\desk\items\<id>\source\archive\<game path>`). Pass it as
    * renderMaterials' `mesh` to draw the Desk's version; the game path keeps the game's look. The command
    * `edgemat.openMesh` ({ mesh, appearance }) answers { desk, mesh } with the same file for a game mesh.
+   *
+   * `uniforms` (REDcode #43, from 0.4): only the numbers of live shaders changed, such as a tile or a color
+   * dragged in the setup editor. Then `mesh` is the mesh as renderMaterials was asked for it, `materials`
+   * names the materials, and `uniforms` holds each one's new numbers by uniform name: a viewer that drew those
+   * materials' `live` sets them and draws again without calling renderMaterials. Sent only to a REDcode that
+   * runs live shaders; any other viewer draws the materials again, as for any change.
    */
-  readonly onDidChangeMaterials: vscode.Event<{ mesh?: string; materials: string[] }>;
+  readonly onDidChangeMaterials: vscode.Event<MaterialsChange>;
   /**
    * Game materials from a textured model (EDGEmat #4, #6; for EDGEfab's Add to Project): per material of a
    * .glb, or per set of texture files, .xbm textures and a .mi on metal_base, put on the mesh entry of the same

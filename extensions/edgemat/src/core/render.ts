@@ -15,6 +15,7 @@ import type { BridgeClient } from "./bridgeClient";
 import { Desk } from "./desk";
 import { isFilePath, namedMaterials, meshMaterials, type MaterialUse } from "./find";
 import { wholeTexture } from "./images";
+import { liveMaterial, type LiveMaterial } from "./live";
 import { readPng, resize, writePng, type Image } from "./maps";
 import type { Library } from "./library";
 import { openSetup, type OpenedSetup, type SetupSource } from "./openSetup";
@@ -32,6 +33,8 @@ export interface RenderedMaterial {
   emissive?: Uint8Array;
   /** How bright the glow is: EmissiveEV under 1 dims it (EV itself), from 1 up 2 ** (EV - 1), so 1 at the dimmest full glow. */
   emissiveIntensity?: number;
+  /** A layered material as a shader the viewer runs per pixel (live.ts; REDcode #43); the baked maps above stay as the fallback. */
+  live?: LiveMaterial;
   fidelity: "approximate" | "checked";
 }
 
@@ -42,6 +45,12 @@ export interface RenderOptions {
    * in `emissive` and glass is sent see-through.
    */
   basic?: boolean;
+  /**
+   * Told of each live shader sent for a setup open in an editor (`live` in renderMaterials): the material's
+   * name, that setup as it was drawn, its global normal file, and the shader's shape (liveUniforms). An edit
+   * that keeps the shape can then be sent to the view as uniforms alone.
+   */
+  onLive?: (sent: { material: string; setup: OpenedSetup; global?: string; shape: string }) => void;
 }
 
 /**
@@ -80,7 +89,13 @@ export async function renderMaterials(bridge: BridgeClient, lib: Library | undef
   for (const use of uses) {
     try {
       const editing = use.multilayered && use.setup ? live?.(use.setup, back ? [root, back] : [root]) : undefined;
-      const maps = editing ? layeredMaps(editing, lib, dir, await globalNormal(bridge, dir, use, local, log)) : await materialMaps(bridge, lib, dir, use, local, log, !!opts.basic);
+      let maps: Maps;
+      if (editing) {
+        const global = await globalNormal(bridge, dir, use, local, log);
+        const [m, shape] = layeredMaps(editing, lib, dir, global, !!opts.basic);
+        maps = m;
+        if (m.baseColor && m.live && shape) opts.onLive?.({ material: use.name, setup: editing, global, shape });
+      } else maps = await materialMaps(bridge, lib, dir, use, local, log, !!opts.basic);
       if (maps.baseColor) out[use.name] = { ...maps, fidelity: "approximate" };
     } catch (e) {
       log(`3D view, ${use.name}: ${e instanceof Error ? e.message : String(e)}`);
@@ -92,16 +107,22 @@ export async function renderMaterials(bridge: BridgeClient, lib: Library | undef
 type Maps = Omit<RenderedMaterial, "fidelity">;
 const bytes = (png: string | Buffer | Uint8Array | undefined) => (typeof png === "string" ? fs.readFileSync(png) : png);
 
-/** A layered material's baked maps: color (or the flat color map without a mask set), roughness, metal and bumps. `global`: its global normal, as a PNG file. */
-function layeredMaps(opened: OpenedSetup, lib: Library | undefined, dir: string, global?: string): Maps {
+/**
+ * A layered material's baked maps: color (or the flat color map without a mask set), roughness, metal and
+ * bumps, and unless `basic` its live shader (live.ts) beside them, with the shader's shape. `global`: its
+ * global normal, as a PNG file.
+ */
+function layeredMaps(opened: OpenedSetup, lib: Library | undefined, dir: string, global: string | undefined, basic: boolean): [Maps, string | undefined] {
   const shine = bakeShine(opened, lib, dir);
   const normal = bakeNormal(opened, lib, dir, global);
-  return {
+  const live = basic ? undefined : liveMaterial(opened, lib, dir, global);
+  return [{
     baseColor: bytes(bakeColor(opened, lib, dir) ?? opened.composite?.file),
     normal: normal ? writePng(viewerNormal(readPng(fs.readFileSync(normal)))) : undefined,
     roughness: bytes(shine?.roughness),
     metalness: bytes(shine?.metalness),
-  };
+    live: live?.material,
+  }, live?.shape];
 }
 
 /** A texture as a PNG file, from the mesh's project when it has a copy there, else from the game. */
@@ -144,7 +165,7 @@ async function materialMaps(bridge: BridgeClient, lib: Library | undefined, dir:
     if (!use.setup) return {};
     const file = local(use.setup);
     const source: SetupSource = file ? { file, gamePath: use.setup } : { gamePath: use.setup };
-    return layeredMaps(await openSetup(bridge, lib, dir, source, use.mask ? local(use.mask) ?? use.mask : undefined), lib, dir, await globalNormal(bridge, dir, use, local, log));
+    return layeredMaps(await openSetup(bridge, lib, dir, source, use.mask ? local(use.mask) ?? use.mask : undefined), lib, dir, await globalNormal(bridge, dir, use, local, log), basic)[0];
   }
   const texture = (p: string) => textureFile(bridge, dir, p, local);
   // A map that cannot be read is taken as the default's flat value, so one bad texture leaves the rest.

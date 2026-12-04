@@ -74,7 +74,7 @@ export class GameFiles implements vscode.FileSystemProvider {
 /** Files taken out of mod archives: the extracted file, the game path inside the archive, and the archive's name. */
 const fromMods = new Map<string, { gamePath: string; archive: string }>();
 
-class SetupDocument implements vscode.CustomDocument {
+export class SetupDocument implements vscode.CustomDocument {
   /** The mask set named by the mesh's material, when the setup was opened from Find. */
   readonly mask?: string;
   readonly origin: string;
@@ -133,6 +133,11 @@ export interface SetupEditorHost {
    * `deskId`: the change is to that Desk entry's copy alone (EDGEmat #17), so only views of it redraw.
    */
   materialsChanged(deskId?: string): void;
+  /**
+   * An edit to `doc` as live shader numbers alone (REDcode #43): true when every 3D view drawing it got the
+   * new numbers, so it needs no new render; false to redraw as materialsChanged does.
+   */
+  liveEdit?(doc: SetupDocument): boolean;
   /** The Desk, where a setup opened from it is saved. */
   desk: Desk;
   /** Tells the Desk view a setup was saved on the Desk. */
@@ -160,6 +165,8 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
   private liveTimer?: ReturnType<typeof setTimeout>;
   /** The Desk entries the pending live change is for; `undefined` in it: a change outside the Desk. */
   private livePending = new Set<string | undefined>();
+  /** Which document each drawn view of a setup came from, for documentOf. */
+  private readonly viewDoc = new WeakMap<OpenedSetup, SetupDocument>();
 
   constructor(private readonly host: SetupEditorHost) {}
 
@@ -207,8 +214,18 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
     }
   }
 
-  /** Tells 3D views to draw again once edits pause, so dragging a color does not ask for a render per step. */
-  private changedLive(doc: SetupDocument): void {
+  /** The open document a setup drawn for a 3D view came from (liveSetup gave it out). */
+  documentOf(view: OpenedSetup): SetupDocument | undefined {
+    return this.viewDoc.get(view);
+  }
+
+  /**
+   * Tells 3D views to draw again once edits pause, so dragging a color does not ask for a render per step.
+   * When only numbers changed and the views run the live shader, they get the numbers at once instead
+   * (`numbers` false: not tried, as when the editor closes and the views go back to the saved setup).
+   */
+  private changedLive(doc: SetupDocument, numbers = true): void {
+    if (numbers && this.host.liveEdit?.(doc)) return;
     this.livePending.add(doc.deskId && this.host.desk.get(doc.deskId) ? doc.deskId : undefined);
     if (this.liveTimer) clearTimeout(this.liveTimer);
     this.liveTimer = setTimeout(() => {
@@ -279,7 +296,7 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
       doc.panels.delete(panel);
       if (this.active === doc && !doc.panels.size) this.active = undefined;
       // Closed: 3D views go back to the setup on disk.
-      if (!doc.panels.size && this.open.delete(doc)) this.changedLive(doc);
+      if (!doc.panels.size && this.open.delete(doc)) this.changedLive(doc, false);
     });
 
     w.onDidReceiveMessage(async (m: { type: string; text?: string; path?: string; index?: number; patch?: LayerPatch }) => {
@@ -416,6 +433,7 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
     if (!doc.opened || !doc.setup) return;
     const view = doc.setup === doc.opened.setup ? doc.opened : withSetup(doc.opened, doc.setup, this.host.library(), this.host.cacheDir());
     doc.view = view;
+    this.viewDoc.set(view, doc);
     const data = this.data(panel.webview, doc, view);
     if (full || !panel.webview.html.includes('id="data"')) panel.webview.html = this.html(panel.webview, data);
     else void panel.webview.postMessage({ type: "update", data });

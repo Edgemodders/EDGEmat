@@ -41,7 +41,7 @@ export const BakeSize = 1024;
 /** Surface textures are read at most this size on a side. */
 const TextureSide = 512;
 /** What no layer covers: a dark grey, as the flat color map shows it. */
-const Uncovered = 0.12;
+export const Uncovered = 0.12;
 
 const toLinear = (v: number) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
 const toScreen = (v: number) => (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055);
@@ -73,6 +73,11 @@ function makeMips(png: PNG, raw = false): Mips {
     levels.push({ size: s, rgb: next });
   }
   return { levels };
+}
+
+/** A surface texture's cached PNG (loadSurfaceTextures), whether it is there yet or not. */
+export function surfaceTextureFile(dir: string, gamePath: string): string {
+  return wholeTextureFile(dir, { gamePath }, TextureSide);
 }
 
 /** A cached surface texture, or undefined when it is not cached yet (loadSurfaceTextures) or unreadable. */
@@ -204,7 +209,7 @@ const UncoveredShine = { roughness: 1, metalness: 0 };
 const SomeMetal = 0.01;
 
 /** A layer's level preset by name; a name the surface lacks (or None) falls back to the surface's default, then to no change. */
-function levelPreset(t: Template | undefined, kind: Extract<PresetKind, "roughLevelsIn" | "roughLevelsOut" | "metalLevelsIn" | "metalLevelsOut">, name: string): LevelPreset {
+export function levelPreset(t: Template | undefined, kind: Extract<PresetKind, "roughLevelsIn" | "roughLevelsOut" | "metalLevelsIn" | "metalLevelsOut">, name: string): LevelPreset {
   const list = t?.[kind] ?? [];
   return list.find((p) => p.name === name) ?? list.find((p) => p.name === t?.defaults[kind]) ?? { name: "", scale: 1, bias: 0 };
 }
@@ -313,7 +318,7 @@ function sampleXY(n: MicroblendNormal["levels"][number], u: number, v: number, o
 }
 
 /** A layer's normal strength by preset name; a name the surface lacks (or None) falls back to the surface's default, then to 1. */
-function normalStrength(t: Template | undefined, name: string): number {
+export function normalStrength(t: Template | undefined, name: string): number {
   const list = t?.normalStrength ?? [];
   return (list.find((p) => p.name === name) ?? list.find((p) => p.name === t?.defaults.normalStrength))?.value ?? 1;
 }

@@ -82,6 +82,35 @@ export function readMicroblend(dir: string, gamePath: string): MicroblendMask | 
   return mask;
 }
 
+/**
+ * A microblend for the live shader (live.ts) as one PNG: its normal in red and green (128 where it has none,
+ * green down as the game's), its mask in blue. Cached beside its mask; undefined when the mask is not cached.
+ * `bumpy` says whether it has a normal of its own.
+ */
+export function microblendLive(dir: string, gamePath: string): { file: string; bumpy: boolean } | undefined {
+  if (!gamePath) return undefined;
+  const maskFile = fileFor(dir, gamePath), normalFile = normalFileFor(dir, gamePath);
+  if (!fs.existsSync(maskFile)) return undefined;
+  const bumpy = fs.existsSync(normalFile);
+  const file = maskFile.replace(/\.png$/, ".live.png");
+  if (fs.existsSync(file)) return { file, bumpy };
+  const mask = PNG.sync.read(fs.readFileSync(maskFile));
+  const normal = bumpy ? PNG.sync.read(fs.readFileSync(normalFile)) : undefined;
+  const side = Math.max(mask.width, normal?.width ?? 1);
+  const out = new PNG({ width: side, height: side });
+  const at = (png: PNG, x: number, y: number) => (Math.floor((y * png.height) / side) * png.width + Math.floor((x * png.width) / side)) * 4;
+  for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) {
+    const o = (y * side + x) * 4;
+    out.data[o] = normal ? normal.data[at(normal, x, y)] : 128;
+    out.data[o + 1] = normal ? normal.data[at(normal, x, y) + 1] : 128;
+    out.data[o + 2] = mask.data[at(mask, x, y)];
+    out.data[o + 3] = 255;
+  }
+  const png = PNG.sync.write(out);
+  fs.writeFileSync(file, png);
+  return { file, bumpy };
+}
+
 /** Exports and caches the masks and normals of these microblends (game paths) that are not cached yet. One that fails is left out. */
 export async function loadMicroblends(bridge: BridgeClient, dir: string, gamePaths: string[]): Promise<void> {
   for (const gamePath of new Set(gamePaths.filter(Boolean))) {

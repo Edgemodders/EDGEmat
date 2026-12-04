@@ -3,10 +3,10 @@
 // REDcode is active, and builds the material library from the user's game in the background.
 
 import * as vscode from "vscode";
-import type { EDGEmatApi } from "./api";
+import type { EDGEmatApi, MaterialsChange } from "./api";
 import * as path from "node:path";
 import * as fs from "node:fs";
-import { addToInventory, backToModel, BridgeClient, buildLibrary, defaultCacheDir, Desk, deskLabel, deskProjectName, findGames, gamePathInProject, isCurrent, isFilePath, isGameFolder, loadLibrary, partsOf, projectAt, materialsFromModel, renderMaterials, resolveBridge, resolveGame, suffixFor, useGameMaterial, useSurface, type DeskConflict, type GameChoice, type Library, type Project } from "./core";
+import { addToInventory, backToModel, BridgeClient, buildLibrary, defaultCacheDir, Desk, deskLabel, deskProjectName, findGames, gamePathInProject, isCurrent, isFilePath, isGameFolder, loadLibrary, partsOf, projectAt, liveUniforms, materialsFromModel, renderMaterials, resolveBridge, resolveGame, suffixFor, useGameMaterial, useSurface, type DeskConflict, type GameChoice, type Library, type OpenedSetup, type Project } from "./core";
 import { registerPartCommands } from "./partCommands";
 import { DeskView } from "./deskView";
 import { FindView, openFoundSetup, type Node } from "./findView";
@@ -14,7 +14,7 @@ import { LibraryView } from "./libraryView";
 import { MaterialPage } from "./materialPage";
 import { connectAssistant, installServer, registerWithEditor } from "./mcp";
 import { Keys } from "./keys";
-import { GameFiles, gamePathOfUri, GameScheme, gameUri, openSetupCommand, SetupEditor, type SetupEditorHost } from "./setupEditor";
+import { GameFiles, gamePathOfUri, GameScheme, gameUri, openSetupCommand, SetupEditor, type SetupDocument, type SetupEditorHost } from "./setupEditor";
 import { SurfacePages } from "./surfacePage";
 
 /** The parts of REDcode's API (version 1, docs/api.md) EDGEmat uses. project and packAndTry came after 0.9.0, packAndPlay (its new name) in 0.10.5. */
@@ -86,6 +86,20 @@ function viewerDrawsGlow(): boolean {
   if (!v) return true;
   const [a, b, c] = v.split(/[.-]/).map((n) => parseInt(n, 10) || 0);
   return a > 0 || b > 10 || (b === 10 && c >= 18);
+}
+
+/**
+ * True when REDcode's 3D view runs EDGEmat's live shader and takes `uniforms` in onDidChangeMaterials
+ * (REDcode #43): a REDcode after 0.10.18, or one run from its own checkout (its main, during development).
+ * An older REDcode reloads on every event, so it is sent no uniform-only events.
+ */
+function viewerDrawsLive(): boolean {
+  const ext = vscode.extensions.getExtension(REDcodeId);
+  if (!ext) return false;
+  // Installed extensions sit in a folder named publisher.name-version; a checkout does not.
+  if (!/[\\/][\w-]+\.[\w-]+-\d+\.\d+\.\d+[^\\/]*[\\/]?$/.test(ext.extensionPath)) return true;
+  const [a, b, c] = String(ext.packageJSON?.version ?? "").split(/[.-]/).map((n) => parseInt(n, 10) || 0);
+  return a > 0 || b > 10 || (b === 10 && c > 18);
 }
 const edgedeck = () => activeApi<EDGEdeckApi>("edgemodders.edgedeck");
 
@@ -428,7 +442,7 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
   // Fired without a mesh (every view redraws), except for a change to one Desk entry: then `mesh` is that
   // entry's copy of its mesh (deskChanged below). Never a game path for a project's change: REDcode's 3D view
   // keeps only events whose mesh is the name it opened the mesh by, a project's mesh being its file on disk.
-  const materialsChanged = new vscode.EventEmitter<{ mesh?: string; materials: string[] }>();
+  const materialsChanged = new vscode.EventEmitter<MaterialsChange>();
   /**
    * A change to one Desk entry (EDGEmat #17): the event names the entry's copy of its mesh, which
    * renderMaterials draws with the entry's edits. REDcode's 3D view opened from the Desk shows that copy, and
@@ -439,6 +453,27 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
     const bridge = e?.kind === "mesh" && !isFilePath(e.path) ? await bridgeNow() : undefined;
     const mesh = e && bridge ? await desk.meshFile(bridge, e).catch(() => undefined) : undefined;
     materialsChanged.fire(mesh ? { mesh, materials: [] } : { materials: [] });
+  };
+  /**
+   * Live shaders sent to 3D views for setups open in an editor (REDcode #43): by the mesh as the view asked
+   * for it, then by material. An edit that keeps a shader's shape goes to those views as uniforms alone.
+   */
+  const liveSent = new Map<string, Map<string, { doc: SetupDocument; global?: string; shape: string }>>();
+  /** Sends an edit to every view drawing that setup live as new numbers; false when one needs a new render. */
+  const liveEdit = (doc: SetupDocument): boolean => {
+    if (!doc.view || !viewerDrawsLive()) return false;
+    const byMesh = new Map<string, Record<string, Record<string, number[]>>>();
+    for (const [mesh, sent] of liveSent) {
+      for (const [material, s] of sent) {
+        if (s.doc !== doc) continue;
+        const now = liveUniforms(doc.view, library(), cacheDir, s.global);
+        if (!now || now.shape !== s.shape) return false;
+        if (!byMesh.has(mesh)) byMesh.set(mesh, {});
+        byMesh.get(mesh)![material] = now.uniforms;
+      }
+    }
+    for (const [mesh, uniforms] of byMesh) materialsChanged.fire({ mesh, materials: Object.keys(uniforms), uniforms });
+    return byMesh.size > 0;
   };
   const host: SetupEditorHost = {
     extensionUri: context.extensionUri,
@@ -458,6 +493,7 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
     project: () => chooseProject(context),
     packAndPlay: packAndPlayFor,
     materialsChanged: (deskId) => void deskMaterialsChanged(deskId),
+    liveEdit,
     desk,
     deskChanged: () => deskView.refresh(),
   };
@@ -815,7 +851,18 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
       // Layer colors come from the library: wait for a first build.
       if (!view.current && building) await building;
       const started = Date.now();
-      const maps = await renderMaterials(bridge, library(), cacheDir, req, log, (setup, roots) => setupEditor.liveSetup(setup, roots), { basic: !viewerDrawsGlow() });
+      const sent = new Map<string, { doc: SetupDocument; global?: string; shape: string }>();
+      const onLive = (s: { material: string; setup: OpenedSetup; global?: string; shape: string }) => {
+        const doc = setupEditor.documentOf(s.setup);
+        if (doc) sent.set(s.material, { doc, global: s.global, shape: s.shape });
+      };
+      const maps = await renderMaterials(bridge, library(), cacheDir, req, log, (setup, roots) => setupEditor.liveSetup(setup, roots), { basic: !viewerDrawsGlow(), onLive });
+      // What this view now draws live replaces what it drew before.
+      const forMesh = liveSent.get(req.mesh) ?? new Map();
+      for (const name of [...Object.keys(maps), ...(req.materials ?? [])]) forMesh.delete(name);
+      for (const [name, s] of sent) forMesh.set(name, s);
+      if (forMesh.size) liveSent.set(req.mesh, forMesh);
+      else liveSent.delete(req.mesh);
       log(`3D view: ${Object.keys(maps).length} of ${req.materials?.length ?? "the"} materials for ${req.mesh}${req.appearance ? `, look ${req.appearance}` : ""}, in ${Date.now() - started} ms`);
       return maps;
     },

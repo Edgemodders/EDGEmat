@@ -156,6 +156,23 @@ try {
     check(!!n && blueOk && tilted > n.data.length / 40 && one[1] === 55 && one[2] > 128 && !shoeMaps.dec_lights?.normal,
       `sneakers' bumps: a normal map, ${n ? ((400 * tilted) / n.data.length).toFixed(0) : 0}% of it tilted, blue rebuilt; a game pixel's green 200 sent as ${one[1]}, blue ${one[2]}; dec_lights sends none`);
   }
+  // The live shader (REDcode #43): sent beside the bake for a layered material, none for an older viewer or a
+  // textured one. Its pixels against the bake are scripts/live-check.mjs's (it needs Chrome).
+  {
+    const live = shoeMaps.red_yellow_graphic?.live;
+    const n = live?.uniforms?.edgematPlace?.length / 4;
+    check(!!live && live.version === core.LiveVersion && live.glsl.includes("void edgematSurface(") && n > 5 && live.arrays.edgematMasks?.layers.length === n && isPng(live.arrays.edgematMasks.layers[0]) && !shoeMaps.dec_lights?.live && !basicMaps.dec_lights?.live,
+      `sneakers' live shader: ${n} layers, samplers ${Object.keys(live?.arrays ?? {}).map((k) => k.replace("edgemat", "")).join(", ")}${live?.textures ? ", Global" : ""}; dec_lights sends none`);
+  }
+  // A neon sign on device_diode.mt names its glow color EmissiveColor1 (EDGEweb's run of 2026-12-03 found it
+  // white): the default look's tubes glow cyan, the orange look's orange.
+  {
+    const sign = "base\\environment\\decoration\\advertising\\signage\\neon_japanese_text\\neon_24_open_arrow_a.mesh";
+    const cyan = px((await core.renderMaterials(bridge, lib, cache, { mesh: sign, appearance: "default", materials: ["main_emissive1"] })).main_emissive1?.emissive);
+    const orange = px((await core.renderMaterials(bridge, lib, cache, { mesh: sign, appearance: "orange", materials: ["main_emissive1_orange"] })).main_emissive1_orange?.emissive);
+    check(cyan?.[0] === 0 && cyan?.[1] === 249 && cyan?.[2] === 255 && orange?.[0] === 255 && orange?.[1] === 114,
+      `neon sign (device_diode.mt): glows ${cyan ? [...cyan.subarray(0, 3)].join(",") : "nothing"} by default, ${orange ? [...orange.subarray(0, 3)].join(",") : "nothing"} in its orange look`);
+  }
   // Masks the .mlmask keeps small come out of WolvenKit's export in blocks; EDGEmat enlarges them smoothly,
   // as the game filters them (the white sneakers' dark patches had stairs, EDGEweb's run of 2026-11-30).
   {

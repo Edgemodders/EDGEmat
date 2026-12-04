@@ -1,0 +1,197 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>EDGEmat live check</title>
+<!-- The live check's page (scripts/live-check.mjs): EDGEmat's live shader drawn on a flat UV square at the
+     bake's size, hosted as REDcode's renderedMaterial.ts hosts it (array textures with mipmaps, sRGB for
+     colour, the first layer's size), then each pixel compared with the baked maps. data.js sets DATA. -->
+<script src="data.js"></script>
+<script>
+const bytesOf = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+
+async function pixelsOf(b64, size) {
+  const bitmap = await createImageBitmap(new Blob([bytesOf(b64)], { type: "image/png" }), { premultiplyAlpha: "none", colorSpaceConversion: "none" });
+  const w = size?.w ?? bitmap.width, h = size?.h ?? bitmap.height;
+  const c = new OffscreenCanvas(w, h);
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(bitmap, 0, 0, w, h);
+  return { w, h, data: ctx.getImageData(0, 0, w, h).data };
+}
+
+function sampled(gl, target, colour, repeat) {
+  const wrap = repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE;
+  gl.texParameteri(target, gl.TEXTURE_WRAP_S, wrap);
+  gl.texParameteri(target, gl.TEXTURE_WRAP_T, wrap);
+  gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.generateMipmap(target);
+}
+
+async function arrayTexture(gl, spec) {
+  const first = await pixelsOf(spec.layers[0]);
+  const layer = first.w * first.h * 4;
+  const data = new Uint8Array(layer * spec.layers.length);
+  data.set(first.data, 0);
+  for (let i = 1; i < spec.layers.length; i++) data.set((await pixelsOf(spec.layers[i], first)).data, i * layer);
+  const t = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, spec.colour ? gl.SRGB8_ALPHA8 : gl.RGBA8, first.w, first.h, spec.layers.length, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+  sampled(gl, gl.TEXTURE_2D_ARRAY, spec.colour, spec.repeat);
+  return { t, target: gl.TEXTURE_2D_ARRAY };
+}
+
+async function planeTexture(gl, spec) {
+  const p = await pixelsOf(spec.png);
+  const t = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, spec.colour ? gl.SRGB8_ALPHA8 : gl.RGBA8, p.w, p.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(p.data));
+  sampled(gl, gl.TEXTURE_2D, spec.colour, spec.repeat);
+  return { t, target: gl.TEXTURE_2D };
+}
+
+const vertex = `#version 300 es
+void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
+
+function fragment(glsl, size) {
+  return `#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler2DArray;
+${glsl}
+uniform int edgematMode;
+out vec4 outColor;
+vec3 toScreen(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }
+void main() {
+  // The bake's pixel centres; readPixels' first row is the PNG's first row (v = 0 at the top, no flip).
+  vec2 uv = gl_FragCoord.xy / ${size.toFixed(1)};
+  vec4 color = vec4(0.0, 0.0, 0.0, 1.0);
+  float r = 1.0;
+  float m = 0.0;
+  vec3 n = vec3(0.0, 0.0, 1.0);
+  edgematSurface(uv, color, r, m, n);
+  if (edgematMode == 0) outColor = vec4(toScreen(clamp(color.rgb, 0.0, 1.0)), 1.0);
+  else if (edgematMode == 1) outColor = vec4(vec3(r), 1.0);
+  else if (edgematMode == 2) outColor = vec4(vec3(m), 1.0);
+  else outColor = vec4(n * 0.5 + 0.5, 1.0);
+}`;
+}
+
+function compile(gl, kind, src) {
+  const s = gl.createShader(kind);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(`shader did not compile:\n${gl.getShaderInfoLog(s)}`);
+  return s;
+}
+
+async function pngB64(w, h, rgba) {
+  const c = new OffscreenCanvas(w, h);
+  c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(rgba), w, h), 0, 0);
+  const blob = await c.convertToBlob({ type: "image/png" });
+  const b = new Uint8Array(await blob.arrayBuffer());
+  let s = "";
+  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+async function run() {
+  const S = DATA.size;
+  const canvas = new OffscreenCanvas(S, S);
+  const gl = canvas.getContext("webgl2", { antialias: false, premultipliedAlpha: false, preserveDrawingBuffer: true });
+  if (!gl) throw new Error("no WebGL2");
+  const live = DATA.live;
+  const prog = gl.createProgram();
+  gl.attachShader(prog, compile(gl, gl.VERTEX_SHADER, vertex));
+  gl.attachShader(prog, compile(gl, gl.FRAGMENT_SHADER, fragment(live.glsl, S)));
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(`program did not link:\n${gl.getProgramInfoLog(prog)}`);
+  gl.useProgram(prog);
+
+  let unit = 0;
+  const bind = (name, tex) => {
+    const loc = gl.getUniformLocation(prog, name);
+    if (!loc) return;
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(tex.target, tex.t);
+    gl.uniform1i(loc, unit++);
+  };
+  // Every texture made first: making one binds it to the active unit, which would undo an earlier binding.
+  const made = [];
+  for (const [name, spec] of Object.entries(live.arrays)) made.push([name, await arrayTexture(gl, spec)]);
+  for (const [name, spec] of Object.entries(live.textures ?? {})) made.push([name, await planeTexture(gl, spec)]);
+  for (const [name, tex] of made) bind(name, tex);
+  const types = {};
+  for (let i = 0; i < gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS); i++) {
+    const u = gl.getActiveUniform(prog, i);
+    types[u.name.replace(/\[0\]$/, "")] = u.type;
+  }
+  const unknown = [];
+  for (const [name, v] of Object.entries(live.uniforms)) {
+    const loc = gl.getUniformLocation(prog, name);
+    if (!loc) { unknown.push(name); continue; }
+    const a = Array.isArray(v) ? new Float32Array(v) : new Float32Array([v]);
+    if (types[name] === gl.FLOAT_VEC4) gl.uniform4fv(loc, a);
+    else if (types[name] === gl.FLOAT_VEC2) gl.uniform2fv(loc, a);
+    else if (types[name] === gl.FLOAT_VEC3) gl.uniform3fv(loc, a);
+    else gl.uniform1fv(loc, a);
+  }
+
+  const modeLoc = gl.getUniformLocation(prog, "edgematMode");
+  gl.viewport(0, 0, S, S);
+  const draw = (mode) => {
+    gl.uniform1i(modeLoc, mode);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    const px = new Uint8Array(S * S * 4);
+    gl.readPixels(0, 0, S, S, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    return px;
+  };
+  const shader = { color: draw(0), roughness: draw(1), metalness: draw(2), normal: draw(3) };
+  const err = gl.getError();
+
+  const flat = (r, g, b) => { const p = new Uint8Array(S * S * 4); for (let i = 0; i < p.length; i += 4) p.set([r, g, b, 255], i); return p; };
+  const baked = {
+    color: DATA.baked.baseColor ? (await pixelsOf(DATA.baked.baseColor, { w: S, h: S })).data : undefined,
+    roughness: DATA.baked.roughness ? (await pixelsOf(DATA.baked.roughness, { w: S, h: S })).data : flat(255, 255, 255),
+    metalness: DATA.baked.metalness ? (await pixelsOf(DATA.baked.metalness, { w: S, h: S })).data : flat(0, 0, 0),
+    normal: DATA.baked.normal ? (await pixelsOf(DATA.baked.normal, { w: S, h: S })).data : flat(128, 128, 255),
+  };
+
+  const stats = {};
+  const diffImage = new Uint8Array(S * S * 4);
+  for (const k of ["color", "roughness", "metalness"]) {
+    const a = shader[k], b = baked[k];
+    if (!b) continue;
+    let sum = 0, within8 = 0, within24 = 0;
+    const channels = k === "color" ? 3 : 1;
+    for (let i = 0; i < a.length; i += 4) {
+      let most = 0;
+      for (let c = 0; c < channels; c++) { const d = Math.abs(a[i + c] - b[i + c]); sum += d / channels; most = Math.max(most, d); }
+      if (most <= 8) within8++;
+      if (most <= 24) within24++;
+      if (k === "color") { const v = Math.min(255, most * 4); diffImage.set([v, v, v, 255], i); }
+    }
+    const n = a.length / 4;
+    stats[k] = { meanDiff: +(sum / n).toFixed(2), within8: +((100 * within8) / n).toFixed(1), within24: +((100 * within24) / n).toFixed(1) };
+  }
+  {
+    const a = shader.normal, b = baked.normal;
+    let sum = 0, within5 = 0;
+    const vec = (p, i) => { const x = p[i] / 127.5 - 1, y = p[i + 1] / 127.5 - 1, z = p[i + 2] / 127.5 - 1; const l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; };
+    for (let i = 0; i < a.length; i += 4) {
+      const u = vec(a, i), v = vec(b, i);
+      const deg = (Math.acos(Math.max(-1, Math.min(1, u[0] * v[0] + u[1] * v[1] + u[2] * v[2]))) * 180) / Math.PI;
+      sum += deg;
+      if (deg <= 5) within5++;
+    }
+    const n = a.length / 4;
+    stats.normal = { meanDegrees: +(sum / n).toFixed(2), within5: +((100 * within5) / n).toFixed(1), baked: !!DATA.baked.normal };
+  }
+  return {
+    stats, glError: err, unknownUniforms: unknown, units: unit,
+    renderer: gl.getParameter(gl.RENDERER),
+    images: { color: await pngB64(S, S, shader.color), roughness: await pngB64(S, S, shader.roughness), normal: await pngB64(S, S, shader.normal), colorDiff: await pngB64(S, S, diffImage) },
+  };
+}
+
+window.edgematDone = run().then((r) => r, (e) => ({ error: String(e && e.message || e) }));
+</script>
