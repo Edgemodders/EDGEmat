@@ -37,6 +37,8 @@ How to keep it (the same way as [REDnode's](https://edgemodders.github.io/REDnod
 
 **Fixed**
 
+- The setup editor keeps the focus in the field you are editing: press the arrow keys in **Tiling** or **Offset** again and again, or keep typing in the color filter. Before, each change drew the page again and the field lost the focus after one press.
+- In a narrow setup editor (the map above the layers), the layer details no longer scroll over the map and its caption.
 - **Neon signs glow in their own color** in View in 3D. Signs, tubes and other device lights on the game's `device_diode.mt` name their glow color `EmissiveColor1`, which EDGEmat did not read, so they glowed white in every look; a cyan sign is now cyan, its orange look orange (EDGEweb's run of REDcode #42's steps, 2026-12-03).
 - **Connect an Assistant (MCP)...** › **Connect Claude Code** finds Claude Code's `claude` where its installer put it (`%USERPROFILE%\.local\bin`, or npm's folder) when that folder is not on the Windows PATH, as with Claude Code's own installer. Before, it said `claude` was not on the PATH.
 - **Use a Game Material...** finds a material by every word you type, in its name, its path, "glow" for one that glows and "glass" for glass, as the assistants' `mat_materials` does. Before, `glow blue` found nothing, since VS Code's list wanted the words together. After a search, the materials found come first and **A game path...** last, so Enter takes the first material found. When nothing is found, **A game path...** stays first, above **Nothing found**.

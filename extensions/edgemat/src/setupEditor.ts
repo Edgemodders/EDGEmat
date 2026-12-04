@@ -887,8 +887,9 @@ button.link { background: none; border: none; color: var(--accent); padding: 0; 
 .worn .item code { user-select: all; }
 .layout { display: grid; grid-template-columns: minmax(240px, 420px) minmax(0, 1fr); gap: 24px; align-items: start; }
 .layout > * { min-width: 0; }
-@media (max-width: 800px) { .layout { grid-template-columns: 1fr; } }
 .side { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 8px; }
+/* One column in a narrow editor: the map stays in place above the layers, not pinned over them as they scroll. */
+@media (max-width: 800px) { .layout { grid-template-columns: 1fr; } .side { position: static; } }
 .map { position: relative; aspect-ratio: 1; border: 1px solid var(--line); background: #1f1f1f; cursor: crosshair; overflow: hidden; }
 .map { touch-action: none; user-select: none; }
 .map.zoomed { cursor: grab; }

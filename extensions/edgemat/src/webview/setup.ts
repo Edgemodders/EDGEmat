@@ -92,6 +92,11 @@ function wornBy(w: NonNullable<Extract<SetupPageData, { kind: "setup" }>["worn"]
 
 function show(data: SetupPageData): void {
   const y = window.scrollY;
+  // The page is drawn anew on each update: the field being edited (a Tiling box pressed with the arrow
+  // keys, a preset list, the color filter) keeps the focus, so the next key press still reaches it.
+  const was = document.activeElement as HTMLInputElement | null;
+  const key = was?.getAttribute?.("data-key");
+  const caret = key && was && typeof was.selectionStart === "number" && was.type === "text" ? [was.selectionStart, was.selectionEnd ?? was.selectionStart] : undefined;
   document.body.replaceChildren();
   if (data.kind === "loading") {
     document.body.append(header(data.title, data.origin), el("div", { class: "center" }, "Reading the setup and its masks..."));
@@ -100,6 +105,11 @@ function show(data: SetupPageData): void {
   } else {
     render(data);
     window.scrollTo(0, y);
+    const again = key ? (document.querySelector(`[data-key="${CSS.escape(key)}"]`) as HTMLInputElement | null) : null;
+    if (again) {
+      again.focus({ preventScroll: true });
+      if (caret) again.setSelectionRange(caret[0], caret[1]);
+    }
   }
 }
 
@@ -265,7 +275,7 @@ function render(d: Extract<SetupPageData, { kind: "setup" }>): void {
   const num = (index: number, field: string, value: number, label: string, opts: { min?: number; max?: number; step?: number; title?: string } = {}) => {
     // The game stores 32-bit floats (10.1 reads back as 10.1000004): show them rounded, and send only a real change.
     const shown = String(Math.round(value * 10000) / 10000);
-    const input = el("input", { type: "number", value: shown, step: String(opts.step ?? 0.05), title: opts.title ?? field }) as HTMLInputElement;
+    const input = el("input", { type: "number", value: shown, step: String(opts.step ?? 0.05), title: opts.title ?? field, "data-key": `${index}:${field}` }) as HTMLInputElement;
     if (opts.min !== undefined) input.min = String(opts.min);
     if (opts.max !== undefined) input.max = String(opts.max);
     input.onchange = () => {
@@ -278,7 +288,7 @@ function render(d: Extract<SetupPageData, { kind: "setup" }>): void {
   /** A preset picker: the surface's presets in plain words, the current one chosen. */
   const presetSelect = (index: number, field: keyof SurfaceChoices, current: string, choices: Choice[] | undefined) => {
     if (!choices?.length) return el("span", {}, current);
-    const s = el("select", { title: field }) as HTMLSelectElement;
+    const s = el("select", { title: field, "data-key": `${index}:${field}` }) as HTMLSelectElement;
     // Presets often share a plain label ("satin to rough" twice): those also show the range they give (bias to scale + bias; for roughness 0 is glossy, 1 rough), or a bumps value.
     const repeated = new Set(choices.map((c) => c.plain).filter((p, k, all) => all.indexOf(p) !== k));
     const range = (c: Choice) => {
@@ -304,7 +314,7 @@ function render(d: Extract<SetupPageData, { kind: "setup" }>): void {
     // Colors: the surface's own, as swatches; a filter by plain words.
     let colorPick: HTMLElement | undefined;
     if (s) {
-      const filter = el("input", { type: "text", placeholder: "Filter: red, dark blue, grey...", value: state.colorFilter ?? "" }) as HTMLInputElement;
+      const filter = el("input", { type: "text", placeholder: "Filter: red, dark blue, grey...", value: state.colorFilter ?? "", "data-key": "colorFilter" }) as HTMLInputElement;
       const grid = el("div", { class: "swatches" });
       const swatch = (c: SurfaceChoices["colors"][number]) => {
         const b = el("button", { class: `swatch${c.name === l.raw.colorScale ? " on" : ""}${c.isDefault ? " def" : ""}`, title: `${c.plain}${c.isDefault ? " (the surface's default)" : ""}\n${c.name}` });
