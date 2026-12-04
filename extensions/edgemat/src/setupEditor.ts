@@ -90,6 +90,8 @@ export class SetupDocument implements vscode.CustomDocument {
   notice?: string;
   /** Asked once per document: saving in place over a game setup needs Material Texture Override. */
   warnedInPlace = false;
+  /** 3D views were told once, on opening, to draw this setup through the editor. */
+  drawnOpen = false;
   /** Where Save to Project last wrote it, as a game path: the project's meshes point there now. */
   savedTo?: string;
   /** The page's last view of the setup as edited, with its color map, for 3D views (liveSetup). */
@@ -175,7 +177,7 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
    * the setup's own path, or where Save to Project wrote it. REDcode's 3D view draws its color and shine.
    * Only for a mesh read from the same place as the editor's setup (`roots`, undefined for the game): a setup
    * opened from a Desk entry shows on that entry's mesh, a project's file on that project's meshes, a game
-   * file on the game's.
+   * file on the game's, and a setup alone on the Desk (no mesh of its own) on the game's too.
    */
   liveSetup(setup: string, roots: (string | undefined)[]): OpenedSetup | undefined {
     const want = setup.toLowerCase();
@@ -186,6 +188,9 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
       const file = "file" in doc.source ? doc.source.file : undefined;
       const place = doc.deskId ? this.host.desk.archiveOf({ id: doc.deskId }) : file ? projectArchive(file) : undefined;
       if (roots.some((r) => same(r, place))) return doc.view;
+      // A setup alone on the Desk (opened from Game Assets) has no mesh of its own: the game's meshes that use
+      // it show it as edited, as when the game file is opened directly (EDGEweb's run of REDcode's L2).
+      if (doc.deskId && this.host.desk.get(doc.deskId)?.kind === "setup" && roots.some((r) => r === undefined)) return doc.view;
     }
     return undefined;
   }
@@ -358,6 +363,12 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
         doc.restored = undefined;
       }
       for (const p of doc.panels) this.post(doc, p, true);
+      // Once open, 3D views showing this setup draw it again through the editor, so the first edit already
+      // reaches them as numbers (live shader) rather than a render (EDGEweb's R1, 2026-12-04).
+      if (!doc.drawnOpen) {
+        doc.drawnOpen = true;
+        this.changedLive(doc, false);
+      }
       if (bridge && doc.mesh && !doc.wornAsked) {
         doc.wornAsked = true;
         void this.lookUpWorn(doc, bridge, doc.mesh);
