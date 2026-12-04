@@ -19,7 +19,8 @@ Last updated 2026-11-03.
 
 | To-do | Why | Since |
 |---|---|---|
-| Install 0.3.2 from the Marketplace in a normal VS Code (Extensions view › EDGEmat › Update, or it updates itself): version 0.3.2, Game Materials, the Desk, Find | The release's install test after the release | 2026-11-13 |
+| Fix the Nexus account, then say go for 0.4.0 (every test for it has passed; the release run updates the Nexus page) | The release waits on it (owner, 2026-12-04) | 2026-12-04 |
+| ~~Install 0.3.2 from the Marketplace in a normal VS Code~~ **Done for 0.3.4, 2026-12-04** (owner, EM1, with Connect an assistant) | The release's install test after the release | 2026-11-13 |
 | ~~Narrow the token **Edgemodders 2** from full access to **Marketplace › Manage** only~~ **Done 2026-12-04** (owner, EM4) | A full-access token in CI can do anything in your Azure DevOps account if it leaks; publishing needs only Marketplace › Manage | 2026-11-13 |
 | ~~Plan the Marketplace publishing after global tokens (the token lasts to about mid-February 2027; the way after it is a Microsoft Entra ID identity, `vsce publish --azure-credential`)~~ **Done 2026-12-04** (owner, EM4: planned) | The next renewal may not be possible as a global token | 2026-11-13 |
 | Run [Wardrobe Designer Reshape and keys](testing.html#wardrobe-designer-reshape-and-keys) in the game, on REDnode 0.56.1 (the dev PC has it since 2026-11-03) | W3's first version in the app; with [Wardrobe Designer install](testing.html#wardrobe-designer-install), the gate for Wardrobe Designer's first release | 2026-11-02 |
@@ -65,6 +66,7 @@ Last updated 2026-11-03.
 
 | What | Detail |
 |---|---|
+| **2026-12-04: EM1 done: 0.3.4's install and Connect an assistant passed** (owner) | In a normal VS Code: 0.3.4 from the Marketplace, then Connect an assistant steps 1 to 6. The 0.4.0 release waits on the owner's Nexus account fix; Wardrobe Designer's in-game tests (EM8, EM2, EM5) wait too, by the owner's choice |
 | **2026-12-04: EM3 done: no EDGEmat test archive left in the game** (owner) | `EDGEmat_ReshapeGame.archive` and `EDGEmat_Bumps.archive` were already gone. The owner deleted `EDGEmatA.archive` too: M3's Generate round trip of 2026-10-20 (the l1_012 jeans meshes for both bodies with the worn red leather material), copied from the laptop, not managed by EDGEdeck. The game's l1_012 jeans are the game's own again |
 | **2026-12-04: EM6 done: game materials on a Desk mesh passed in the game** (owner) | Steps 1, 2, 4 and 9 in the editor, then 11 and 12 in the game: everything as expected. With it, every test for 0.4.0 has passed; the release waits on the owner's go (README status and badge first) |
 | **2026-12-04: EM9 done: the 3D view's look passed** (owner) | Shine, bumps, glass and glow, and the live shader in the 3D view: the owner ran the tests and judged the look. Two findings. (1) On the jeans' `default` look (Bumps, step 2), striping on one leg at the upper leg seam: the game's own normal map has the same streaks as the bake, and the live shader matches the bake there, so most likely the game's texture; the picture did not come through, so where exactly is still open. (2) The sneakers' amber strip (Glass and glow, step 4) is brighter but flat, with no light spreading round it: REDcode's view has no bloom; added to M5's step 3 (the light). Left before 0.4.0: steps 11 and 12 of "Game materials on a Desk mesh" (EM6) |
