@@ -122,7 +122,7 @@ export async function connectAssistant(context: vscode.ExtensionContext, keys: K
       { label: "$(plug) Connect Claude Code", description: "claude mcp add edgemat ...", detail: "Registers EDGEmat for every Claude Code session, replacing an older registration. Then start a new Claude Code session.", action: "claude" as const },
       { label: "$(terminal) Copy the Claude Code command", description: "to run it yourself", detail: "The same registration, as one line to paste in a terminal.", action: "copy" as const },
       { label: "$(json) Copy a JSON entry", description: "for other MCP clients", detail: "The server entry for a client's MCP settings file.", action: "json" as const },
-      { label: "$(file) Reveal the server file", description: file, detail: "Any MCP client can run it with Node 20 or later.", action: "reveal" as const },
+      { label: "$(folder-opened) Reveal in File Explorer", description: file, detail: "Any MCP client can run it with Node 20 or later.", action: "reveal" as const },
     ],
     { title: "EDGEmat: Connect an Assistant (MCP)", placeHolder: inEditor },
   );

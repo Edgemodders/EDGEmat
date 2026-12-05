@@ -665,7 +665,7 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
     const items: (vscode.QuickPickItem & { value?: string; action?: "browse" | "search" })[] = [
       ...(o?.maskChoices ?? []).map((c) => ({ label: c.split(/[\\/]/).pop() ?? c, description: c === current ? "in use" : undefined, detail: c, value: c })),
       { label: "$(search) Search the game for a mask set...", action: "search" as const },
-      { label: "$(folder-opened) A .mlmask file on disk...", action: "browse" as const },
+      { label: "$(folder) A .mlmask file on disk...", action: "browse" as const },
     ];
     const pick = await vscode.window.showQuickPick(items, { title: "The mask set for this setup", placeHolder: "Masks say where each layer shows. A mesh's material names its mask set." });
     if (!pick) return undefined;

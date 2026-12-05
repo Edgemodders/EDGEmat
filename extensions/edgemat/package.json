@@ -178,7 +178,7 @@
         "command": "edgemat.setGameFolder",
         "title": "Set Game Folder",
         "category": "EDGEmat",
-        "icon": "$(folder-opened)"
+        "icon": "$(folder)"
       },
       {
         "command": "edgemat.showLog",

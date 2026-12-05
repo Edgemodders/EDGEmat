@@ -218,7 +218,7 @@ async function setGameFolder(): Promise<void> {
   const found = await findGames();
   const items: (vscode.QuickPickItem & { dir?: string })[] = [
     ...found.map((g) => ({ label: g.path, description: g.source + (g.path.toLowerCase() === current.toLowerCase() ? ", in use" : ""), dir: g.path })),
-    { label: "$(folder-opened) Browse...", description: "the folder that holds bin\\x64\\Cyberpunk2077.exe" },
+    { label: "$(folder) Browse...", description: "the folder that holds bin\\x64\\Cyberpunk2077.exe" },
   ];
   const pick = await vscode.window.showQuickPick(items, { title: "Cyberpunk 2077 folder", placeHolder: current ? `In use: ${current}` : "Pick the game install EDGEmat reads" });
   if (!pick) return;
@@ -249,7 +249,7 @@ async function chooseProject(context: vscode.ExtensionContext, title = "Save to 
   const lastProject = last ? projectAt(last) : undefined;
   const items: (vscode.QuickPickItem & { project?: Project })[] = [
     ...(lastProject ? [{ label: lastProject.name, description: "used last", detail: lastProject.dir, project: lastProject }] : []),
-    { label: "$(folder-opened) A project folder or .cpmodproj...", detail: "A WolvenKit project, such as one made with REDcode: New Project" },
+    { label: "$(folder) A project folder or .cpmodproj...", detail: "A WolvenKit project, such as one made with REDcode: New Project" },
   ];
   const pick = await vscode.window.showQuickPick(items, { title: `${title}: which project?`, placeHolder: redcode() ? "REDcode has no project open. Pick one, or open it in REDcode first." : "Pick a WolvenKit project" });
   if (!pick) return undefined;

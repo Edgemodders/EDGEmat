@@ -27,6 +27,7 @@ How to keep it (the same way as [REDnode's](https://edgemodders.github.io/REDnod
 - The setup editor's color filter, when no color's name fits: words that read as a color (`red`, `dark blue`, `#a03030`) show the surface's closest colors first; other words get a note naming the colors the surface has. A layer takes only its surface's own colors, and many world surfaces (asphalt, concrete, most metals) have greys only. `gray` now finds `grey` (#20).
 - The setup editor's Roughness, Metal and Bumps lists: presets that share a plain label now show their range, such as "satin to rough (0.39 to 1)" and "satin to rough (0.52 to 1)".
 - Every EDGEmat message starts with **EDGEmat:**, so it is not taken for another tool's (EDGEfab has a Desk and an Add to Project too). After **Add to Project**, **Use a Game Surface...** or **Use a Game Material...** on a project's mesh, the message has **Reveal in REDcode**, which selects the mesh or the new `.mi` in REDcode's Project view (REDcode 0.10.10 or later).
+- **Connect an Assistant**'s **Reveal the server file** is now **Reveal in File Explorer**, the name every EDGE tool uses, with the open-folder icon. Pickers that choose a folder or file (**Set Game Folder**, **Browse...**, a project, a `.mlmask` on disk) show a plain folder icon, so the open-folder icon always means File Explorer (#21).
 
 **Other**
 

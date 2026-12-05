@@ -19,7 +19,7 @@ Last updated 2026-11-03.
 
 | To-do | Why | Since |
 |---|---|---|
-| Fix the Nexus account, then say go for 0.4.0 (every test for it has passed; the release run updates the Nexus page) | The release waits on it (owner, 2026-12-04) | 2026-12-04 |
+| Fix the Nexus account, then say go for 0.4.0 (every test for it has passed but "Reveal in File Explorer", #21, added 2026-12-04 for EDGEweb to run by script; the release run updates the Nexus page) | The release waits on it (owner, 2026-12-04) | 2026-12-04 |
 | ~~Install 0.3.2 from the Marketplace in a normal VS Code~~ **Done for 0.3.4, 2026-12-04** (owner, EM1, with Connect an assistant) | The release's install test after the release | 2026-11-13 |
 | ~~Narrow the token **Edgemodders 2** from full access to **Marketplace › Manage** only~~ **Done 2026-12-04** (owner, EM4) | A full-access token in CI can do anything in your Azure DevOps account if it leaks; publishing needs only Marketplace › Manage | 2026-11-13 |
 | ~~Plan the Marketplace publishing after global tokens (the token lasts to about mid-February 2027; the way after it is a Microsoft Entra ID identity, `vsce publish --azure-credential`)~~ **Done 2026-12-04** (owner, EM4: planned) | The next renewal may not be possible as a global token | 2026-11-13 |
@@ -66,6 +66,7 @@ Last updated 2026-11-03.
 
 | What | Detail |
 |---|---|
+| **2026-12-04: #21 built: Reveal in File Explorer** | From EDGEwave, at the owner's request: Connect an Assistant's **Reveal the server file** is **Reveal in File Explorer**, the EDGE tools' shared wording, with `$(folder-opened)`; Set Game Folder and the folder and file pickers have `$(folder)`, so the open-folder icon means File Explorer only. Wording and icons only. Hand test "Reveal in File Explorer" added (no game), for EDGEweb to run by script; it joins 0.4.0's gate. The wiki's `assistants.md` follows at the release |
 | **2026-12-04: EM1 done: 0.3.4's install and Connect an assistant passed** (owner) | In a normal VS Code: 0.3.4 from the Marketplace, then Connect an assistant steps 1 to 6. The 0.4.0 release waits on the owner's Nexus account fix; Wardrobe Designer's in-game tests (EM8, EM2, EM5) wait too, by the owner's choice |
 | **2026-12-04: EM3 done: no EDGEmat test archive left in the game** (owner) | `EDGEmat_ReshapeGame.archive` and `EDGEmat_Bumps.archive` were already gone. The owner deleted `EDGEmatA.archive` too: M3's Generate round trip of 2026-10-20 (the l1_012 jeans meshes for both bodies with the worn red leather material), copied from the laptop, not managed by EDGEdeck. The game's l1_012 jeans are the game's own again |
 | **2026-12-04: EM6 done: game materials on a Desk mesh passed in the game** (owner) | Steps 1, 2, 4 and 9 in the editor, then 11 and 12 in the game: everything as expected. With it, every test for 0.4.0 has passed; the release waits on the owner's go (README status and badge first) |
