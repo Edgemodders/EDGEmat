@@ -38,6 +38,7 @@ How to keep it (the same way as [REDnode's](https://edgemodders.github.io/REDnod
 
 **Fixed**
 
+- **Reveal in File Explorer** (New Material, Connect an Assistant) always shows its own file. Before, with a list such as the Explorer or Open Editors focused, it could open the folder of the file selected there.
 - The setup editor keeps the focus in the field you are editing: press the arrow keys in **Tiling** or **Offset** again and again, or keep typing in the color filter. Before, each change drew the page again and the field lost the focus after one press.
 - In a narrow setup editor (the map above the layers), the layer details no longer scroll over the map and its caption.
 - A setup opened from REDcode's Game Assets (**Open in EDGEmat** on a `.mlsetup`, which puts it on the Desk on its own) shows its edits in REDcode's 3D views of the game's meshes that use it. Before, those views drew again on each edit but kept the game's look.

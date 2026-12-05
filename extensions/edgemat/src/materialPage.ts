@@ -9,6 +9,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
+import { revealInFileExplorer } from "./reveal";
 import {
   generateImage, imageAsPng, listModels, makeMaterial, makeSeamless, materialSlug, readPng, resize, squareCrop, tiling, writePng, Services,
   type BridgeClient, type DetailSize, type MadeBy, type MaterialTarget, type Project, type Quality, type ServiceId, type Shine,
@@ -224,7 +225,7 @@ export class MaterialPage {
     const actions = [...(pack ? ["Pack and Play"] : []), "Reveal in File Explorer"];
     void vscode.window.showInformationMessage(`EDGEmat: Saved ${materialSlug(req.name)} into ${project.name}${where}.`, ...actions).then(async (pick) => {
       if (pick === "Pack and Play") await pack?.();
-      else if (pick === "Reveal in File Explorer") await vscode.commands.executeCommand("revealFileInOS", vscode.Uri.file(path.join(project.archive, result.mi)));
+      else if (pick === "Reveal in File Explorer") await revealInFileExplorer(path.join(project.archive, result.mi));
     });
     return { folder: result.folder, mi: result.mi, applied: result.applied, written: result.written.length, project: project.name };
   }

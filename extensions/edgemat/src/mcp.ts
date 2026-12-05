@@ -13,6 +13,7 @@ import { execFile, exec } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { revealInFileExplorer } from "./reveal";
 import { defaultCacheDir, KeyEnv, Services, type KeyService } from "./core";
 import type { Keys } from "./keys";
 
@@ -128,7 +129,7 @@ export async function connectAssistant(context: vscode.ExtensionContext, keys: K
   );
   if (!picked) return;
   if (picked.action === "reveal") {
-    await vscode.commands.executeCommand("revealFileInOS", vscode.Uri.file(file));
+    await revealInFileExplorer(file);
     return;
   }
 
