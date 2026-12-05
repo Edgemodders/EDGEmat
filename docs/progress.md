@@ -19,7 +19,7 @@ Last updated 2026-11-03.
 
 | To-do | Why | Since |
 |---|---|---|
-| Fix the Nexus account, then say go for 0.4.0 (every test for it has passed but "Reveal in File Explorer", #21, added 2026-12-04 for EDGEweb to run by script; the release run updates the Nexus page) | The release waits on it (owner, 2026-12-04) | 2026-12-04 |
+| Fix the Nexus account, then say go for 0.4.0 (every test for it has passed, "Reveal in File Explorer", #21, by script on 2026-12-05; the release run updates the Nexus page) | The release waits on it (owner, 2026-12-04) | 2026-12-04 |
 | ~~Install 0.3.2 from the Marketplace in a normal VS Code~~ **Done for 0.3.4, 2026-12-04** (owner, EM1, with Connect an assistant) | The release's install test after the release | 2026-11-13 |
 | ~~Narrow the token **Edgemodders 2** from full access to **Marketplace › Manage** only~~ **Done 2026-12-04** (owner, EM4) | A full-access token in CI can do anything in your Azure DevOps account if it leaks; publishing needs only Marketplace › Manage | 2026-11-13 |
 | ~~Plan the Marketplace publishing after global tokens (the token lasts to about mid-February 2027; the way after it is a Microsoft Entra ID identity, `vsce publish --azure-credential`)~~ **Done 2026-12-04** (owner, EM4: planned) | The next renewal may not be possible as a global token | 2026-11-13 |
@@ -66,6 +66,7 @@ Last updated 2026-11-03.
 
 | What | Detail |
 |---|---|
+| **2026-12-05: "Reveal in File Explorer" (#21) passed by script** | EDGEweb reran step 2 on 5d5b431: File Explorer on EDGEmat's server file in a clean window and twice in a window with 11 tabs open. All five steps as expected, so every test for 0.4.0 has passed again; the release waits on the owner's Nexus account fix and go |
 | **2026-12-04: #21's test partly run; Reveal in File Explorer fixed** | EDGEweb by script on 5502d26: steps 1, 3, 4 and 5 as expected. Step 2, in a window with tabs open, opened an open tab's folder: VS Code's `revealFileInOS` takes a focused list's selection over the file given. EDGEmat now starts File Explorer itself on Windows (`src/reveal.ts`, New Material's button too). Step 2 to rerun |
 | **2026-12-04: #21 built: Reveal in File Explorer** | From EDGEwave, at the owner's request: Connect an Assistant's **Reveal the server file** is **Reveal in File Explorer**, the EDGE tools' shared wording, with `$(folder-opened)`; Set Game Folder and the folder and file pickers have `$(folder)`, so the open-folder icon means File Explorer only. Wording and icons only. Hand test "Reveal in File Explorer" added (no game), for EDGEweb to run by script; it joins 0.4.0's gate. The wiki's `assistants.md` follows at the release |
 | **2026-12-04: EM1 done: 0.3.4's install and Connect an assistant passed** (owner) | In a normal VS Code: 0.3.4 from the Marketplace, then Connect an assistant steps 1 to 6. The 0.4.0 release waits on the owner's Nexus account fix; Wardrobe Designer's in-game tests (EM8, EM2, EM5) wait too, by the owner's choice |
