@@ -58,6 +58,8 @@ Last updated 2026-10-26.
 | [Shine in the 3D view](#shine-in-the-3d-view) | By hand, Ctrl+F5, with REDcode 0.10.15 or later | Before 0.4.0 | 2026-12-04 | **Passed** (owner, 2026-12-04: the look judged, EM9). Before it: run by script, every step as expected (the EDGEweb session, pictures for the owner, EM9): the front reflects with hard-edged white patches (REDcode's room light mirrored by an even metal 1, roughness 0.4: the owner judges); the leather glossier than the canvas, the sole matte; step 4 (reworded 2026-12-02: the canvas has no preset glossier than its texture) turns the red latex matte before a save and back. Repeated preset labels now show their range. Built 2026-11-30: roughness and metal maps sent with the colors. `npm run shine-check` and the smoke test pass |
 | [Smooth mask edges](#smooth-mask-edges) | By hand, Ctrl+F5 | Before 0.4.0 | 2026-12-01 (scripted) | **Passed by script** (the EDGEweb session, on 99a1433, all 4 steps): smooth rounded patch edges on the white sneakers, smooth areas on the setup map, Remove's question names the unsaved setup, Cancel keeps it, Remove closes its tabs. Built 2026-12-01 from EDGEweb's run of 2026-11-30. The smooth edges confirmed by the owner's eye 2026-12-04 (REDcode's step M6; RC17 closed) |
 | [Open in EDGEmat on meshes only](#open-in-edgemat-on-meshes-only) | By hand, Ctrl+F5, with REDcode 0.10.5 or later | Before 0.4.0 | 2026-12-01 (scripted) | **Passed by script** (the EDGEweb session, on e429550, all 4 steps): on the jacket's `.mesh` and `.mlsetup`, not on its `.ent`, `.mlmask` or `_n01.xbm` |
+| [Layer check](#layer-check) | From `npm run layer-check`, on a copy of a project | #22 (for EDGEfab's FM) | 2026-12-06 | **Passed** (Claude, outside the game, on a copy of EDGEmat_PropParts; all 7 steps). The MCP server's `mat_layer_part` and `mat_parts` checked over stdio the same day |
+| [Layers on a prop's part](#layers-on-a-props-part) | By hand, Ctrl+F5, with REDcode, no game | #22, before 0.4.0 | | Not run yet. Built 2026-12-06; for EDGEweb by script. In the game: EDGEfab's FMa |
 | [Reveal in File Explorer](#reveal-in-file-explorer) | By hand, Ctrl+F5, no game | #21, before 0.4.0 | 2026-12-05 (scripted) | **Passed by script** (the EDGEweb session, all 5 steps): 1, 3, 4 and 5 on 5502d26; step 2, which opened an open tab's folder in a window with tabs open on 5502d26 (VS Code's `revealFileInOS` reveals a focused list's selection), fixed (EDGEmat starts File Explorer itself) and as expected on 5d5b431 in a clean window and one with tabs open. Built 2026-12-04: wording and icons |
 | [Bumps in the 3D view](#bumps-in-the-3d-view) | By hand, Ctrl+F5, with REDcode 0.10.15 or later | Before 0.4.0 | 2026-12-04 | **Passed** (owner, 2026-12-04: the look judged, EM9). Before it: run by script, every step as expected (the EDGEweb session; pictures for the owner, EM9): the normal check's blue dots raised and red dented, as in the game; folds, seams, stitching and the jacket's wrinkle creases as relief; nothing inside out. At Light 2.5× the jacket and jeans come out near white: brightness for the owner to judge. Built 2026-12-01 (microblends' own bumps the same day). **Open question** (owner, 2026-12-04): on the jeans' `default` look (step 2), striping on one leg at the upper leg seam, not seen before. The game's own normal map (`l1_012_wa_pants__jeans_tight_n01.xbm`) has the same streaks as EDGEmat's bake (stretched strips at the waistband's islands and along island edges), and the live shader matches the bake there (`npm run live-check` on the jeans: bumps 0.7° apart), so most likely the game's texture; the owner's picture did not come through, so where exactly is still to match |
 | [Closest colors in the setup editor](#closest-colors-in-the-setup-editor) | By hand, Ctrl+F5 | #20, before 0.4.0 | 2026-12-02 (scripted) | **Passed by script** (the EDGEweb session, on acf9690, all 6 steps): `red` on a road gives a note and the 24 closest greys; `gray` finds all 72; `zzz` names dark grey, grey, light grey. Built 2026-12-02 |
@@ -1201,6 +1203,35 @@ Added 2026-12-01 (EDGEmat's to-do since REDcode #15 shipped file kinds in REDcod
 | 4 | Afterwards: on the Desk, both lines › **Remove** | |
 
 **Scripted run, 2026-12-01** (the EDGEweb session, on e429550 in a trial EDGEkit, REDcode main 6d030cd): **passed**, all four steps. The `.mesh` and `.mlsetup` menus hold **Open in EDGEmat** (between Open as JSON and Copy Game Path); the `.ent`, `.mlmask` and `_n01.xbm` menus do not. The mesh put the jacket on the Desk; the `.mlsetup` put a setup line on the Desk and opened it; both lines removed.
+
+### Layer check
+
+Added 2026-12-06 ([EDGEmat #22](https://github.com/Edgemodders/EDGEmat/issues/22), for EDGEfab's FM, weathering): a prop's part as several layers through a mask, as a new appearance, through the core's `layerPart` (`parts.ts`), as the API's `layerPart` and the MCP server's `mat_layer_part` run it. `npm run build` in `extensions\edgemat`, then `npm run layer-check -- <a copy of a project>` (`--mesh <game path>`, `--part <material entry>`). It changes the project: use a copy.
+
+1. A two-layer mask made as EDGEfab makes one (a `.masklist` of 8-bit PNGs, layer 0 white 4×4, then 512×512; REDbridge's import makes the `.mlmask`): layer 1 white on the top half, layer 2 on the left half.
+2. `layerPart`: car paint (red), rust thick flaky, dirt universal at 0.8, as the appearance `weathered`: a 3-layer setup, the layers on the base's tiling, its `.mi` on `multilayered.mt` naming the setup and the mask.
+3. The mesh: one appearance and one material entry (external, the `.mi`) added; the part's submeshes on it in `weathered` only; the first appearance and the other entries unchanged.
+4. The same name again: replaced, nothing added.
+5. `partsOf`: the new entry wears `layers` (two over the base, the mask), used by `weathered` only.
+6. `renderMaterials` draws `weathered` with the project's mask: rust above, dirt on the left, the base bottom right.
+7. With no base: layer 0 is the surface the part wears now (`useSurface`'s); the appearance copied from refused as the new name.
+
+| Run | Result |
+|---|---|
+| 2026-12-06, Claude, a copy of EDGEmat_PropParts, `vending_parts.mesh`, its body | **Passed**, all 7 steps. The quarters of the drawn color map: top left 122,102,91 (dirt over rust), top right 136,95,79 (rust), bottom left 159,109,103 (dirt over the red), bottom right 234,119,121 (the red car paint). The default tiling of a base named in words: 2.8, from the part's size. The MCP server's `mat_layer_part` over stdio on the same copy: the setup and `.mi` written, `mat_parts` lists the new entry as `layers` with its mask, in `weathered` only |
+
+### Layers on a prop's part
+
+Added 2026-12-06 ([EDGEmat #22](https://github.com/Edgemodders/EDGEmat/issues/22)): what `layerPart` makes shows in EDGEmat's views and REDcode's 3D view. EDGEfab calls it for weathering (its `fab_weather`); here the layer check makes it. No game: the in-game look is EDGEfab's test FMa.
+
+| # | Do | Expect |
+|---|---|---|
+| 1 | Copy `E:\Modding\Cyberpunk 2077\Projects\EDGEmat_PropParts` to a scratch folder. In `extensions\edgemat`: `npm run build`, then `npm run layer-check -- <the copy>` | "Layer check passed". The copy's `vending_parts.mesh` has the looks `default`, `weathered` and `rusty` |
+| 2 | **Ctrl+F5**; in the development host **File › Open Folder...** › the copy. REDcode's **Project** view › `source\archive\edgefab_partmaterials\props\vending_parts` › right-click `vending_parts.mesh` › **Open in EDGEmat** | On **THE DESK**, `vending_parts.mesh` with its looks `default`, `weathered` and `rusty` |
+| 3 | Expand `weathered` | Its materials; the body's is `a_battered_cyberpunk_vending_machine_wit_body_weathered`, a layered material. The other parts' rows are the same as under `default` |
+| 4 | Click `a_battered_cyberpunk_vending_machine_wit_body_weathered` | The setup editor opens on `a_battered_cyberpunk_vending_machine_wit_body__weathered.mlsetup`: 3 layers (car paint, rust thick spots, dirt universal at 0.8), the mask set `a_battered_cyberpunk_vending_machine_wit_body` named by the mesh's material; on the map, four quarters: rust on top, dirt on the left, the red car paint bottom right. Close it |
+| 5 | On the `weathered` look's row, **View in 3D** | REDcode's 3D view on `weathered`: the body rust, dirt and red in patches (the mask's halves fall across the body's UV islands); the other parts as in `default`. Switch to `default`: the body blue car paint (the check put it there), no rust |
+| 6 | Afterwards: the Desk line › **Remove**; delete the copy | |
 
 ### Reveal in File Explorer
 

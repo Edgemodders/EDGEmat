@@ -3,7 +3,7 @@
 // New members may be added within version 1; a change that breaks callers raises apiVersion.
 
 import type * as vscode from "vscode";
-import type { FromModelRequest, FromModelResult, MaterialFit, Part, PartResult, RenderedMaterial, RenderRequest, SurfaceChoice } from "./core";
+import type { FromModelRequest, FromModelResult, LayerPartRequest, LayerPartResult, MaterialFit, Part, PartResult, RenderedMaterial, RenderRequest, SurfaceChoice } from "./core";
 
 /** A part of a prop in a project: the project folder (or its .cpmodproj), the mesh's game path, its material entry. */
 export interface PartRequest {
@@ -69,6 +69,13 @@ export interface EDGEmatApi {
   usePartMaterial(req: PartRequest & { mi: string; force?: boolean }): Promise<PartResult & { fit: MaterialFit }>;
   /** The part back on the model's own texture (the .mi EDGEfab keeps for it). */
   partBackToModel(req: PartRequest): Promise<PartResult>;
+  /**
+   * A part's material as several layers through a mask, as a new appearance (EDGEmat #22, for EDGEfab's
+   * weathering): a setup and its .mi naming the mask, a new material entry, and an appearance copied from
+   * `from` with the part's submeshes on it; the rest of the mesh as it was. The same name again replaces it.
+   * Fires onDidChangeMaterials. Added in 0.4.
+   */
+  layerPart(req: LayerPartRequest & { project: string }): Promise<LayerPartResult>;
 }
 
 /** @deprecated The old name; use EDGEmatApi. Kept for a while for code that copied it. */

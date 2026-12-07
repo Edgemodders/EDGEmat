@@ -22,7 +22,7 @@ import {
   saveToProject, searchItems, isCurrent, isGameFolder, loadLibrary, loadMicroblends, nearestColors, parseColor, plainColorName, resolveBridge, resolveGame, searchMicroblends, searchTemplates, suffixFor, vscodeUserSettings, withSetup,
   applyMaterial, materialsFromModel, applyPatterns, applyRecipe, describeLook, RestyleBrief, generateTexture, envKey, imageAsPng, keysBridgeExe, KeysBridge, McpKeyCaller, type KeyService, makeMaterial, materialSlug, texturePrompt, Services,
   bridgeOver, loadReshape, readPng, reshapeBack, reshapeChange, reshapeFit, reshapeModel, reshapeViews, resize, Tripo, writePng,
-  backToGame, backToModel, deskPartFolder, dropPartFiles, gameMaterials, partsOf, searchGameMaterials, useGameMaterial, useSurface,
+  backToGame, backToModel, deskPartFolder, dropPartFiles, gameMaterials, layerPart, partsOf, searchGameMaterials, useGameMaterial, useSurface,
   type ColorInfo, type DeskEntry, type LayerInfo, type Library, type MaterialResult, type PatternImage, type MaterialUse, type MeshLook, type MeshSearch, type ServiceId, type SettingsReader, type Template,
 } from "../../../extensions/edgemat/src/core";
 
@@ -819,11 +819,61 @@ server.registerTool(
   },
 );
 
+const PartLayerSchema = z.object({
+  surface: z.string().describe("A game surface: its path, name or words ('rust thick flaky', 'dirt universal')"),
+  color: z.string().optional().describe("A color preset name or words; default the surface's own"),
+  opacity: z.number().min(0).max(1).optional().describe("How much of it shows where its mask is white; default 1"),
+  tile: z.number().min(0.01).max(1000).optional().describe("Repeats across the UV square; default the base's (layer 0's)"),
+  roughness: z.string().optional(),
+  metal: z.string().optional(),
+  bumps: z.string().optional(),
+  microblend: z.string().optional(),
+});
+
+server.registerTool(
+  "mat_layer_part",
+  {
+    description:
+      "A prop's part as several layers, each cut by a mask, as a new appearance (EDGEmat #22, for weathering: a base, then rust, dirt...). " +
+      "Writes a setup (base, then layers in the mask's order) and its .mi over multilayered.mt naming the setup and the mask, beside the mesh in a materials folder; adds a material entry for it; and adds an appearance copied from `from` (default the mesh's first) with the part's submeshes on the new entry. Every other appearance and entry stays as it was. The same appearance name again replaces it. " +
+      "base defaults to the game surface the part wears now (mat_apply surface). The mask is an .mlmask in the project (EDGEfab's weathering writes one): its layer 0 is the base, layer i + 1 shows layers[i]. A layer's tiling defaults to the base's. " +
+      "desk_id in place of project: a game mesh on the Desk, in that entry's own copy (the mask must be in that entry's folder too). mat_parts then lists the new entry (wears: layers) and each part's appearances; REDcode's 3D view shows the appearance.",
+    inputSchema: {
+      project: z.string().optional().describe("The WolvenKit project folder; or desk_id"),
+      desk_id: z.string().optional().describe("A game mesh's Desk entry (mat_desk list), in place of project"),
+      mesh: z.string().describe("The mesh's game path"),
+      part: z.string().describe("The material entry the part uses now (mat_parts)"),
+      appearance: z.string().describe("The new appearance's name, such as crate_weathered"),
+      from: z.string().optional().describe("The appearance to copy; default the mesh's first"),
+      base: PartLayerSchema.optional().describe("Layer 0; default the surface the part wears now"),
+      layers: z.array(PartLayerSchema).min(1).max(19).describe("Layer 1 and up, in the mask's order"),
+      mask: z.string().describe("The .mlmask's game path in the project"),
+    },
+  },
+  async ({ project, desk_id, mesh, part, appearance, from, base, layers, mask }) => {
+    try {
+      const b = await getBridge();
+      const p = await partPlace(project, desk_id, b);
+      if (p.entry && p.entry.path.toLowerCase() !== mesh.toLowerCase()) throw new Error(`Desk entry ${p.entry.id} is ${p.entry.path}, not ${mesh}.`);
+      const r = await layerPart(b, await library(), p.archive, { mesh, part, appearance, from, base, layers, mask }, p.entry ? deskPartFolder(mesh) : undefined);
+      if (p.entry) desk.markPart(p.entry.id, r.materialEntry, true);
+      return text({
+        saved: { ...(p.entry ? { desk: p.entry.id } : {}), where: p.where, appearance: r.appearance, materialEntry: r.materialEntry, setup: r.setup, mi: r.mi, files: r.written, notes: r.notes.length ? r.notes : undefined },
+        next: p.entry
+          ? "It changed on the Desk only: mat_desk to_project with this id puts the changed mesh and its files in a project."
+          : "Pack the project and install it (REDcode: Pack and Play), then switch the prop to the new appearance in the game. The setup opens in EDGEmat's setup editor (mat_edit) for each layer's color, tiling and the rest.",
+      });
+    } catch (e) {
+      return failure(e);
+    }
+  },
+);
+
 server.registerTool(
   "mat_parts",
   {
     description:
-      "A prop's parts in a project (its material entries: an EDGEfab prop has one per part) and what each wears: the model's own texture, a game surface (and its color), a game material, or one made in the project. " +
+      "A prop's parts in a project (its material entries: an EDGEfab prop has one per part), what each wears (the model's own texture, a game surface and its color, layers through a mask from mat_layer_part, a game material, or one made in the project) and the appearances that use each. " +
       "Change one with mat_apply (mi, surface, or model: true). desk_id in place of project: a game mesh on the Desk, as its entry's copy has it.",
     inputSchema: {
       project: z.string().optional(),
@@ -843,7 +893,7 @@ server.registerTool(
         mesh: m,
         ...(p.entry ? { desk: p.entry.id } : {}),
         edgefab: record && project ? path.relative(projectFor(project).dir, record.file) : undefined,
-        parts: parts.map((x) => ({ material: x.name, wears: x.wears.kind, plain: x.wears.plain, mi: x.wears.mi, setup: x.wears.setup, model: x.model, ...(p.entry ? { changedOnDesk: changed.some((c) => c.toLowerCase() === x.name.toLowerCase()) } : {}) })),
+        parts: parts.map((x) => ({ material: x.name, wears: x.wears.kind, plain: x.wears.plain, mi: x.wears.mi, setup: x.wears.setup, layers: x.wears.layers, mask: x.wears.mask, model: x.model, appearances: x.appearances, ...(p.entry ? { changedOnDesk: changed.some((c) => c.toLowerCase() === x.name.toLowerCase()) } : {}) })),
       });
     } catch (e) {
       return failure(e);

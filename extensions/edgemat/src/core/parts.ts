@@ -91,15 +91,19 @@ export function propRecord(archive: string, mesh: string): PropRecord | undefine
 export interface PartWear {
   /**
    * model: the model's own texture (EDGEfab's .mi). surface: a game surface EDGEmat put on it. game: a game
-   * material (.mi). made: a material made in the project (New Material, or by hand). other: anything else.
+   * material (.mi). layers: game surfaces in layers through a mask (layerPart). made: a material made in the
+   * project (New Material, or by hand). other: anything else.
    */
-  kind: "model" | "surface" | "game" | "made" | "other";
+  kind: "model" | "surface" | "layers" | "game" | "made" | "other";
   /** The .mi the part's entry takes as its base. */
   mi?: string;
-  /** For a surface: its setup, the surface and the color. */
+  /** For a surface or layers: its setup, the (base) surface and its color. */
   setup?: string;
   surface?: string;
   color?: string;
+  /** For layers: the surfaces over the base, in order, and the mask that cuts them. */
+  layers?: string[];
+  mask?: string;
   /** In plain words. */
   plain: string;
 }
@@ -110,6 +114,8 @@ export interface Part {
   wears: PartWear;
   /** EDGEfab's own .mi for the part, when EDGEfab made the prop: Back to the Model's Texture. */
   model?: string;
+  /** The appearances whose submeshes use this entry. */
+  appearances: string[];
 }
 
 /** The folder EDGEmat writes a prop's part materials to: `<mesh folder>\materials`. */
@@ -130,6 +136,7 @@ export async function partsOf(bridge: BridgeClient, lib: Library | undefined, ar
   const record = propRecord(archive, mesh);
   const root = (await readJson(bridge, archive, mesh)).json.Data.RootChunk;
   const parts: Part[] = [];
+  const apps = (root.appearances ?? []).map((a: Json) => ({ name: appearanceName(a), uses: new Set(((a.Data ?? a).chunkMaterials ?? []).map((c: Json) => String(jsonValue(c)).toLowerCase())) }));
   for (const e of root.materialEntries ?? []) {
     const name = String(jsonValue(e.name));
     const model = record?.materials.find((m) => m.name.toLowerCase() === name.toLowerCase())?.mi;
@@ -137,7 +144,8 @@ export async function partsOf(bridge: BridgeClient, lib: Library | undefined, ar
     const inst = local ? localMaterial(root, e.index) : undefined;
     const mi: string | undefined = local ? jsonValue(inst?.baseMaterial) : jsonValue(root.externalMaterials?.[e.index]);
     const ownValues = !!inst?.values?.length;
-    parts.push({ name, model, wears: await wearOf(bridge, lib, archive, mesh, name, mi, ownValues, model) });
+    const appearances = apps.filter((a: { uses: Set<string> }) => a.uses.has(name.toLowerCase())).map((a: { name: string }) => a.name);
+    parts.push({ name, model, appearances, wears: await wearOf(bridge, lib, archive, mesh, name, mi, ownValues, model) });
   }
   return { parts, record };
 }
@@ -152,10 +160,18 @@ async function wearOf(bridge: BridgeClient, lib: Library | undefined, archive: s
       try {
         const s = parseSetup((await readJson(bridge, archive, setup)).json);
         const l = s.layers[0];
+        const titleOf = (p: string) => lib?.templates.find((x) => lower(x.path) === lower(p))?.title ?? stemWords(p);
         const t = lib?.templates.find((x) => lower(x.path) === lower(l.material));
         const c = t ? describeSurface(t).colors.find((x) => x.name === l.colorScale) : undefined;
-        const title = t?.title ?? stemWords(l.material);
-        return { kind: "surface", mi, setup, surface: l.material, color: l.colorScale, plain: `${title}${c ? `, ${c.plain}` : ""}` };
+        const plain = `${titleOf(l.material)}${c ? `, ${c.plain}` : ""}`;
+        if (s.layers.length > 1) {
+          // layerPart's: the mask the .mi names, and the surfaces over the base.
+          const values = (await readJson(bridge, archive, mi)).json.Data.RootChunk.values ?? [];
+          const mask = jsonValue(values.find((v: Json) => v.MultilayerMask)?.MultilayerMask);
+          const over = s.layers.slice(1).map((x) => x.material);
+          return { kind: "layers", mi, setup, surface: l.material, color: l.colorScale, layers: over, ...(typeof mask === "string" ? { mask } : {}), plain: `${plain}, with ${over.map(titleOf).join(", ")} over it` };
+        }
+        return { kind: "surface", mi, setup, surface: l.material, color: l.colorScale, plain };
       } catch {
         // Read below as a material made in the project.
       }
@@ -288,6 +304,148 @@ async function partSize(bridge: BridgeClient, archive: string, mesh: string, mat
     }
   }
   return area > 0 && uvArea > 0 ? Math.sqrt(area / uvArea) : undefined;
+}
+
+// ---------- layers through a mask, as a new appearance (EDGEmat #22, for EDGEfab's FM) ----------
+
+/** One layer of a part's layered material: a game surface in words or by path, as useSurface takes it, and how much of it shows. */
+export interface PartLayer extends SurfaceChoice {
+  /** 0 to 1. Default 1. */
+  opacity?: number;
+}
+
+export interface LayerPartRequest {
+  /** The mesh's game path (its copy in the project, or in a Desk entry's folder). */
+  mesh: string;
+  /** The material entry the part uses now, as partsOf names it. */
+  part: string;
+  /** The appearance to copy. Default: the mesh's first. */
+  from?: string;
+  /** The new appearance's name. Calling again with the same name replaces it. */
+  appearance: string;
+  /** Layer 0, under everything. Default: the game surface the part wears now (useSurface's one-layer setup). */
+  base?: PartLayer;
+  /** Layer 1 and up, in the mask's order: layers[i] shows where the mask's layer i + 1 is white. */
+  layers: PartLayer[];
+  /** The .mlmask that cuts the layers (EDGEfab writes it into the project), as a game path. */
+  mask: string;
+}
+
+export interface LayerPartResult {
+  /** Project files written, relative to the archive folder. */
+  written: string[];
+  setup: string;
+  mi: string;
+  /** The new material entry, used only by the new appearance. */
+  materialEntry: string;
+  appearance: string;
+  notes: string[];
+}
+
+/** The most layers a setup takes in EDGEmat (design: 20). How many the game draws on a prop is unverified. */
+export const MostLayers = 20;
+
+/** The material entry layerPart makes for a part's appearance. */
+export const layeredEntryName = (part: string, appearance: string) => `${part}_${slug(appearance)}`;
+
+const cname = (s: string) => ({ $type: "CName", $storage: "string", $value: s });
+const appearanceName = (a: Json) => String(jsonValue((a.Data ?? a).name) ?? "");
+
+/**
+ * A part's material as several layers, each cut by a mask, as a new appearance (EDGEmat #22): a setup of
+ * `base` then `layers`, and its .mi over multilayered.mt naming the setup and `mask`, in `folder`; a new
+ * material entry pointing at the .mi; and an appearance copied from `from` with the part's submeshes on the
+ * new entry. Every other appearance and entry stays as it was. The same appearance name again replaces it.
+ * A layer's tiling defaults to the base's, so every layer has the same scale on the part.
+ */
+export async function layerPart(bridge: BridgeClient, lib: Library, archive: string, req: LayerPartRequest, folder = partFolder(req.mesh)): Promise<LayerPartResult> {
+  const { mesh, part } = req;
+  const appearance = req.appearance?.trim();
+  if (!appearance) throw new Error("Name the new appearance.");
+  if (!req.layers?.length) throw new Error("Give at least one layer over the base.");
+  if (req.layers.length + 1 > MostLayers) throw new Error(`A setup takes at most ${MostLayers} layers; this asks for ${req.layers.length + 1}.`);
+  let mask = req.mask.replace(/\//g, "\\");
+  if (path.isAbsolute(mask)) {
+    const rel = path.relative(archive, mask);
+    if (rel.startsWith("..") || path.isAbsolute(rel)) throw new Error(`The mask ${req.mask} is not in this project's archive folder (${archive}).`);
+    mask = rel;
+  }
+  if (!/\.mlmask$/i.test(mask)) throw new Error(`The mask is an .mlmask file: ${req.mask}.`);
+  const notes: string[] = [];
+  if (!fs.existsSync(path.join(archive, mask))) notes.push(`The mask ${mask} is not in the project: the game must have it, or the appearance shows no layers but the base.`);
+
+  const { json } = await readJson(bridge, archive, mesh);
+  const root = json.Data.RootChunk;
+  const entries: Json[] = (root.materialEntries ??= []);
+  const named = (n: string) => entries.find((e) => String(jsonValue(e.name)).toLowerCase() === n.toLowerCase());
+  if (!named(part)) throw new Error(`${mesh} has no material named ${part}. It has: ${entries.map((e) => String(jsonValue(e.name))).join(", ")}.`);
+  const apps: Json[] = (root.appearances ??= []);
+  const from = req.from ? apps.find((a) => appearanceName(a).toLowerCase() === req.from!.toLowerCase()) : apps[0];
+  if (!from) throw new Error(req.from ? `${mesh} has no appearance ${req.from}. It has: ${apps.map(appearanceName).join(", ")}.` : `${mesh} has no appearance to copy.`);
+  if (appearanceName(from).toLowerCase() === appearance.toLowerCase()) throw new Error(`The new appearance needs a name of its own: ${appearance} is the one it is copied from.`);
+  const chunks: Json[] = (from.Data ?? from).chunkMaterials ?? [];
+  if (!chunks.some((c) => String(jsonValue(c)).toLowerCase() === part.toLowerCase())) throw new Error(`${appearanceName(from)} does not use ${part} on any submesh.`);
+
+  // Layer 0: the base named, else the surface the part wears now.
+  let setup: Setup;
+  const words = (l: PartLayer): LayerWords => ({ surface: l.surface, color: l.color, roughness: l.roughness, metal: l.metal, bumps: l.bumps, microblend: l.microblend, tile: l.tile, opacity: l.opacity });
+  const put = (index: number, l: PartLayer) => {
+    const { patch, notes: said } = patchFromWords(setup, index, words(l), lib);
+    notes.push(...said);
+    setup = applyLayerEdit(setup, index, patch, lib).setup;
+  };
+  if (req.base) {
+    setup = oneLayer();
+    let tile = req.base.tile;
+    if (tile === undefined) {
+      const size = await partSize(bridge, archive, mesh, part).catch(() => undefined);
+      tile = size ? Math.max(0.1, Math.min(100, Math.round((size / SurfaceRepeat) * 10) / 10)) : 1;
+      notes.push(size ? `Tiling ${tile}: the part spans about ${size.toFixed(2)} m of its UV square, one repeat a ${SurfaceRepeat} m.` : "Tiling 1: the part's size could not be read.");
+    }
+    put(0, { ...req.base, tile });
+  } else {
+    const wear = await wearOf(bridge, lib, archive, mesh, part, materialOf(root, part), false);
+    if (wear.kind !== "surface" || !wear.setup) throw new Error(`${part} wears ${wear.plain}, not a game surface: pass base (the surface under the layers), or put a game surface on the part first.`);
+    const s = parseSetup((await readJson(bridge, archive, wear.setup)).json);
+    setup = { ...s, layers: [{ ...s.layers[0] }] };
+    notes.push(`Layer 0: the part's surface now, ${wear.plain}.`);
+  }
+  const baseTile = setup.layers[0].matTile;
+  for (const [i, l] of req.layers.entries()) {
+    setup = { ...setup, layers: [...setup.layers, oneLayer().layers[0]] };
+    put(i + 1, { ...l, tile: l.tile ?? baseTile });
+  }
+
+  const base = `${folder}\\${slug(part)}__${slug(appearance)}`;
+  const setupPath = `${base}.mlsetup`, mi = `${base}.mi`;
+  await writeJson(bridge, archive, setupPath, setupToJson(setup));
+  await writeJson(bridge, archive, mi, layeredMaterialJson(setupPath, mask));
+
+  // The new entry: an external material, so the mesh's local material buffer is left as it is.
+  const entryName = layeredEntryName(part, appearance);
+  const had = named(entryName);
+  const external: Json[] = (root.externalMaterials ??= []);
+  if (had && !(Number(had.isLocalInstance) === 1 || had.isLocalInstance === true) && external[had.index]) external[had.index] = { ...external[had.index], ...ref(mi) };
+  else {
+    if (had) entries.splice(entries.indexOf(had), 1);
+    external.push(ref(mi));
+    entries.push({ $type: "CMeshMaterialEntry", index: external.length - 1, isLocalInstance: 0, name: cname(entryName) });
+  }
+
+  // The appearance: `from`'s submeshes, the part's on the new entry.
+  const chunkMaterials = chunks.map((c) => (String(jsonValue(c)).toLowerCase() === part.toLowerCase() ? cname(entryName) : JSON.parse(JSON.stringify(c))));
+  const data = { ...JSON.parse(JSON.stringify(from.Data ?? from)), name: cname(appearance), chunkMaterials };
+  const same = apps.find((a) => appearanceName(a).toLowerCase() === appearance.toLowerCase());
+  if (same) {
+    if (same.Data) same.Data = data;
+    else apps[apps.indexOf(same)] = data;
+  } else {
+    let most = -1;
+    JSON.stringify(root, (k, v) => (k === "HandleId" && Number(v) > most ? ((most = Number(v)), v) : v));
+    apps.push(from.Data ? { HandleId: String(most + 1), Data: data } : data);
+  }
+  await writeJson(bridge, archive, mesh, json);
+  return { written: [setupPath, mi, mesh], setup: setupPath, mi, materialEntry: entryName, appearance, notes };
 }
 
 // ---------- a game material on a part ----------

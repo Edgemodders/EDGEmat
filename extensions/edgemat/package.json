@@ -641,7 +641,8 @@
     "keep-check": "node scripts/keep-check.mjs",
     "normal-check": "node scripts/normal-check.mjs",
     "shine-check": "node scripts/shine-check.mjs",
-    "live-check": "node scripts/live-check.mjs"
+    "live-check": "node scripts/live-check.mjs",
+    "layer-check": "node scripts/layer-check.mjs"
   },
   "dependencies": {
     "pngjs": "7.0.0",

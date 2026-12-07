@@ -6,7 +6,7 @@ import * as vscode from "vscode";
 import type { EDGEmatApi, MaterialsChange } from "./api";
 import * as path from "node:path";
 import * as fs from "node:fs";
-import { addToInventory, backToModel, BridgeClient, buildLibrary, defaultCacheDir, Desk, deskLabel, deskProjectName, findGames, gamePathInProject, isCurrent, isFilePath, isGameFolder, loadLibrary, partsOf, projectAt, liveUniforms, materialsFromModel, renderMaterials, resolveBridge, resolveGame, suffixFor, useGameMaterial, useSurface, type DeskConflict, type GameChoice, type Library, type OpenedSetup, type Project } from "./core";
+import { addToInventory, backToModel, BridgeClient, buildLibrary, defaultCacheDir, Desk, deskLabel, deskProjectName, findGames, gamePathInProject, isCurrent, isFilePath, isGameFolder, layerPart, loadLibrary, partsOf, projectAt, liveUniforms, materialsFromModel, renderMaterials, resolveBridge, resolveGame, suffixFor, useGameMaterial, useSurface, type DeskConflict, type GameChoice, type Library, type OpenedSetup, type Project } from "./core";
 import { registerPartCommands } from "./partCommands";
 import { DeskView } from "./deskView";
 import { FindView, openFoundSetup, type Node } from "./findView";
@@ -908,6 +908,20 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
     async partBackToModel(req) {
       const { bridge, p } = await forProject(req.project);
       const r = await backToModel(bridge, p.archive, req.mesh, req.material);
+      desk.recopy(p.archive, req.mesh);
+      materialsChanged.fire({ materials: [] });
+      find.refresh();
+      deskView.refresh();
+      return r;
+    },
+    async layerPart(req) {
+      const { bridge, p } = await forProject(req.project);
+      if (!view.current && building) await building;
+      const lib = library();
+      if (!lib) throw new Error("Game Materials is not built yet.");
+      log(`Layers on ${req.part} as ${req.appearance}, ${req.mesh} in ${p.dir}`);
+      const r = await layerPart(bridge, lib, p.archive, req);
+      for (const n of r.notes) log(`  ${n}`);
       desk.recopy(p.archive, req.mesh);
       materialsChanged.fire({ materials: [] });
       find.refresh();
