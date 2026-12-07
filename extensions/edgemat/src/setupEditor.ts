@@ -10,7 +10,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import {
-  addToInventory, applyLayerEdit, Desk, deskLabel, describeSurface, gamePathInProject, isGameFile, itemsWearing, loadMicroblends, meshesToPoint, meshesUsing, newPathFor, openSetup, projectArchive, readMicroblend, sameSetup, saveToProject, setupToJson, suffixFor, withSetup,
+  addToInventory, applyLayerEdit, Desk, deskLabel, describeSurface, gamePathInProject, inOwnArchive, isGameFile, itemsWearing, loadMicroblends, meshesToPoint, meshesUsing, newPathFor, openSetup, projectArchive, readMicroblend, sameSetup, saveToProject, setupToJson, suffixFor, withSetup,
   type BridgeClient, type LayerPatch, type Library, type MeshSearch, type OpenedSetup, type Project, type Setup, type SetupSource, type WornBy,
 } from "./core";
 import type { SetupPageData, SurfaceChoices } from "./webview/setup";
@@ -691,7 +691,7 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
     const uri = (f: string) => w.asWebviewUri(vscode.Uri.file(f)).toString();
     const lib = this.host.library();
     const sourcePath = "gamePath" in o.source && o.source.gamePath ? o.source.gamePath : "file" in o.source ? o.source.file : "";
-    const fromMaterial = !!doc.mask && !!o.masks && ("gamePath" in o.masks.source ? o.masks.source.gamePath : o.masks.source.file) === doc.mask;
+    const fromMaterial = !!doc.mask && !!o.masks && ("gamePath" in o.masks.source ? o.masks.source.gamePath : o.masks.source.file) === inOwnArchive(o.source, doc.mask);
     // Each surface in use, with the presets a layer can pick from it.
     const surfaces: Record<string, SurfaceChoices> = {};
     for (const l of o.info.layers) {

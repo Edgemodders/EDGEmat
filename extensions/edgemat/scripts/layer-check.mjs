@@ -5,6 +5,7 @@
 // then dirt, as the appearance "weathered". 3. The mesh: the new appearance and entry, every other one as it
 // was. 4. Again with the same name: replaced, not added. 5. partsOf: the new entry wears layers, used by
 // "weathered" only. 6. renderMaterials draws "weathered" with the project's own mask: the halves differ.
+// 7. No base: the part's own surface is layer 0. 8. openSetup (the setup editor) finds the project's mask.
 // Run `npm run build` first. Steps: docs/testing.md, "Layer check".
 //
 //   node scripts/layer-check.mjs <project folder> [--mesh <game path>] [--part <material entry>]
@@ -178,6 +179,11 @@ try {
     () => check(false, "7. the appearance copied from refused as the new name"),
     (e) => check(/name of its own/.test(e.message), `7. refused: ${e.message}`),
   );
+
+  // 8. The setup editor's read: the setup with the mask its material names (a game path, as the Desk passes
+  // it), which is in the project's archive only.
+  const opened = await core.openSetup(bridge, lib, dir, { file: path.join(archive, r.setup) }, mask);
+  check(!!opened.masks && "file" in opened.masks.source && opened.masks.count >= 3 && !!opened.composite, `8. the setup opens with the project's mask: ${opened.masks ? `${opened.masks.count} masks from ${"file" in opened.masks.source ? "the project" : "the game"}` : opened.maskError}`);
 } catch (e) {
   check(false, e instanceof Error ? e.stack ?? e.message : String(e));
 } finally {

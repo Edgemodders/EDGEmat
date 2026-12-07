@@ -82,6 +82,17 @@ async function maskChoicesFor(bridge: BridgeClient | undefined, source: SetupSou
 const asMaskSource = (choice: string): MaskSource => (/^[a-z]:\\|^\\\\|^\//i.test(choice) ? { file: choice } : { gamePath: choice });
 
 /**
+ * A mask set named by a game path, as the file in the setup's own project (or Desk entry) when it has one
+ * there: a mask a project made (layerPart's, a mod's own) is in no game archive.
+ */
+export function inOwnArchive(source: SetupSource, mask: string): string {
+  if (!("file" in source) || /^[a-z]:\\|^\\\\|^\//i.test(mask)) return mask;
+  const archive = projectArchive(source.file);
+  const own = archive && path.join(archive, mask);
+  return own && fs.existsSync(own) ? own : mask;
+}
+
+/**
  * Opens a setup: reads it, takes `mask` or the best mask set beside it, writes its color map into the
  * cache under `dir`, and describes it in plain words. A mask that cannot be read leaves the rest working.
  */
@@ -91,7 +102,7 @@ export async function openSetup(bridge: BridgeClient | undefined, lib: Library |
   const templates = !lib && bridge ? await templatesFrom(bridge, setup.layers.map((l) => l.material)) : undefined;
   lib ??= templates;
   const { choices: maskChoices, named } = await maskChoicesFor(bridge, source).catch(() => ({ choices: [] as string[], named: 0 }));
-  const chosen = mask ?? maskChoices[0];
+  const chosen = (mask && inOwnArchive(source, mask)) ?? maskChoices[0];
   let masks: MaskSet | undefined;
   let maskError: string | undefined;
   if (chosen && bridge) {

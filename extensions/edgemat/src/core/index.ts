@@ -22,7 +22,7 @@ export { isGameFile, meshesToPoint, meshesUsing, meshUses, newPathFor, projectAr
 export { blockSide, compositeSetup, coverage, loadMaskSet, smoothBlocks, maskSetsBeside, rankMaskSets, MaskSize, PickSize, type Composite, type MaskSet, type MaskSource } from "./masks";
 export { loadMicroblends, readMicroblend, type MicroblendMask } from "./microblend";
 export { bakeColor, bakeNormal, bakeShine, BakeSize, isFlatNormal, loadSurfaceTextures } from "./bake";
-export { gamePathInProject, openSetup, readSetup, withSetup, type OpenedSetup, type SetupSource } from "./openSetup";
+export { gamePathInProject, inOwnArchive, openSetup, readSetup, withSetup, type OpenedSetup, type SetupSource } from "./openSetup";
 export { addToInventory, isFilePath, itemMaterials, itemsWearing, loadItems, meshMaterials, namedMaterials, searchItems, type ItemEntry, type ItemLook, type ItemMaterials, type MaterialUse, type MeshLook, type WornBy } from "./find";
 export { Desk, deskLabel, deskProjectName, type DeskConflict, type DeskEntry, type DeskResult } from "./desk";
 export { glowColor, glowIntensity, renderMaterials, viewerGlow, ViewerGlowMost, viewerNormal, type RenderedMaterial, type RenderOptions, type RenderRequest } from "./render";
