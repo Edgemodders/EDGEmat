@@ -9,6 +9,8 @@ import * as fs from "node:fs";
 import { addToInventory, backToModel, BridgeClient, buildLibrary, defaultCacheDir, Desk, deskLabel, deskProjectName, findGames, gamePathInProject, isCurrent, isFilePath, isGameFolder, layerPart, loadLibrary, partsOf, projectAt, liveUniforms, materialsFromModel, renderMaterials, resolveBridge, resolveGame, suffixFor, useGameMaterial, useSurface, type DeskConflict, type GameChoice, type Library, type OpenedSetup, type Project } from "./core";
 import { registerPartCommands } from "./partCommands";
 import { DeskView } from "./deskView";
+import { ProjectView } from "./projectView";
+import { revealInFileExplorer } from "./reveal";
 import { FindView, openFoundSetup, type Node } from "./findView";
 import { LibraryView } from "./libraryView";
 import { MaterialPage } from "./materialPage";
@@ -436,6 +438,21 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
   const heldNote = () => void vscode.window.showInformationMessage("EDGEmat: removed from the Desk. Some of its files are still open (a setup tab or a 3D view of them), so Windows kept them for now; EDGEmat deletes them when it next starts.");
   const deskView = new DeskView(desk, bridgeNow, () => cacheDir, log);
   const deskTree = vscode.window.createTreeView("edgemat.desk", { treeDataProvider: deskView, showCollapseAll: true });
+  const projectView = new ProjectView(context);
+  context.subscriptions.push(
+    vscode.window.createTreeView("edgemat.project", { treeDataProvider: projectView, showCollapseAll: true }),
+    vscode.commands.registerCommand("edgemat.refreshProject", () => projectView.refresh()),
+    vscode.commands.registerCommand("edgemat.revealProjectFile", (node) => {
+      const file = ProjectView.fileOf(node);
+      if (file) return revealInFileExplorer(file);
+    }),
+    vscode.commands.registerCommand("edgemat.copyProjectPath", async (node) => {
+      const file = ProjectView.fileOf(node);
+      if (!file) return;
+      await vscode.env.clipboard.writeText(file);
+      vscode.window.setStatusBarMessage(`$(copy) EDGEmat: copied ${file}`, 4000);
+    }),
+  );
   // The MCP server's mat_desk changes desk.json too.
   const deskWatcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(desk.dir), "desk.json"));
   for (const on of [deskWatcher.onDidChange, deskWatcher.onDidCreate, deskWatcher.onDidDelete]) on(() => deskView.load());

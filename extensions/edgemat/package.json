@@ -38,6 +38,7 @@
   "activationEvents": [
     "onView:edgemat.library",
     "onView:edgemat.desk",
+    "onView:edgemat.project",
     "onCommand:edgemat.deskToProject",
     "onCommand:edgemat.rebuildLibrary",
     "onCommand:edgemat.setGameFolder",
@@ -73,6 +74,10 @@
           "name": "Desk"
         },
         {
+          "id": "edgemat.project",
+          "name": "Project"
+        },
+        {
           "id": "edgemat.library",
           "name": "Game Materials"
         },
@@ -86,6 +91,16 @@
       {
         "view": "edgemat.desk",
         "contents": "The Desk holds the meshes and setups you are working on before they go into a project, and keeps them across restarts.\nRight-click a mesh in REDcode's Game Assets or Project view and pick Open in EDGEmat: it lands here with its looks and materials. A setup you open from here saves on the Desk; the new-file icon on a line puts that one into a project, + in the title bar the whole Desk. Open the same mesh again after editing it to start a new variation."
+      },
+      {
+        "view": "edgemat.project",
+        "contents": "No project open. Open a WolvenKit project in REDcode (its Project view, or File › Open Folder... on a project folder), and this view lists its meshes, setups, materials and mask sets.",
+        "when": "edgemat.project != files && edgemat.project != empty"
+      },
+      {
+        "view": "edgemat.project",
+        "contents": "The open project has nothing for EDGEmat yet. EDGEmat looks under the project's source\\archive folder, in every folder below it, for meshes (.mesh), setups (.mlsetup), materials (.mi) and mask sets (.mlmask).\nOpen in EDGEmat on a mesh in REDcode's Game Assets puts it on the Desk; its Add to Project puts it here.",
+        "when": "edgemat.project == empty"
       },
       {
         "view": "edgemat.find",
@@ -313,10 +328,33 @@
         "command": "edgemat.renameDeskEntry",
         "title": "Rename...",
         "category": "EDGEmat"
+      },
+      {
+        "command": "edgemat.refreshProject",
+        "title": "Refresh",
+        "category": "EDGEmat",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "edgemat.revealProjectFile",
+        "title": "Reveal in File Explorer",
+        "category": "EDGEmat",
+        "icon": "$(folder-opened)"
+      },
+      {
+        "command": "edgemat.copyProjectPath",
+        "title": "Copy Path",
+        "category": "EDGEmat",
+        "icon": "$(copy)"
       }
     ],
     "menus": {
       "view/title": [
+        {
+          "command": "edgemat.refreshProject",
+          "when": "view == edgemat.project",
+          "group": "navigation@1"
+        },
         {
           "command": "edgemat.deskToProject",
           "when": "view == edgemat.desk",
@@ -488,6 +526,31 @@
           "command": "edgemat.removeFromDesk",
           "when": "view == edgemat.desk && viewItem =~ /edgemat\\.deskEntry/",
           "group": "desk@3"
+        },
+        {
+          "command": "edgemat.openMesh",
+          "when": "view == edgemat.project && viewItem =~ /^edgemat\\.projectFile mesh/",
+          "group": "2_open@1"
+        },
+        {
+          "command": "edgemat.openMaterial",
+          "when": "view == edgemat.project && viewItem =~ /^edgemat\\.projectFile setup/",
+          "group": "2_open@1"
+        },
+        {
+          "command": "edgemat.revealProjectFile",
+          "when": "view == edgemat.project && viewItem =~ /^edgemat\\.projectFile/",
+          "group": "inline"
+        },
+        {
+          "command": "edgemat.revealProjectFile",
+          "when": "view == edgemat.project && viewItem =~ /^edgemat\\.projectFile/",
+          "group": "file@1"
+        },
+        {
+          "command": "edgemat.copyProjectPath",
+          "when": "view == edgemat.project && viewItem =~ /^edgemat\\.projectFile/",
+          "group": "file@2"
         }
       ],
       "commandPalette": [
@@ -566,6 +629,14 @@
         {
           "command": "edgemat.renameDeskEntry",
           "when": "false"
+        },
+        {
+          "command": "edgemat.revealProjectFile",
+          "when": "false"
+        },
+        {
+          "command": "edgemat.copyProjectPath",
+          "when": "false"
         }
       ],
       "explorer/context": [
@@ -633,6 +704,7 @@
     "watch": "node esbuild.mjs --watch",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "smoke": "node scripts/smoke.mjs",
+    "test:unit": "node --test scripts/project-files.test.mjs",
     "tiling-check": "node scripts/tiling-check.mjs",
     "paint-check": "node scripts/paint-check.mjs",
     "reshape-check": "node scripts/reshape-check.mjs",

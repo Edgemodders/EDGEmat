@@ -1,0 +1,128 @@
+// The Project view: what the open REDcode project holds for EDGEmat, in groups (Meshes, Setups, Materials,
+// Mask sets), the convention EDGEwave's and EDGEdirector's Project views set. The project's whole tree is
+// REDcode's; this lists only EDGEmat's kinds. A mesh opens on the Desk, a setup in the setup editor, a
+// material as a file; a mask set is read through a setup. Every row: Reveal in File Explorer and Copy Path.
+
+import * as path from "node:path";
+import * as vscode from "vscode";
+import { projectAt, projectMaterialFiles, ProjectFileKinds, type ProjectFile, type ProjectFileKind } from "./core";
+
+/** The part of REDcode's API (version 1, docs/api.md there) the view reads. */
+interface REDcodeProjectApi {
+  readonly apiVersion: 1;
+  project?(): { name: string; dir: string; archive: string } | undefined;
+  onDidChangeProject?: vscode.Event<{ name: string; dir: string; archive: string } | undefined>;
+}
+
+type Where = { name: string; dir: string; archive: string };
+type Node = { kind: "group"; group: ProjectFileKind; files: ProjectFile[] } | (ProjectFile & { node: "file" });
+
+const REDcodeId = "edgemodders.redcode-cyberpunk";
+const Pattern = "source/archive/**/*.{mesh,mlsetup,mi,mlmask}";
+
+const Icons: Record<ProjectFileKind, string> = { mesh: "symbol-misc", setup: "layers", material: "symbol-color", mask: "mirror" };
+
+export class ProjectView implements vscode.TreeDataProvider<Node> {
+  private readonly changed = new vscode.EventEmitter<void>();
+  readonly onDidChangeTreeData = this.changed.event;
+  private redcodeProject: Where | undefined;
+  private watcher: vscode.FileSystemWatcher | undefined;
+  private timer: NodeJS.Timeout | undefined;
+
+  constructor(private readonly context: vscode.ExtensionContext) {
+    context.subscriptions.push(this.changed, { dispose: () => this.watcher?.dispose() });
+    context.subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(() => this.follow()));
+    this.follow();
+    // REDcode finds its project while it activates: read it once, then follow its changes.
+    const ext = vscode.extensions.getExtension<REDcodeProjectApi>(REDcodeId);
+    ext?.activate().then(
+      (api) => {
+        if (api?.apiVersion !== 1) return;
+        this.redcodeProject = api.project?.();
+        this.follow();
+        if (api.onDidChangeProject) context.subscriptions.push(api.onDidChangeProject((p) => ((this.redcodeProject = p), this.follow())));
+      },
+      () => undefined,
+    );
+  }
+
+  /** The open project: REDcode's, else a folder open in the window that is a WolvenKit project. */
+  where(): Where | undefined {
+    if (this.redcodeProject) return this.redcodeProject;
+    for (const f of vscode.workspace.workspaceFolders ?? []) {
+      const p = projectAt(f.uri.fsPath);
+      if (p) return p;
+    }
+    return undefined;
+  }
+
+  /** Watches the open project's files and redraws. */
+  private follow(): void {
+    this.watcher?.dispose();
+    this.watcher = undefined;
+    const w = this.where();
+    if (w) {
+      this.watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(w.dir, Pattern));
+      const soon = () => this.soon();
+      this.watcher.onDidCreate(soon);
+      this.watcher.onDidDelete(soon);
+    }
+    this.refresh();
+  }
+
+  private soon(): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.refresh(), 300);
+  }
+
+  refresh(): void {
+    this.changed.fire();
+  }
+
+  getChildren(node?: Node): Node[] {
+    if (node) return node.kind === "group" ? node.files.map((f) => ({ ...f, node: "file" as const })) : [];
+    const w = this.where();
+    const files = w ? projectMaterialFiles(w.archive) : [];
+    void vscode.commands.executeCommand("setContext", "edgemat.project", !w ? "none" : files.length ? "files" : "empty");
+    // An empty group is left out; with nothing at all, the welcome text says why.
+    return ProjectFileKinds.map((k) => ({ kind: "group" as const, group: k.kind, files: files.filter((f) => f.kind === k.kind) })).filter((g) => g.files.length);
+  }
+
+  getTreeItem(n: Node): vscode.TreeItem {
+    if (n.kind === "group") {
+      const item = new vscode.TreeItem(ProjectFileKinds.find((k) => k.kind === n.group)!.group, vscode.TreeItemCollapsibleState.Expanded);
+      item.id = `group:${n.group}`;
+      item.description = `${n.files.length}`;
+      item.iconPath = new vscode.ThemeIcon(Icons[n.group]);
+      item.tooltip = this.where() ? `In ${this.where()!.name}: source\\archive` : undefined;
+      return item;
+    }
+    const f = n;
+    const item = new vscode.TreeItem(path.basename(f.file), vscode.TreeItemCollapsibleState.None);
+    item.id = `file:${f.file.toLowerCase()}`;
+    item.resourceUri = vscode.Uri.file(f.file);
+    item.description = path.dirname(f.rel) === "." ? "" : path.dirname(f.rel);
+    item.iconPath = new vscode.ThemeIcon(Icons[f.kind]);
+    item.contextValue = `edgemat.projectFile ${f.kind}`;
+    const uri = vscode.Uri.file(f.file);
+    if (f.kind === "mesh") {
+      item.tooltip = `${f.rel}\nClick: Open in EDGEmat (on the Desk, with its looks and materials)`;
+      item.command = { command: "edgemat.openMesh", title: "Open in EDGEmat", arguments: [uri] };
+    } else if (f.kind === "setup") {
+      item.tooltip = `${f.rel}\nClick: open in the setup editor`;
+      item.command = { command: "edgemat.openMaterial", title: "Open in the Setup Editor", arguments: [uri] };
+    } else if (f.kind === "material") {
+      item.tooltip = `${f.rel}\nClick: open the file. A mesh's materials change from the Desk (Open in EDGEmat on its mesh)`;
+      item.command = { command: "vscode.open", title: "Open", arguments: [uri] };
+    } else {
+      item.tooltip = `${f.rel}\nA mask set says where each layer of a setup shows. It is read through a setup: open the setup, or the mesh whose material names it, to see it on the setup editor's map`;
+    }
+    return item;
+  }
+
+  /** The file a row stands for, from a command's argument. */
+  static fileOf(node: unknown): string | undefined {
+    const n = node as { node?: string; file?: unknown } | undefined;
+    return n?.node === "file" && typeof n.file === "string" ? n.file : undefined;
+  }
+}
