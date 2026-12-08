@@ -61,6 +61,7 @@ Last updated 2026-10-26.
 | [Layer check](#layer-check) | From `npm run layer-check`, on a copy of a project | #22 (for EDGEfab's FM) | 2026-12-06 | **Passed** (Claude, outside the game, on a copy of EDGEmat_PropParts; all 8 steps, step 8 added after the hand test's step 4). The MCP server's `mat_layer_part` and `mat_parts` checked over stdio the same day |
 | [Layers on a prop's part](#layers-on-a-props-part) | By hand, Ctrl+F5, with REDcode, no game | #22, before 0.4.0 | 2026-12-06 | **Partly run** (EDGEweb by script): every step as expected, step 4 after its fix (c5c3a3c, rerun the same night). Step 5's look waits on the owner (EM11, on EDGEweb's Looks to judge). In the game: EDGEfab's FMa |
 | [The Project view](#the-project-view) | By hand, Ctrl+F5, with REDcode, no game | Before 0.4.0 (EDGEweb's convention, 2026-12-07) | | Not run yet. Built 2026-12-07; for EDGEweb by script. Unit tests (`npm run test:unit`) passed |
+| [Calibration pictures](#calibration-pictures) | In the game, by the owner (EDGEweb's Screenshot Dossier app) | M5 step 1 (not a release gate) | | Not run yet. Added 2026-12-07: six pictures, three garments in the inventory and in photo mode (EM12) |
 | [Reveal in File Explorer](#reveal-in-file-explorer) | By hand, Ctrl+F5, no game | #21, before 0.4.0 | 2026-12-05 (scripted) | **Passed by script** (the EDGEweb session, all 5 steps): 1, 3, 4 and 5 on 5502d26; step 2, which opened an open tab's folder in a window with tabs open on 5502d26 (VS Code's `revealFileInOS` reveals a focused list's selection), fixed (EDGEmat starts File Explorer itself) and as expected on 5d5b431 in a clean window and one with tabs open. Built 2026-12-04: wording and icons |
 | [Bumps in the 3D view](#bumps-in-the-3d-view) | By hand, Ctrl+F5, with REDcode 0.10.15 or later | Before 0.4.0 | 2026-12-04 | **Passed** (owner, 2026-12-04: the look judged, EM9). Before it: run by script, every step as expected (the EDGEweb session; pictures for the owner, EM9): the normal check's blue dots raised and red dented, as in the game; folds, seams, stitching and the jacket's wrinkle creases as relief; nothing inside out. At Light 2.5× the jacket and jeans come out near white: brightness for the owner to judge. Built 2026-12-01 (microblends' own bumps the same day). **Open question** (owner, 2026-12-04): on the jeans' `default` look (step 2), striping on one leg at the upper leg seam, not seen before. The game's own normal map (`l1_012_wa_pants__jeans_tight_n01.xbm`) has the same streaks as EDGEmat's bake (stretched strips at the waistband's islands and along island edges), and the live shader matches the bake there (`npm run live-check` on the jeans: bumps 0.7° apart), so most likely the game's texture; the owner's picture did not come through, so where exactly is still to match |
 | [Closest colors in the setup editor](#closest-colors-in-the-setup-editor) | By hand, Ctrl+F5 | #20, before 0.4.0 | 2026-12-02 (scripted) | **Passed by script** (the EDGEweb session, on acf9690, all 6 steps): `red` on a road gives a note and the 24 closest greys; `gray` finds all 72; `zzz` names dark grey, grey, light grey. Built 2026-12-02 |
@@ -1260,6 +1261,29 @@ Set-up: copy `E:\Modding\Cyberpunk 2077\Projects\EDGEmat_PropParts` to a scratch
 | 9 | Right-click a row › **Copy Path**. Paste somewhere | The file's full path, such as `...\source\archive\edgefab_partmaterials\props\vending_parts\vending_parts.mesh`. The right-click menu also has **Reveal in File Explorer**; a mesh's also **Open in EDGEmat**, a setup's **Open Material in EDGEmat...** |
 | 10 | In File Explorer, delete `body_red_paint.mi` from the copy | Within a second, **Materials** shows 26 and the row is gone. Undo the delete (Ctrl+Z in File Explorer): back to 27 |
 | 11 | Afterwards: the Desk line › **Remove**; delete the copy and `EmptyProject` | |
+
+### Calibration pictures
+
+Added 2026-12-07 (M5 step 1, Calibrate; design, "Toward the game's look"). Pictures of the running game are the owner's to take: this is the owner's shot list (EM12), taken with EDGEweb's Screenshot Dossier app, listed in EDGEweb's Image Dossier. EDGEmat then takes the same items in REDcode's 3D view and compares each pair: preset colors (sRGB or linear) and exposure. Three garments a feminine V can wear, chosen for range: near white, bright colors and near black. (The design names the Arasaka jacket, but no item gives it to V.)
+
+| Garment | Item | REDnode Console | V's mesh (feminine) and look |
+|---|---|---|---|
+| Hat (near white) | Cowboy hat with hardened-leather band | `addItem("Items.Hat_02_basic_01")` | `h1_021_pwa_hat__cowboy_sheriff.mesh`, `white` |
+| Sneakers (bright) | Sunny Ammo synthetic high-tops | `addItem("Items.CasualShoes_01_basic_01")` | `s1_055_pwa_shoe__converse.mesh`, `red_yellow_graphic` |
+| Jeans (near black) | Sturdy-stitched punk jeans | `addItem("Items.Pants_03_basic_01")` | `l1_066_pwa_pants__rogue.mesh`, `black_punk` |
+
+Set-up: the game with no mod that changes these items' materials (EDGEmat's test projects off). The graphics settings you play with; note whether **HDR** is on (it changes the tone mapping). Give V the three items (**F10** › the launcher › **Console**) and wear all three, with nothing else bright on V.
+
+| # | Do | Picture (file name) |
+|---|---|---|
+| 1 | **Inventory** › the hat's slot, so V's preview shows. Turn V to face you; zoom in (mouse wheel) until the hat fills about a third of the preview | `calib-hat-inventory.png` |
+| 2 | The same for the sneakers: their slot, V facing you, zoomed in on the feet | `calib-sneakers-inventory.png` |
+| 3 | The same for the jeans: their slot, V facing you, zoomed in on the legs | `calib-jeans-inventory.png` |
+| 4 | Go to V's apartment (megabuilding H10), the main room, lights as the game has them. Photo mode (**N**): **Depth of field** off, **Exposure** 0, no filter, no added lights. V facing the camera, the camera at chest height, close enough that the hat fills about a third of the picture | `calib-hat-photo.png` |
+| 5 | Same place and settings, the camera lower, on the sneakers | `calib-sneakers-photo.png` |
+| 6 | Same place and settings, on the jeans | `calib-jeans-photo.png` |
+
+**For EDGEmat afterwards:** each mesh in REDcode's 3D view at the same look, from the same side, at Light 1× and 2.5×; each pair compared in color and brightness. The answers go in the design's "Open questions" (preset colors) and REDcode's request for the light (step 3).
 
 ### Reveal in File Explorer
 
