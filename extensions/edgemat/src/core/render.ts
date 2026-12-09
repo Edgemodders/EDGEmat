@@ -33,6 +33,10 @@ export interface RenderedMaterial {
   emissive?: Uint8Array;
   /** How bright the glow is: EmissiveEV under 1 dims it (EV itself), from 1 up 2 ** (EV - 1), so 1 at the dimmest full glow. */
   emissiveIntensity?: number;
+  /** PNG, grey, where the material shows: white shows, black is clear (REDcode #48). Left out for a solid material. */
+  alphaMap?: Uint8Array;
+  /** A mesh decal: a patch drawn over the surface beneath it (REDcode #48). */
+  decal?: boolean;
   /** 0 to 1: a clear coat (lacquer) over the paint, for car bodies (REDcode #46, REDcode 0.10.19). */
   clearcoat?: number;
   /** PNG, grey, where the coat is (white): the coated layers' share of each pixel, in the mesh's UV space. */
@@ -201,6 +205,13 @@ async function materialMaps(bridge: BridgeClient, lib: Library | undefined, dir:
   };
   const bumps = isFlatNormal(use.normal) ? undefined : await read(use.normal);
   const normal = bumps && writePng(viewerNormal(bumps));
+  if (use.decal && !basic) {
+    const d = use.decal;
+    const diffuse = await read(d.diffuse);
+    if (!diffuse) return {};
+    const baked = bakeDecal(diffuse, d.gradient ? await read(d.gradient) : undefined, d.mask ? await read(d.mask) : undefined, d.color, d.alpha);
+    return { baseColor: writePng(baked.color), alphaMap: baked.alpha && writePng(baked.alpha), decal: true, normal };
+  }
   if (use.glass) {
     if (basic) return {};
     // Glass: its tint (the GlassTint texture times TintColor) as the color, see-through and smooth.
@@ -225,11 +236,71 @@ async function materialMaps(bridge: BridgeClient, lib: Library | undefined, dir:
     } else baseColor = writePng(shade(image, use.tint, g && { mask: glowMask, color: g.color, ev: g.ev }));
   }
   if (!baseColor) return {};
-  if (!use.shine) return { baseColor, normal, ...glow };
+  // A cut-out (enableMask): what its color texture's alpha leaves out is not drawn (REDcode #48's alphaMap).
+  const cut = use.cutout && color && !basic ? cutoutMap(readPng(fs.readFileSync(color)), use.cutout.threshold) : undefined;
+  const alphaMap = cut && writePng(cut);
+  if (!use.shine) return { baseColor, normal, ...glow, ...(alphaMap ? { alphaMap } : {}) };
   const s = use.shine;
   const roughness = scaled(await read(s.roughness), 1, s.roughnessScale ?? 1, s.roughnessBias ?? 0);
   const metal = scaled(await read(s.metalness), 0, s.metalnessScale ?? 1, s.metalnessBias ?? 0);
-  return { baseColor, normal, roughness: writePng(roughness.image), metalness: metal.most >= 0.01 ? writePng(metal.image) : undefined, ...glow };
+  return { baseColor, normal, roughness: writePng(roughness.image), metalness: metal.most >= 0.01 ? writePng(metal.image) : undefined, ...glow, ...(alphaMap ? { alphaMap } : {}) };
+}
+
+/**
+ * A mesh decal's color and see-through (REDcode #48), read from the game's textures (unverified against the
+ * game's shader). Plain (mesh_decal.mt and kin): the picture's color times DiffuseColor, its alpha times
+ * DiffuseAlpha. Gradient recolor: the picture's grey picks a color from the gradient strip (its middle row),
+ * and the see-through is the strip's alpha there times the mask's grey, the picture's alpha and DiffuseAlpha.
+ * `alpha` is left out when every pixel shows.
+ */
+export function bakeDecal(diffuse: Image, gradient: Image | undefined, mask: Image | undefined, color: [number, number, number] | undefined, diffuseAlpha: number): { color: Image; alpha?: Image } {
+  const { width: w, height: h } = diffuse;
+  const m = mask && (mask.width !== w || mask.height !== h ? resize(mask, w, h, false) : mask);
+  const out = new Uint8Array(w * h * 4), a = new Uint8Array(w * h * 4);
+  const tint = color ? color.map((c) => c / 255) : [1, 1, 1];
+  const strength = Math.max(0, Math.min(1, diffuseAlpha));
+  const row = gradient ? Math.floor(gradient.height / 2) : 0;
+  let clear = false;
+  for (let p = 0; p < w * h; p++) {
+    const i = p * 4;
+    let r: number, g: number, b: number, alpha = (diffuse.data[i + 3] / 255) * strength;
+    if (gradient) {
+      const x = (diffuse.data[i] / 255) * (gradient.width - 1);
+      const x0 = Math.floor(x), x1 = Math.min(gradient.width - 1, x0 + 1), t = x - x0;
+      const at = (xx: number, k: number) => gradient.data[(row * gradient.width + xx) * 4 + k];
+      [r, g, b] = [0, 1, 2].map((k) => at(x0, k) * (1 - t) + at(x1, k) * t);
+      alpha *= (at(x0, 3) * (1 - t) + at(x1, 3) * t) / 255;
+      if (m) alpha *= m.data[i] / 255;
+    } else {
+      [r, g, b] = [0, 1, 2].map((k) => diffuse.data[i + k] * tint[k]);
+    }
+    out[i] = Math.round(r);
+    out[i + 1] = Math.round(g);
+    out[i + 2] = Math.round(b);
+    out[i + 3] = 255;
+    const v = Math.round(Math.max(0, Math.min(1, alpha)) * 255);
+    if (v < 250) clear = true;
+    a[i] = a[i + 1] = a[i + 2] = v;
+    a[i + 3] = 255;
+  }
+  return { color: { width: w, height: h, data: out }, alpha: clear ? { width: w, height: h, data: a } : undefined };
+}
+
+/**
+ * A cut-out's alpha map: white where the color texture's alpha reaches `threshold` (0 to 1), black where it
+ * does not. Undefined when nothing is cut. A threshold of 1 keeps only fully solid pixels.
+ */
+export function cutoutMap(color: Image, threshold: number): Image | undefined {
+  const t = Math.max(0, Math.min(1, threshold)) * 255;
+  const out = new Uint8Array(color.width * color.height * 4);
+  let cut = false;
+  for (let i = 0; i < out.length; i += 4) {
+    const show = color.data[i + 3] >= t - 0.5 && color.data[i + 3] > 0;
+    if (!show) cut = true;
+    out[i] = out[i + 1] = out[i + 2] = show ? 255 : 0;
+    out[i + 3] = 255;
+  }
+  return cut ? { width: color.width, height: color.height, data: out } : undefined;
 }
 
 /** A small flat grey map. */

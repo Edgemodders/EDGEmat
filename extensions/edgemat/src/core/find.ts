@@ -57,6 +57,18 @@ export interface MaterialUse {
    * channel; defaults white and 249 grey) with where it turns (CoatTintFresnelBias, default 1).
    */
   coat?: { layerMin: number; layerMax: number; tintFacing: [number, number, number]; tintGrazing: [number, number, number]; tintBias: number };
+  /**
+   * A mesh decal (mesh_decal*.mt, vehicle_mesh_decal.mt), each value the nearest in its chain, else the
+   * template's: its DiffuseTexture, DiffuseColor (0 to 255 a channel) and DiffuseAlpha; on a gradient-recolor
+   * shader also its GradientMap (a strip of colors the picture's grey picks from) and MaskTexture.
+   */
+  decal?: { diffuse?: string; color?: [number, number, number]; alpha: number; gradient?: string; mask?: string };
+  /**
+   * A cut-out material: an instance in the chain sets enableMask, so the color texture's alpha below
+   * AlphaThreshold (the nearest, else the template's; 0.5 when neither says) is not drawn. chunk_invisible.mi
+   * (metal_base.remt, an all-clear texture, threshold 1) hides a submesh this way: a look's unused decal patches.
+   */
+  cutout?: { threshold: number };
   /** The .mi files between the mesh and the base material, when the material is external. */
   instances: string[];
 }
@@ -170,7 +182,13 @@ export const isGlass = (base: string) => /^base\\materials\\(vehicle_|frosted_)?
  * has no such parameter.
  */
 async function blackByDefault(read: Reader, template: string, parameter: string): Promise<boolean> {
-  if (!template || /\.mi$/i.test(template)) return false;
+  const tex = v((await templateParameter(read, template, parameter))?.texture);
+  return typeof tex === "string" && /\\black\.xbm$/i.test(tex);
+}
+
+/** A material template's parameter as it declares it (its default in `texture`, `scalar`, `color` or `vector`); undefined when unreadable or absent. */
+async function templateParameter(read: Reader, template: string, parameter: string): Promise<Json | undefined> {
+  if (!template || /\.mi$/i.test(template)) return undefined;
   try {
     const root = (await read.json(template)).Data?.RootChunk;
     // WolvenKit JSON keeps a template's parameters as { Elements: [[...], [...], [...]] }, one list per group.
@@ -178,16 +196,17 @@ async function blackByDefault(read: Reader, template: string, parameter: string)
     for (const group of groups) {
       for (const p of Array.isArray(group) ? group : []) {
         const d = (p as Json)?.Data ?? p;
-        if (v(d?.parameterName) !== parameter) continue;
-        const tex = v(d?.texture);
-        return typeof tex === "string" && /\\black\.xbm$/i.test(tex);
+        if (v(d?.parameterName) === parameter) return d;
       }
     }
   } catch {
-    // Unreadable: keep the glow, as before.
+    // Unreadable: as if absent.
   }
-  return false;
+  return undefined;
 }
+
+/** A mesh decal shader (mesh_decal*.mt, vehicle_mesh_decal.mt): a patch drawn over the surface beneath it. */
+export const isMeshDecalBase = (base: string) => /^base\\materials\\(vehicle_)?mesh_decal[a-z0-9_]*\.mt$/i.test(base);
 
 /** A car body's layered paint with a clear coat over chosen layers. */
 export const isCarPaint = (base: string) => /^base\\materials\\vehicle_destr_blendshape\.mt$/i.test(base);
@@ -202,9 +221,13 @@ async function resolveMaterial(read: Reader, material: Json, name: string, chunk
   let glassTint: [number, number, number] | undefined, glassTexture: string | undefined;
   const shine: NonNullable<MaterialUse["shine"]> = {};
   const coat: { min?: number; max?: number; facing?: [number, number, number]; grazing?: [number, number, number]; bias?: number } = {};
+  const decal: { diffuse?: string; color?: [number, number, number]; alpha?: number; gradient?: string; mask?: string } = {};
+  const xbm = (x: unknown) => (typeof x === "string" && /\.xbm$/i.test(x) ? x : undefined);
   const rgb = (c: Json | undefined): [number, number, number] | undefined => (c && [c.Red, c.Green, c.Blue].every((n) => typeof n === "number") ? [c.Red, c.Green, c.Blue] : undefined);
+  let masked = false, threshold: number | undefined;
   let current: Json | undefined = material;
   for (let depth = 0; current && depth < 8; depth++) {
+    if (current.enableMask === 1 || current.enableMask === true) masked = true;
     for (const value of current.values ?? []) {
       if (value.MultilayerSetup && !use.setup) use.setup = v(value.MultilayerSetup) || undefined;
       if (value.MultilayerMask && !use.mask) use.mask = v(value.MultilayerMask) || undefined;
@@ -229,6 +252,12 @@ async function resolveMaterial(read: Reader, material: Json, name: string, chunk
       if (typeof value.CoatLayerMin === "number" && coat.min === undefined) coat.min = value.CoatLayerMin;
       if (typeof value.CoatLayerMax === "number" && coat.max === undefined) coat.max = value.CoatLayerMax;
       if (typeof value.CoatTintFresnelBias === "number" && coat.bias === undefined) coat.bias = value.CoatTintFresnelBias;
+      if (typeof value.AlphaThreshold === "number" && threshold === undefined) threshold = value.AlphaThreshold;
+      if (value.DiffuseTexture !== undefined) decal.diffuse ??= xbm(v(value.DiffuseTexture));
+      if (value.GradientMap !== undefined) decal.gradient ??= xbm(v(value.GradientMap));
+      if (value.MaskTexture !== undefined) decal.mask ??= xbm(v(value.MaskTexture));
+      decal.color ??= rgb(value.DiffuseColor);
+      if (typeof value.DiffuseAlpha === "number" && decal.alpha === undefined) decal.alpha = value.DiffuseAlpha;
       coat.facing ??= rgb(value.CoatTintFwd);
       coat.grazing ??= rgb(value.CoatTintSide);
       for (const key of ["Roughness", "Metalness"] as const) {
@@ -270,6 +299,23 @@ async function resolveMaterial(read: Reader, material: Json, name: string, chunk
     use.glow = { mask: glowMask, color: glowColor ?? [255, 255, 255], ev: glowEV };
   }
   if (!use.multilayered && Object.keys(shine).length) use.shine = shine;
+  if (masked && !use.multilayered && !isMeshDecalBase(use.base)) {
+    const t = threshold ?? (await templateParameter(read, use.base, "AlphaThreshold"))?.scalar;
+    use.cutout = { threshold: typeof t === "number" ? t : 0.5 };
+  }
+  if (isMeshDecalBase(use.base)) {
+    // What the chain leaves unset is the template's: its default texture, color and alpha.
+    const tex = async (name: string) => xbm(v((await templateParameter(read, use.base, name))?.texture));
+    const gradientShader = /gradientmap/i.test(use.base);
+    const alphaDefault = (await templateParameter(read, use.base, "DiffuseAlpha"))?.scalar;
+    use.decal = {
+      diffuse: decal.diffuse ?? (await tex("DiffuseTexture")),
+      color: decal.color ?? rgb((await templateParameter(read, use.base, "DiffuseColor"))?.color),
+      alpha: decal.alpha ?? (typeof alphaDefault === "number" ? alphaDefault : 1),
+      gradient: gradientShader ? decal.gradient ?? (await tex("GradientMap")) : undefined,
+      mask: gradientShader ? decal.mask ?? (await tex("MaskTexture")) : undefined,
+    };
+  }
   if (isCarPaint(use.base)) {
     use.coat = { layerMin: coat.min ?? 0, layerMax: coat.max ?? 0, tintFacing: coat.facing ?? [255, 255, 255], tintGrazing: coat.grazing ?? [249, 249, 249], tintBias: coat.bias ?? 1 };
   }

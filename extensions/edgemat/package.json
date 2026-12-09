@@ -716,7 +716,8 @@
     "live-check": "node scripts/live-check.mjs",
     "layer-check": "node scripts/layer-check.mjs",
     "decal-check": "node scripts/decal-check.mjs",
-    "coat-check": "node scripts/coat-check.mjs"
+    "coat-check": "node scripts/coat-check.mjs",
+    "decal-view-check": "node scripts/decal-view-check.mjs"
   },
   "dependencies": {
     "pngjs": "7.0.0",
