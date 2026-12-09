@@ -3,13 +3,15 @@
 // decal: true and an alphaMap with clear parts; the patches the look does not show (`off`, chunk_invisible.mi, a
 // cut-out) an all-clear alphaMap and no decal; the metal neither. 2. A gradient-recolor decal
 // (the graffiti): colors from its strip, not grey. 3. As a picture (RenderOptions.basic): no decal fields.
-// 4. bakeDecal on a plain picture: its alpha becomes the alphaMap, a solid one leaves it out.
+// 4. bakeDecal on a plain picture: its alpha becomes the alphaMap, a solid one leaves it out. 5. A decal made from a
+// picture (meshDecal) on the dumpster's sticker patch, in a scratch project: drawn with the picture's shape.
 // Run `npm run build` first. Steps: docs/testing.md, "Decal view check".
 //
 //   node scripts/decal-view-check.mjs [--save <folder>]   (--save writes each decal's color and alpha PNGs)
 
 import * as fs from "node:fs";
 import { createRequire } from "node:module";
+import * as os from "node:os";
 import * as path from "node:path";
 import { PNG } from "pngjs";
 
@@ -96,6 +98,24 @@ try {
   const b1 = core.bakeDecal(pic, undefined, undefined, undefined, 1);
   const b2 = core.bakeDecal(solid, undefined, undefined, undefined, 1);
   check(!!b1.alpha && b1.alpha.data[0] === 0 && b1.alpha.data[15 * 4] === 255 && !b2.alpha, `4 bakeDecal: half clear gives an alphaMap (0 then 255), solid gives none`);
+
+  // 5. A decal from a picture (EDGEmat #23's meshDecal: a red disc on see-through) on the dumpster's sticker patch,
+  // in a scratch project's copy of the mesh: drawn as a decal whose alphaMap is the disc's shape.
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "edgemat-decalview-"));
+  const archive = path.join(scratch, "source", "archive");
+  fs.mkdirSync(archive, { recursive: true });
+  const disc = new PNG({ width: 256, height: 128 });
+  for (let y = 0; y < 128; y++) for (let x = 0; x < 256; x++) disc.data.set((x - 128) ** 2 + (y - 64) ** 2 < 60 ** 2 ? [220, 30, 30, 255] : [0, 0, 0, 0], (y * 256 + x) * 4);
+  const discFile = path.join(scratch, "disc.png");
+  fs.writeFileSync(discFile, PNG.sync.write(disc));
+  const made = await core.meshDecal(bridge, archive, { from: { picture: discFile }, folder: "edgemat_decalview\\decals", name: "disc" });
+  await core.applyMaterial(bridge, archive, dumpster, "z_decals_e", made.mi);
+  const own = await core.renderMaterials(bridge, lib, dir, { mesh: path.join(archive, dumpster), materials: ["z_decals_e"] }, () => {});
+  const dm = own.z_decals_e;
+  const da = dm?.alphaMap && stats(dm.alphaMap);
+  // The disc covers pi * 60^2 / (256 * 128), about 35% of the picture: about 65% clear.
+  check(!!dm?.decal && !!da && da.clear > 0.55 && da.clear < 0.75, `5 a picture's decal on the sticker patch: decal ${dm?.decal}, alphaMap ${da ? `${da.size}, ${pct(da.clear)} clear (the disc's shape, about 65%)` : "none"}`);
+  fs.rmSync(scratch, { recursive: true, force: true });
 } catch (e) {
   check(false, `stopped: ${e.stack ?? e}`);
 } finally {
