@@ -59,6 +59,8 @@ Last updated 2026-10-26.
 | [Smooth mask edges](#smooth-mask-edges) | By hand, Ctrl+F5 | Before 0.4.0 | 2026-12-01 (scripted) | **Passed by script** (the EDGEweb session, on 99a1433, all 4 steps): smooth rounded patch edges on the white sneakers, smooth areas on the setup map, Remove's question names the unsaved setup, Cancel keeps it, Remove closes its tabs. Built 2026-12-01 from EDGEweb's run of 2026-11-30. The smooth edges confirmed by the owner's eye 2026-12-04 (REDcode's step M6; RC17 closed) |
 | [Open in EDGEmat on meshes only](#open-in-edgemat-on-meshes-only) | By hand, Ctrl+F5, with REDcode 0.10.5 or later | Before 0.4.0 | 2026-12-01 (scripted) | **Passed by script** (the EDGEweb session, on e429550, all 4 steps): on the jacket's `.mesh` and `.mlsetup`, not on its `.ent`, `.mlmask` or `_n01.xbm` |
 | [Layer check](#layer-check) | From `npm run layer-check`, on a copy of a project | #22 (for EDGEfab's FM) | 2026-12-06 | **Passed** (Claude, outside the game, on a copy of EDGEmat_PropParts; all 8 steps, step 8 added after the hand test's step 4). The MCP server's `mat_layer_part` and `mat_parts` checked over stdio the same day |
+| [Coat check](#coat-check) | From `npm run coat-check` | M5 step 4 (REDcode #46) | 2026-12-08 | **Passed** (Claude, outside the game, all 4 steps) |
+| [Clear coat in the 3D view](#clear-coat-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main (0eeabe7 or later) | M5 step 4, before 0.4.0 | | Not run yet. REDcode's CC1 to CC3 with this build: CC1 and CC2 for EDGEweb's script, CC3 a look for the owner |
 | [Decal check](#decal-check) | From `npm run decal-check`, in a scratch folder | #23 (for EDGEfab's decals, FMb) | 2026-12-08 | **Passed** (Claude, outside the game, all 9 steps; the picture's texture read back keeps its see-through). The MCP server's `mat_mesh_decal` checked over stdio the same day (an atlas letter, a picture, neither refused). In the game: EDGEfab's FMb |
 | [Layers on a prop's part](#layers-on-a-props-part) | By hand, Ctrl+F5, with REDcode, no game | #22, before 0.4.0 | 2026-12-06 | **Partly run** (EDGEweb by script): every step as expected, step 4 after its fix (c5c3a3c, rerun the same night). Step 5's look waits on the owner (EM11, on EDGEweb's Looks to judge). In the game: EDGEfab's FMa |
 | [The Project view](#the-project-view) | By hand, Ctrl+F5, with REDcode, no game | Before 0.4.0 (EDGEweb's convention, 2026-12-07) | 2026-12-07 (scripted) | **Passed by script** (the EDGEweb session, on 69c1045, all 11 steps). Built 2026-12-07; unit tests (`npm run test:unit`) passed |
@@ -1206,6 +1208,23 @@ Added 2026-12-01 (EDGEmat's to-do since REDcode #15 shipped file kinds in REDcod
 | 4 | Afterwards: on the Desk, both lines › **Remove** | |
 
 **Scripted run, 2026-12-01** (the EDGEweb session, on e429550 in a trial EDGEkit, REDcode main 6d030cd): **passed**, all four steps. The `.mesh` and `.mlsetup` menus hold **Open in EDGEmat** (between Open as JSON and Copy Game Path); the `.ent`, `.mlmask` and `_n01.xbm` menus do not. The mesh put the jacket on the Desk; the `.mlsetup` put a setup line on the Desk and opened it; both lines removed.
+
+### Coat check
+
+Added 2026-12-08 (M5 step 4, [REDcode #46](https://github.com/Edgemodders/REDcode/issues/46)): car paint's clear coat as `renderMaterials` sends it. Car bodies are on `vehicle_destr_blendshape.mt`, whose `CoatLayerMin` and `CoatLayerMax` name the setup layers under the coat (player cars: 0 and 0, the paint; their LOD bodies: 0 and −1, none). `npm run build` in `extensions\edgemat`, then `npm run coat-check`.
+
+1. The Quadra Turbo-R's body paint (`v_sport1_quadra_turbo__ext01_body_01.mesh`, `default_ext_01`): `clearcoat` 1; `clearcoatMap` 512 px, white where layer 0 shows, black where upper layers (trims, rubber, chrome) cover it; `coatTint` facing, grazing and bias passed on.
+2. Its LOD body (`lod_ext_player`, CoatLayerMax −1): drawn, no coat.
+3. The same paint with `RenderOptions.basic` (a picture, or a REDcode before #42): no coat.
+4. A garment (the s1_055 sneakers, `multilayered.mt`): no coat.
+
+| Run | Result |
+|---|---|
+| 2026-12-08, Claude, dev PC, game 2.5 | **Passed**, all 4 steps. Step 1: coat map mean 0.50, 37% white, 48% black; tint facing 0.749 grey, grazing 0.498 grey, bias 2. A look at the coat map beside the baked color: white on the grey paint, black on the gold trims, the rubber and the dark parts. Unverified: whether the game coats only layer 0 (the read of CoatLayerMin/Max), and the lacquer's roughness (REDcode's default 0.03 until step 1's pictures) |
+
+### Clear coat in the 3D view
+
+Added 2026-12-08 (M5 step 4): the hand test is REDcode's, "Car paint's clear coat (#46)" in REDcode's `docs/testing.md` (CC1 to CC3), run with this build. Set-up: REDcode main (0eeabe7 or later; it ships in REDcode 0.10.19) and EDGEmat main from 2026-12-08, launch config **Run REDcode with Opens Test and EDGEmat** in REDcode (or EDGEmat's **Run EDGEmat with REDcode main**). The car for CC1: `base\vehicles\sport\v_sport1_quadra_turbo\entities\meshes\v_sport1_quadra_turbo__ext01_body_01.mesh` on its first look (EDGEmat's **Find** view › the magnifier (**Find...**) › `quadra_turbo__ext01_body_01` › hover the mesh row `v_sport1_quadra_turbo__ext01_body_01.mesh` › its eye, **View in 3D**). CC1 and CC2 are for EDGEweb's script; CC3 is a look for the owner, with an in-game picture of a Quadra Turbo-R.
 
 ### Decal check
 

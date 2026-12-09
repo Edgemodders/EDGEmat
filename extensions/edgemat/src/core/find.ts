@@ -50,6 +50,13 @@ export interface MaterialUse {
    * scale × map + bias). metal_base.remt's own defaults: Roughness white, Metalness black, scales 1, biases 0.
    */
   shine?: { roughness?: string; roughnessScale?: number; roughnessBias?: number; metalness?: string; metalnessScale?: number; metalnessBias?: number };
+  /**
+   * A car body's clear coat (base\materials\vehicle_destr_blendshape.mt), each value the nearest in its
+   * chain, the template's defaults otherwise: the setup layers it lies on (CoatLayerMin to CoatLayerMax,
+   * defaults 0 and 0) and its tint seen facing and at grazing angles (CoatTintFwd, CoatTintSide, 0 to 255 a
+   * channel; defaults white and 249 grey) with where it turns (CoatTintFresnelBias, default 1).
+   */
+  coat?: { layerMin: number; layerMax: number; tintFacing: [number, number, number]; tintGrazing: [number, number, number]; tintBias: number };
   /** The .mi files between the mesh and the base material, when the material is external. */
   instances: string[];
 }
@@ -157,6 +164,9 @@ class Reader {
 /** A glass template: glass.mt, glass_onesided.mt, glass_deferred.mt, vehicle_glass.mt, frosted_glass.mt and their kin in base\materials. */
 export const isGlass = (base: string) => /^base\\materials\\(vehicle_|frosted_)?glass[a-z_]*\.mt$/i.test(base);
 
+/** A car body's layered paint with a clear coat over chosen layers. */
+export const isCarPaint = (base: string) => /^base\\materials\\vehicle_destr_blendshape\.mt$/i.test(base);
+
 const isShadow = (meshPath: string) => /\\shadow_meshes\\|_shadow\.mesh$/i.test(meshPath);
 
 /** A material's chain through .mi files to its base, and the multilayered parameters found on the way (the nearest wins). */
@@ -166,6 +176,8 @@ async function resolveMaterial(read: Reader, material: Json, name: string, chunk
   let glowMask: string | undefined, glowColor: [number, number, number] | undefined, glowEV: number | undefined;
   let glassTint: [number, number, number] | undefined, glassTexture: string | undefined;
   const shine: NonNullable<MaterialUse["shine"]> = {};
+  const coat: { min?: number; max?: number; facing?: [number, number, number]; grazing?: [number, number, number]; bias?: number } = {};
+  const rgb = (c: Json | undefined): [number, number, number] | undefined => (c && [c.Red, c.Green, c.Blue].every((n) => typeof n === "number") ? [c.Red, c.Green, c.Blue] : undefined);
   let current: Json | undefined = material;
   for (let depth = 0; current && depth < 8; depth++) {
     for (const value of current.values ?? []) {
@@ -189,6 +201,11 @@ async function resolveMaterial(read: Reader, material: Json, name: string, chunk
         const p = v(value.GlassTint);
         if (typeof p === "string" && /\.xbm$/i.test(p)) glassTexture = p;
       }
+      if (typeof value.CoatLayerMin === "number" && coat.min === undefined) coat.min = value.CoatLayerMin;
+      if (typeof value.CoatLayerMax === "number" && coat.max === undefined) coat.max = value.CoatLayerMax;
+      if (typeof value.CoatTintFresnelBias === "number" && coat.bias === undefined) coat.bias = value.CoatTintFresnelBias;
+      coat.facing ??= rgb(value.CoatTintFwd);
+      coat.grazing ??= rgb(value.CoatTintSide);
       for (const key of ["Roughness", "Metalness"] as const) {
         const p = value[key] !== undefined ? v(value[key]) : undefined;
         const k = key === "Roughness" ? "roughness" : "metalness";
@@ -223,6 +240,9 @@ async function resolveMaterial(read: Reader, material: Json, name: string, chunk
   // EmissiveEV 0 or below is off (design, "How glow works in the game"). Without a color, the mask's own.
   if (glowEV !== undefined && glowEV > 0 && (glowMask || glowColor)) use.glow = { mask: glowMask, color: glowColor ?? [255, 255, 255], ev: glowEV };
   if (!use.multilayered && Object.keys(shine).length) use.shine = shine;
+  if (isCarPaint(use.base)) {
+    use.coat = { layerMin: coat.min ?? 0, layerMax: coat.max ?? 0, tintFacing: coat.facing ?? [255, 255, 255], tintGrazing: coat.grazing ?? [249, 249, 249], tintBias: coat.bias ?? 1 };
+  }
   if (isGlass(use.base)) {
     // A plain white tint texture (the template's placeholder) adds nothing.
     const plain = !glassTexture || /(placeholder|editor)\\white\.xbm$|\\small_white\.xbm$/i.test(glassTexture);

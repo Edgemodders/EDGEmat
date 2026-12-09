@@ -10,7 +10,7 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { bakeColor, bakeNormal, bakeShine, isFlatNormal } from "./bake";
+import { bakeCoat, bakeColor, bakeNormal, bakeShine, isFlatNormal } from "./bake";
 import type { BridgeClient } from "./bridgeClient";
 import { Desk } from "./desk";
 import { isFilePath, namedMaterials, meshMaterials, type MaterialUse } from "./find";
@@ -33,6 +33,14 @@ export interface RenderedMaterial {
   emissive?: Uint8Array;
   /** How bright the glow is: EmissiveEV under 1 dims it (EV itself), from 1 up 2 ** (EV - 1), so 1 at the dimmest full glow. */
   emissiveIntensity?: number;
+  /** 0 to 1: a clear coat (lacquer) over the paint, for car bodies (REDcode #46, REDcode 0.10.19). */
+  clearcoat?: number;
+  /** PNG, grey, where the coat is (white): the coated layers' share of each pixel, in the mesh's UV space. */
+  clearcoatMap?: Uint8Array;
+  /** The lacquer's roughness; REDcode's default (0.03) when left out. */
+  clearcoatRoughness?: number;
+  /** The paint's color seen facing and at grazing angles (0 to 1 a channel), and where it turns: passed on, not drawn yet (REDcode #46). */
+  coatTint?: { facing: [number, number, number]; grazing: [number, number, number]; bias: number };
   /** A layered material as a shader the viewer runs per pixel (live.ts; REDcode #43); the baked maps above stay as the fallback. */
   live?: LiveMaterial;
   fidelity: "approximate" | "checked";
@@ -92,7 +100,7 @@ export async function renderMaterials(bridge: BridgeClient, lib: Library | undef
       let maps: Maps;
       if (editing) {
         const global = await globalNormal(bridge, dir, use, local, log);
-        const [m, shape] = layeredMaps(editing, lib, dir, global, !!opts.basic);
+        const [m, shape] = layeredMaps(editing, lib, dir, global, !!opts.basic, use.coat);
         maps = m;
         if (m.baseColor && m.live && shape) opts.onLive?.({ material: use.name, setup: editing, global, shape });
       } else maps = await materialMaps(bridge, lib, dir, use, local, log, !!opts.basic);
@@ -112,7 +120,7 @@ const bytes = (png: string | Buffer | Uint8Array | undefined) => (typeof png ===
  * bumps, and unless `basic` its live shader (live.ts) beside them, with the shader's shape. `global`: its
  * global normal, as a PNG file.
  */
-function layeredMaps(opened: OpenedSetup, lib: Library | undefined, dir: string, global: string | undefined, basic: boolean): [Maps, string | undefined] {
+function layeredMaps(opened: OpenedSetup, lib: Library | undefined, dir: string, global: string | undefined, basic: boolean, coat?: MaterialUse["coat"]): [Maps, string | undefined] {
   const shine = bakeShine(opened, lib, dir);
   const normal = bakeNormal(opened, lib, dir, global);
   const live = basic ? undefined : liveMaterial(opened, lib, dir, global);
@@ -122,7 +130,20 @@ function layeredMaps(opened: OpenedSetup, lib: Library | undefined, dir: string,
     roughness: bytes(shine?.roughness),
     metalness: bytes(shine?.metalness),
     live: live?.material,
+    ...(coat && !basic ? coatMaps(opened, dir, coat) : {}),
   }, live?.shape];
+}
+
+/**
+ * A car body's clear coat for the viewer (REDcode #46): full strength where its layers are, by the coat
+ * map, and its tint passed on. Left out when the coat's layers cover nothing (a LOD body's max below its
+ * min). The lacquer's roughness is REDcode's default until it is calibrated (M5 step 1).
+ */
+function coatMaps(opened: OpenedSetup, dir: string, coat: NonNullable<MaterialUse["coat"]>): Partial<Maps> {
+  const baked = bakeCoat(opened, dir, coat.layerMin, coat.layerMax);
+  if (!baked) return {};
+  const unit = (c: [number, number, number]) => c.map((x) => Math.round((x / 255) * 1000) / 1000) as [number, number, number];
+  return { clearcoat: 1, clearcoatMap: bytes(baked.file), coatTint: { facing: unit(coat.tintFacing), grazing: unit(coat.tintGrazing), bias: coat.tintBias } };
 }
 
 /** A texture as a PNG file, from the mesh's project when it has a copy there, else from the game. */
@@ -165,7 +186,7 @@ async function materialMaps(bridge: BridgeClient, lib: Library | undefined, dir:
     if (!use.setup) return {};
     const file = local(use.setup);
     const source: SetupSource = file ? { file, gamePath: use.setup } : { gamePath: use.setup };
-    return layeredMaps(await openSetup(bridge, lib, dir, source, use.mask ? local(use.mask) ?? use.mask : undefined), lib, dir, await globalNormal(bridge, dir, use, local, log), basic)[0];
+    return layeredMaps(await openSetup(bridge, lib, dir, source, use.mask ? local(use.mask) ?? use.mask : undefined), lib, dir, await globalNormal(bridge, dir, use, local, log), basic, use.coat)[0];
   }
   const texture = (p: string) => textureFile(bridge, dir, p, local);
   // A map that cannot be read is taken as the default's flat value, so one bad texture leaves the rest.

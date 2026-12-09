@@ -203,6 +203,51 @@ export function bakeColor(o: OpenedSetup, lib: Library | undefined, dir: string)
   return file;
 }
 
+/**
+ * Where a car body's clear coat is (vehicle_destr_blendshape.mt, M5 step 4): what the setup's layers from
+ * `min` to `max` cover once every layer above them is laid over (their share of each pixel), as a grey PNG
+ * in the mask's size, white where coated. The game's CoatLayerMin and CoatLayerMax, read as an inclusive
+ * range of layers (player cars 0 to 0: the paint; a max below the min, as on their LOD bodies, no coat).
+ * Undefined without a mask set, or where the range covers nothing. `most`: the largest share, 0 to 1.
+ */
+export function bakeCoat(o: OpenedSetup, dir: string, min: number, max: number): { file: string; most: number } | undefined {
+  const { masks, setup, info } = o;
+  if (!masks || max < min) return undefined;
+  const layers = info.layers.map((l, i) => {
+    const r = setup.layers[i];
+    const mb = l.shown ? readMicroblend(dir, r.microblend) : undefined;
+    return { shown: l.shown, opacity: r.opacity, microblend: mb && { mask: mb, tile: r.mbTile, offsetU: r.microblendOffsetU, offsetV: r.microblendOffsetV } };
+  });
+  const stamp = "file" in o.source && fs.existsSync(o.source.file) ? fs.statSync(o.source.file).mtimeMs : "";
+  const id = "file" in o.source ? o.source.file : o.source.gamePath;
+  const key = crypto.createHash("sha1")
+    .update(JSON.stringify(["bake-coat-1", id, stamp, masks.files[0], min, max, layers.map((l, i) => [l.shown, l.opacity, l.microblend && [setup.layers[i].microblend, l.microblend.tile, l.microblend.offsetU, l.microblend.offsetV, l.microblend.mask.size]])]))
+    .digest("hex").slice(0, 20);
+  const file = path.join(dir, "bakes", `${key}.coat.png`);
+  const none = path.join(dir, "bakes", `${key}.nocoat`);
+  if (fs.existsSync(none)) return undefined;
+  const { weights } = coverage(masks, layers);
+  const n = MaskSize * MaskSize;
+  const share = new Float32Array(n);
+  for (const [i, w] of weights) if (i >= min && i <= max) for (let p = 0; p < n; p++) share[p] += w[p];
+  let most = 0;
+  for (let p = 0; p < n; p++) most = Math.max(most, Math.min(1, share[p]));
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  if (most < 0.01) {
+    fs.writeFileSync(none, "");
+    return undefined;
+  }
+  if (!fs.existsSync(file)) {
+    const png = new PNG({ width: MaskSize, height: MaskSize });
+    for (let p = 0; p < n; p++) {
+      const g = Math.round(Math.min(1, share[p]) * 255);
+      png.data.set([g, g, g, 255], p * 4);
+    }
+    fs.writeFileSync(file, PNG.sync.write(png));
+  }
+  return { file, most };
+}
+
 /** What no layer covers: rough, not metal. */
 const UncoveredShine = { roughness: 1, metalness: 0 };
 /** Below this nowhere, a metal map is left out (the 3D view then draws no metal at all). */
