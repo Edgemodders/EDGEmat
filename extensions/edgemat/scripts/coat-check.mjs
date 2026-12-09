@@ -68,6 +68,15 @@ try {
   const shoe = await core.renderMaterials(bridge, lib, dir, { mesh: sneakers, appearance: "red_yellow_graphic" }, log);
   const coated = Object.entries(shoe).filter(([, m]) => m.clearcoat !== undefined).map(([k]) => k);
   check(Object.keys(shoe).length > 0 && coated.length === 0, `4 sneakers: ${Object.keys(shoe).length} materials drawn, ${coated.length ? `coated: ${coated.join(", ")}` : "none coated"}`);
+
+  // 5. A parked car's proxy: metal_base.remt with EmissiveEV 7.5 and a white EmissiveColor but no Emissive mask.
+  // metal_base's own mask is black, so it does not glow (it was drawn glowing white before 2026-12-09).
+  const proxy = await core.renderMaterials(bridge, lib, dir, { mesh: "base\\vehicles\\appearances\\sport\\proxy\\quadra_turbo_basic_player\\quadra_turbo_basic_player.mesh", materials: ["Body"] }, log);
+  check(!!proxy.Body?.baseColor && proxy.Body.emissive === undefined, `5 parked car's proxy: Body drawn, ${proxy.Body?.emissive ? "glowing" : "no glow"}`);
+
+  // 6. A glow with its own mask still glows: the sneakers' light strip (dec_lights).
+  const strip = shoe.dec_lights;
+  check(!!strip?.emissive && strip.emissiveIntensity > 0, `6 sneakers' light strip: ${strip?.emissive ? `glows, intensity ${strip.emissiveIntensity}` : "no glow"}`);
 } catch (e) {
   check(false, `stopped: ${e.stack ?? e}`);
 } finally {

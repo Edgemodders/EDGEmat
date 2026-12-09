@@ -164,6 +164,31 @@ class Reader {
 /** A glass template: glass.mt, glass_onesided.mt, glass_deferred.mt, vehicle_glass.mt, frosted_glass.mt and their kin in base\materials. */
 export const isGlass = (base: string) => /^base\\materials\\(vehicle_|frosted_)?glass[a-z_]*\.mt$/i.test(base);
 
+/**
+ * Whether a material template's texture parameter defaults to a black texture (engine\textures\editor\black.xbm
+ * and kin), so a material that leaves it unset shows nothing there. False when the template cannot be read or
+ * has no such parameter.
+ */
+async function blackByDefault(read: Reader, template: string, parameter: string): Promise<boolean> {
+  if (!template || /\.mi$/i.test(template)) return false;
+  try {
+    const root = (await read.json(template)).Data?.RootChunk;
+    // WolvenKit JSON keeps a template's parameters as { Elements: [[...], [...], [...]] }, one list per group.
+    const groups: Json[] = root?.parameters?.Elements ?? (Array.isArray(root?.parameters) ? root.parameters : []);
+    for (const group of groups) {
+      for (const p of Array.isArray(group) ? group : []) {
+        const d = (p as Json)?.Data ?? p;
+        if (v(d?.parameterName) !== parameter) continue;
+        const tex = v(d?.texture);
+        return typeof tex === "string" && /\\black\.xbm$/i.test(tex);
+      }
+    }
+  } catch {
+    // Unreadable: keep the glow, as before.
+  }
+  return false;
+}
+
 /** A car body's layered paint with a clear coat over chosen layers. */
 export const isCarPaint = (base: string) => /^base\\materials\\vehicle_destr_blendshape\.mt$/i.test(base);
 
@@ -238,7 +263,12 @@ async function resolveMaterial(read: Reader, material: Json, name: string, chunk
   }
   use.multilayered = !!use.setup || /multilayer/i.test(use.base);
   // EmissiveEV 0 or below is off (design, "How glow works in the game"). Without a color, the mask's own.
-  if (glowEV !== undefined && glowEV > 0 && (glowMask || glowColor)) use.glow = { mask: glowMask, color: glowColor ?? [255, 255, 255], ev: glowEV };
+  // Without a mask in the chain, the template's own: metal_base.remt's is black, so nothing glows (a parked
+  // car's proxy sets EmissiveEV 7.5 and a white EmissiveColor and no mask: it does not glow white in the game).
+  // A template with no Emissive mask at all (device_diode.mt, neon) glows over the whole part.
+  if (glowEV !== undefined && glowEV > 0 && (glowMask || glowColor) && (glowMask || !(await blackByDefault(read, use.base, "Emissive")))) {
+    use.glow = { mask: glowMask, color: glowColor ?? [255, 255, 255], ev: glowEV };
+  }
   if (!use.multilayered && Object.keys(shine).length) use.shine = shine;
   if (isCarPaint(use.base)) {
     use.coat = { layerMin: coat.min ?? 0, layerMax: coat.max ?? 0, tintFacing: coat.facing ?? [255, 255, 255], tintGrazing: coat.grazing ?? [249, 249, 249], tintBias: coat.bias ?? 1 };
