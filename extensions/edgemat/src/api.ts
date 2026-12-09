@@ -3,7 +3,7 @@
 // New members may be added within version 1; a change that breaks callers raises apiVersion.
 
 import type * as vscode from "vscode";
-import type { FromModelRequest, FromModelResult, LayerPartRequest, LayerPartResult, MaterialFit, Part, PartResult, RenderedMaterial, RenderRequest, SurfaceChoice } from "./core";
+import type { FromModelRequest, FromModelResult, LayerPartRequest, LayerPartResult, MaterialFit, MeshDecalRequest, MeshDecalResult, Part, PartResult, RenderedMaterial, RenderRequest, SurfaceChoice } from "./core";
 
 /** A part of a prop in a project: the project folder (or its .cpmodproj), the mesh's game path, its material entry. */
 export interface PartRequest {
@@ -76,6 +76,13 @@ export interface EDGEmatApi {
    * Fires onDidChangeMaterials. Added in 0.4.
    */
   layerPart(req: LayerPartRequest & { project: string }): Promise<LayerPartResult>;
+  /**
+   * A mesh decal material written into the project (EDGEmat #23, for EDGEfab's decals): from a game
+   * decal's .mi (a world decal gets the matching mesh_decal shader with its textures and values) or from a
+   * PNG with see-through (imported as a texture, on mesh_decal.mt). width and height are the decal's size
+   * in texture pixels, for the patch's shape. Added in 0.4.
+   */
+  meshDecal(req: MeshDecalRequest & { project: string }): Promise<MeshDecalResult>;
 }
 
 /** @deprecated The old name; use EDGEmatApi. Kept for a while for code that copied it. */

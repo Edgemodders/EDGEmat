@@ -22,7 +22,7 @@ import {
   saveToProject, searchItems, isCurrent, isGameFolder, loadLibrary, loadMicroblends, nearestColors, parseColor, plainColorName, resolveBridge, resolveGame, searchMicroblends, searchTemplates, suffixFor, vscodeUserSettings, withSetup,
   applyMaterial, materialsFromModel, applyPatterns, applyRecipe, describeLook, RestyleBrief, generateTexture, envKey, imageAsPng, keysBridgeExe, KeysBridge, McpKeyCaller, type KeyService, makeMaterial, materialSlug, texturePrompt, Services,
   bridgeOver, loadReshape, readPng, reshapeBack, reshapeChange, reshapeFit, reshapeModel, reshapeViews, resize, Tripo, writePng,
-  backToGame, backToModel, deskPartFolder, dropPartFiles, gameMaterials, layerPart, partsOf, searchGameMaterials, useGameMaterial, useSurface,
+  backToGame, backToModel, deskPartFolder, dropPartFiles, gameMaterials, layerPart, partsOf, searchGameMaterials, useGameMaterial, useSurface, meshDecal,
   type ColorInfo, type DeskEntry, type LayerInfo, type Library, type MaterialResult, type PatternImage, type MaterialUse, type MeshLook, type MeshSearch, type ServiceId, type SettingsReader, type Template,
 } from "../../../extensions/edgemat/src/core";
 
@@ -862,6 +862,40 @@ server.registerTool(
         next: p.entry
           ? "It changed on the Desk only: mat_desk to_project with this id puts the changed mesh and its files in a project."
           : "Pack the project and install it (REDcode: Pack and Play), then switch the prop to the new appearance in the game. The setup opens in EDGEmat's setup editor (mat_edit) for each layer's color, tiling and the rest.",
+      });
+    } catch (e) {
+      return failure(e);
+    }
+  },
+);
+
+server.registerTool(
+  "mat_mesh_decal",
+  {
+    description:
+      "Writes a mesh decal material (.mi) into a project, for a decal patch on a mesh: its own submesh wearing it (EDGEmat #23, for EDGEfab's decals). " +
+      "From a game decal's .mi (mi): a mesh decal's is named as the new .mi's base; a world decal's (graffiti, signs, stains, projected in sectors) gets the matching mesh_decal shader with the textures and values that shader takes, and a frame of an atlas as a UV offset and scale. Road markings and effects have no match and are refused. " +
+      "Or from a picture (picture): a PNG with see-through, imported as a texture beside the .mi, on mesh_decal.mt, with an optional normal map PNG. " +
+      "Returns the .mi, its shader, the decal's size in texture pixels (width, height: the patch's shape) and notes on what was not carried. The decal patch's material entry then points at the .mi (EDGEfab's decals do this; mat_apply mi with force does it on any mesh's entry, since a decal does not suit a whole part). " +
+      "Unverified in the game: how mesh_decal applies the atlas offset and scale.",
+    inputSchema: {
+      project: z.string().describe("The WolvenKit project folder"),
+      mi: z.string().optional().describe("A game decal's .mi path (world or mesh decal); or picture"),
+      picture: z.string().optional().describe("A PNG file with see-through, in place of mi"),
+      normal: z.string().optional().describe("With picture: a normal map PNG (green down, as the game reads it)"),
+      folder: z.string().describe("The game folder in the project for the files, such as mymod\\props\\crate\\decals"),
+      name: z.string().describe("The file name without extension, such as crate_rusty_decal_1"),
+    },
+  },
+  async ({ project, mi, picture, normal, folder, name }) => {
+    try {
+      if (!!mi === !!picture) throw new Error("Give one of mi (a game decal's .mi) or picture (a PNG with see-through).");
+      const b = await getBridge();
+      const p = projectFor(project);
+      const r = await meshDecal(b, p.archive, { from: mi ? { mi } : { picture: picture!, normal }, folder, name });
+      return text({
+        saved: { where: p.dir, mi: r.mi, shader: r.shader, width: r.width, height: r.height, files: r.written, notes: r.notes.length ? r.notes : undefined },
+        next: "Point the decal patch's material entry at the .mi (EDGEfab's decals do; or mat_apply mi with force), then pack the project and install it (REDcode: Pack and Play).",
       });
     } catch (e) {
       return failure(e);

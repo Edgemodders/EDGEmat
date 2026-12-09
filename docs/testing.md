@@ -59,6 +59,7 @@ Last updated 2026-10-26.
 | [Smooth mask edges](#smooth-mask-edges) | By hand, Ctrl+F5 | Before 0.4.0 | 2026-12-01 (scripted) | **Passed by script** (the EDGEweb session, on 99a1433, all 4 steps): smooth rounded patch edges on the white sneakers, smooth areas on the setup map, Remove's question names the unsaved setup, Cancel keeps it, Remove closes its tabs. Built 2026-12-01 from EDGEweb's run of 2026-11-30. The smooth edges confirmed by the owner's eye 2026-12-04 (REDcode's step M6; RC17 closed) |
 | [Open in EDGEmat on meshes only](#open-in-edgemat-on-meshes-only) | By hand, Ctrl+F5, with REDcode 0.10.5 or later | Before 0.4.0 | 2026-12-01 (scripted) | **Passed by script** (the EDGEweb session, on e429550, all 4 steps): on the jacket's `.mesh` and `.mlsetup`, not on its `.ent`, `.mlmask` or `_n01.xbm` |
 | [Layer check](#layer-check) | From `npm run layer-check`, on a copy of a project | #22 (for EDGEfab's FM) | 2026-12-06 | **Passed** (Claude, outside the game, on a copy of EDGEmat_PropParts; all 8 steps, step 8 added after the hand test's step 4). The MCP server's `mat_layer_part` and `mat_parts` checked over stdio the same day |
+| [Decal check](#decal-check) | From `npm run decal-check`, in a scratch folder | #23 (for EDGEfab's decals, FMb) | 2026-12-08 | **Passed** (Claude, outside the game, all 9 steps; the picture's texture read back keeps its see-through). The MCP server's `mat_mesh_decal` checked over stdio the same day (an atlas letter, a picture, neither refused). In the game: EDGEfab's FMb |
 | [Layers on a prop's part](#layers-on-a-props-part) | By hand, Ctrl+F5, with REDcode, no game | #22, before 0.4.0 | 2026-12-06 | **Partly run** (EDGEweb by script): every step as expected, step 4 after its fix (c5c3a3c, rerun the same night). Step 5's look waits on the owner (EM11, on EDGEweb's Looks to judge). In the game: EDGEfab's FMa |
 | [The Project view](#the-project-view) | By hand, Ctrl+F5, with REDcode, no game | Before 0.4.0 (EDGEweb's convention, 2026-12-07) | 2026-12-07 (scripted) | **Passed by script** (the EDGEweb session, on 69c1045, all 11 steps). Built 2026-12-07; unit tests (`npm run test:unit`) passed |
 | [Calibration pictures](#calibration-pictures) | In the game, by the owner (EDGEweb's Screenshot Dossier app) | M5 step 1 (not a release gate) | | Not run yet. Added 2026-12-07: six pictures, three garments in the inventory and in photo mode (EM12) |
@@ -1205,6 +1206,24 @@ Added 2026-12-01 (EDGEmat's to-do since REDcode #15 shipped file kinds in REDcod
 | 4 | Afterwards: on the Desk, both lines › **Remove** | |
 
 **Scripted run, 2026-12-01** (the EDGEweb session, on e429550 in a trial EDGEkit, REDcode main 6d030cd): **passed**, all four steps. The `.mesh` and `.mlsetup` menus hold **Open in EDGEmat** (between Open as JSON and Copy Game Path); the `.ent`, `.mlmask` and `_n01.xbm` menus do not. The mesh put the jacket on the Desk; the `.mlsetup` put a setup line on the Desk and opened it; both lines removed.
+
+### Decal check
+
+Added 2026-12-08 ([EDGEmat #23](https://github.com/Edgemodders/EDGEmat/issues/23), for EDGEfab's decals, FMb): mesh decal materials written into a project through the core's `meshDecal` (`decal.ts`), as the API's `meshDecal` and the MCP server's `mat_mesh_decal` run it. `npm run build` in `extensions\edgemat`, then `npm run decal-check` (optionally `-- <scratch folder>`; by default a new folder in the system's temp folder). It touches nothing else.
+
+1. A picture (a red disc on see-through, 256 × 128): imported as `sticker_d.xbm` (the color texture's settings), an `.mi` on `mesh_decal.mt` with it as `DiffuseTexture`; size 256 by 128.
+2. A world graffiti (`valentinos_dec_v13.mi`, on `decal_gradientmap_recolor.mt`): on `mesh_decal_gradientmap_recolor.mt` with `DiffuseTexture`, `GradientMap` and `MaskTexture`; the size from its texture.
+3. A letter cut from an atlas by `SubRegion` (`entropy_01_letter_l_white.mi`): on `mesh_decal.mt`, the region as `UVOffsetX`/`Y` and `UVScaleX`/`Y`, size 146 by 171, `SubRegion` not carried.
+4. A quarter of a guideline by `SubUVx` 4: `UVScaleX` 0.25, `UVScaleY` 1, offset 0.
+5. A glowing graffiti (`voodoo_boys_dec_v9_emissive_b.mi`, on `decal_emissive_color.mt`): on `mesh_decal_emissive.mt`, `Emissive` as `DiffuseTexture`, `EmissiveColor` as `DiffuseColor`, `EmissiveEV` kept.
+6. A mesh decal already (the dumpster's `z_decals_bigguylying.mi`): the new `.mi` names it as its base, with no values.
+7. A road marking (on `decal_terrain_projected.mt`): refused, nothing written.
+8. A glitching tarot card (`king_of_cups_glitch.mi`, an `.mi` on an `.mi` on `decal_glitch.mt`): the chain followed, on `mesh_decal_gradientmap_recolor.mt` with its textures, no glitch values.
+9. The same name again: the same file written over, no file added.
+
+| Run | Result |
+|---|---|
+| 2026-12-08, Claude, dev PC, game 2.5 | **Passed**, all 9 steps. Step 3: UV offset 0.143, 0.318, scale 0.143, 0.167. Step 1's texture decoded back to a PNG: 21,491 see-through pixels round the disc, the centre 220, 30, 30, 255. Unverified until EDGEfab's FMb in the game: how `mesh_decal` applies the UV offset and scale, and a world decal's `DiffuseTextureAsMaskTexture` look |
 
 ### Layer check
 

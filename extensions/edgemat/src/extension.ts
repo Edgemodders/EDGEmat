@@ -6,7 +6,7 @@ import * as vscode from "vscode";
 import type { EDGEmatApi, MaterialsChange } from "./api";
 import * as path from "node:path";
 import * as fs from "node:fs";
-import { addToInventory, backToModel, BridgeClient, buildLibrary, defaultCacheDir, Desk, deskLabel, deskProjectName, findGames, gamePathInProject, isCurrent, isFilePath, isGameFolder, layerPart, loadLibrary, partsOf, projectAt, liveUniforms, materialsFromModel, renderMaterials, resolveBridge, resolveGame, suffixFor, useGameMaterial, useSurface, type DeskConflict, type GameChoice, type Library, type OpenedSetup, type Project } from "./core";
+import { addToInventory, backToModel, BridgeClient, buildLibrary, defaultCacheDir, Desk, deskLabel, deskProjectName, findGames, gamePathInProject, isCurrent, isFilePath, isGameFolder, layerPart, loadLibrary, meshDecal, partsOf, projectAt, liveUniforms, materialsFromModel, renderMaterials, resolveBridge, resolveGame, suffixFor, useGameMaterial, useSurface, type DeskConflict, type GameChoice, type Library, type OpenedSetup, type Project } from "./core";
 import { registerPartCommands } from "./partCommands";
 import { DeskView } from "./deskView";
 import { ProjectView } from "./projectView";
@@ -943,6 +943,13 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
       materialsChanged.fire({ materials: [] });
       find.refresh();
       deskView.refresh();
+      return r;
+    },
+    async meshDecal(req) {
+      const { bridge, p } = await forProject(req.project);
+      log(`Mesh decal ${req.folder}\\${req.name} in ${p.dir}`);
+      const r = await meshDecal(bridge, p.archive, req);
+      for (const n of r.notes) log(`  ${n}`);
       return r;
     },
   };

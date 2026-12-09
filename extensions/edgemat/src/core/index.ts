@@ -46,4 +46,5 @@ export {
   AnyMask, backToGame, backToModel, deskPartFolder, dropPartFiles, gameMaterials, layeredEntryName, layeredMaterialJson, layerPart, materialOf, loadGameMaterials, materialFit, MostLayers, partFolder, partsOf, propRecord, searchGameMaterials, useGameMaterial, useSurface, SurfaceRepeat,
   type GameMaterial, type GameMaterialList, type LayerPartRequest, type LayerPartResult, type MaterialFit, type Part, type PartLayer, type PartResult, type PartWear, type PropRecord, type SurfaceChoice,
 } from "./parts";
+export { atlasFrame, decalMaterialJson, isMeshDecalShader, materialChain, MeshDecal, meshDecal, meshDecalFor, MeshDecalShaders, textureSize, type MeshDecalRequest, type MeshDecalResult } from "./decal";
 export { applyPatterns, applyRecipe, describeLook, RestyleBrief, type Look, type LookLayer, type LookMaterial, type PatternImage, type PatternPlan, type PatternResult, type Recipe, type RestyleResult } from "./restyle";

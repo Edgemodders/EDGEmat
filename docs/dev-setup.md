@@ -128,6 +128,7 @@ From 0.3.0, the first preview (0.2.0 was never released). `.github/workflows/rel
    |---|---|
    | Game materials on a game mesh on the Desk: Use a Game Surface, Use a Game Material, Back to the Game's Material; Add to Project carries the changed mesh | `desk.md`, `settings.md` (the new command), `assistants.md` (`mat_apply`/`mat_parts` `desk_id`) |
    | The Project view (after the Desk): the open project's meshes, setups, materials and mask sets; a click opens each in EDGEmat; Reveal in File Explorer and Copy Path on every row | `index.md` (the side bar's views), `desk.md`, a new page or section for the view; the shared Project view rows if EDGEweb keeps one |
+   | Mesh decal materials (#23, for EDGEfab's decals): from a game decal or a PNG with see-through; MCP `mat_mesh_decal` | `assistants.md` (`mat_mesh_decal`), the page on game materials on a prop's parts (a line on decals and EDGEfab) |
    | Connect Claude Code finds `claude` outside the Windows PATH | `assistants.md`, `troubleshooting.md` |
    | Messages start with EDGEmat: and offer Reveal in REDcode (#15) | `desk.md` |
    | Shine in View in 3D: roughness and metal with the colors, the setup editor's unsaved edits included (needs REDcode 0.10.15 or later) | `view-in-3d.md`, `setup-editor.md` |
