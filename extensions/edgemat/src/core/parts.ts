@@ -333,7 +333,8 @@ export interface LayerPartRequest {
   /**
    * Keep the part's own layered setup, every layer as it is, with `layers` on top (EDGEmat #25, a game
    * prop's layered body): layer N + i is layers[i], N the part's own layer count, and `mask` holds the
-   * part's N masks first, then one per added layer. Refused with `base`, and for a part that wears no
+   * part's N masks first, then one per added layer, all at one size (REDbridge's import mixes up layers of
+   * different sizes). Refused with `base`, and for a part that wears no
    * multilayered setup.
    */
   keep?: boolean;
@@ -415,7 +416,9 @@ export async function layerPart(bridge: BridgeClient, lib: Library, archive: str
     kept = setup.layers.length;
     keptMask = use.mask;
     if (kept + req.layers.length > MostLayers) throw new Error(`A setup takes at most ${MostLayers} layers; ${part} has ${kept} of its own and this adds ${req.layers.length}.`);
-    notes.push(`Layers 0 to ${kept - 1}: the part's own ${kept} (${use.setup}), as they are; the mask must hold their ${kept} masks first${keptMask ? ` (from ${keptMask})` : ""}, then one per added layer.`);
+    // REDbridge's .mlmask import keeps every layer only when all are one size (EDGEfab, 2026-12-11: the air
+    // conditioner's 64² and 128² masks beside a 512² one came back wrong), so the part's own masks are scaled.
+    notes.push(`Layers 0 to ${kept - 1}: the part's own ${kept} (${use.setup}), as they are; the mask must hold their ${kept} masks first${keptMask ? ` (from ${keptMask})` : ""}, then one per added layer, every layer scaled to one size (the import mixes up layers of different sizes).`);
   } else if (req.base) {
     setup = oneLayer();
     let tile = req.base.tile;
