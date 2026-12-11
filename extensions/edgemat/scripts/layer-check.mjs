@@ -6,6 +6,7 @@
 // was. 4. Again with the same name: replaced, not added. 5. partsOf: the new entry wears layers, used by
 // "weathered" only. 6. renderMaterials draws "weathered" with the project's own mask: the halves differ.
 // 7. No base: the part's own surface is layer 0. 8. openSetup (the setup editor) finds the project's mask.
+// 9. keep (#25): a copy of the game's air conditioner, its layered body keeps its 4 layers under the new 2.
 // Run `npm run build` first. Steps: docs/testing.md, "Layer check".
 //
 //   node scripts/layer-check.mjs <project folder> [--mesh <game path>] [--part <material entry>]
@@ -184,6 +185,31 @@ try {
   // it), which is in the project's archive only.
   const opened = await core.openSetup(bridge, lib, dir, { file: path.join(archive, r.setup) }, mask);
   check(!!opened.masks && "file" in opened.masks.source && opened.masks.count >= 3 && !!opened.composite, `8. the setup opens with the project's mask: ${opened.masks ? `${opened.masks.count} masks from ${"file" in opened.masks.source ? "the project" : "the game"}` : opened.maskError}`);
+
+  // 9. keep (EDGEmat #25): a game prop whose body is already layered keeps every one of its own layers, the
+  // new ones on top. The air conditioner's body: a local multilayered.mt instance, 4 layers, its own .mlmask.
+  const ac = "base\\environment\\decoration\\electronics\\appliances\\rich_airconditioner\\rich_airconditioner_a.mesh";
+  const acCopy = path.join("edgemat_layercheck", "rich_airconditioner_a.mesh");
+  const extracted = await bridge.extract(ac, path.join(archive, acCopy));
+  const acRoot = await meshRoot(acCopy);
+  const body = acRoot.materialEntries.map((e) => nameOf(e.name)).find((n) => /masksset/i.test(n));
+  const acBody = (await core.namedMaterials(bridge, ac, [body]))[0];
+  const ownSetup = core.parseSetup(JSON.parse((await bridge.toJson(acBody.setup)).json));
+  const r9 = await core.layerPart(bridge, lib, archive, { mesh: acCopy, part: body, appearance: "rusty", mask, keep: true, layers: [{ surface: "rust thick flaky" }, { surface: "dirt universal", opacity: 0.8 }] });
+  const s9 = core.parseSetup((await bridge.fileToJson(path.join(archive, r9.setup)).then((x) => JSON.parse(x.json))));
+  const n = ownSetup.layers.length;
+  const same = ownSetup.layers.every((l, i) => JSON.stringify(l) === JSON.stringify(s9.layers[i]));
+  check(!!extracted && !!body && n === 4 && r9.kept === n && r9.keptMask === acBody.mask, `9. keep on ${body}: kept ${r9.kept} of its own ${n} layers, its mask ${r9.keptMask}`);
+  check(s9.layers.length === n + 2 && same && /rust/i.test(s9.layers[n].material) && /dirt/i.test(s9.layers[n + 1].material), `9. the setup: ${s9.layers.map((l) => path.basename(l.material, ".mltemplate")).join(", ")} (the first ${n} as the game's: ${same})`);
+  await core.layerPart(bridge, lib, archive, { mesh: acCopy, part: body, appearance: "rusty2", mask, keep: true, base: { surface: "rust thick flaky" }, layers: req.layers }).then(
+    () => check(false, "9. keep with base refused"),
+    (e) => check(/keep or base/.test(e.message), `9. keep with base refused: ${e.message}`),
+  );
+  const decalPart = acRoot.materialEntries.map((e) => nameOf(e.name)).find((nm) => nm !== body);
+  await core.layerPart(bridge, lib, archive, { mesh: acCopy, part: decalPart, appearance: "rusty3", mask, keep: true, layers: req.layers }).then(
+    () => check(false, `9. keep on ${decalPart} (not layered) refused`),
+    (e) => check(/no layered material/.test(e.message), `9. keep on ${decalPart} refused: ${e.message}`),
+  );
 } catch (e) {
   check(false, e instanceof Error ? e.stack ?? e.message : String(e));
 } finally {

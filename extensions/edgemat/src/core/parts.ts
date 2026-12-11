@@ -10,6 +10,7 @@ import * as path from "node:path";
 import { applyMaterial, restoreMaterial } from "./apply";
 import type { BridgeClient } from "./bridgeClient";
 import { applyLayerEdit, DefaultMicroblend, patchFromWords, setupToJson, type LayerWords } from "./edit";
+import { namedMaterials } from "./find";
 import { gameKey, jsonValue, type Library, type Template } from "./library";
 import { localMaterial, readJson, writeJson } from "./project";
 import { layerDefault, LayerFields, parseSetup, type Setup, type SetupLayer } from "./setup";
@@ -329,6 +330,13 @@ export interface LayerPartRequest {
   layers: PartLayer[];
   /** The .mlmask that cuts the layers (EDGEfab writes it into the project), as a game path. */
   mask: string;
+  /**
+   * Keep the part's own layered setup, every layer as it is, with `layers` on top (EDGEmat #25, a game
+   * prop's layered body): layer N + i is layers[i], N the part's own layer count, and `mask` holds the
+   * part's N masks first, then one per added layer. Refused with `base`, and for a part that wears no
+   * multilayered setup.
+   */
+  keep?: boolean;
 }
 
 export interface LayerPartResult {
@@ -339,6 +347,9 @@ export interface LayerPartResult {
   /** The new material entry, used only by the new appearance. */
   materialEntry: string;
   appearance: string;
+  /** With keep: how many of the part's own layers were kept (N), and the mask set they came with. */
+  kept?: number;
+  keptMask?: string;
   notes: string[];
 }
 
@@ -363,7 +374,8 @@ export async function layerPart(bridge: BridgeClient, lib: Library, archive: str
   const appearance = req.appearance?.trim();
   if (!appearance) throw new Error("Name the new appearance.");
   if (!req.layers?.length) throw new Error("Give at least one layer over the base.");
-  if (req.layers.length + 1 > MostLayers) throw new Error(`A setup takes at most ${MostLayers} layers; this asks for ${req.layers.length + 1}.`);
+  if (req.keep && req.base) throw new Error("Give keep or base, not both: keep keeps the part's own layers under the new ones, base starts from one surface.");
+  if (!req.keep && req.layers.length + 1 > MostLayers) throw new Error(`A setup takes at most ${MostLayers} layers; this asks for ${req.layers.length + 1}.`);
   let mask = req.mask.replace(/\//g, "\\");
   if (path.isAbsolute(mask)) {
     const rel = path.relative(archive, mask);
@@ -394,7 +406,17 @@ export async function layerPart(bridge: BridgeClient, lib: Library, archive: str
     notes.push(...said);
     setup = applyLayerEdit(setup, index, patch, lib).setup;
   };
-  if (req.base) {
+  let kept: number | undefined, keptMask: string | undefined;
+  if (req.keep) {
+    // The part's own setup, through its material chain (a local multilayered.mt instance on most game props).
+    const use = (await namedMaterials(bridge, mesh, [part], archive))[0];
+    if (!use?.multilayered || !use.setup) throw new Error(`${part} wears no layered material of its own (${use?.base || "no material"}), so there are no layers to keep: pass base instead.`);
+    setup = parseSetup((await readJson(bridge, archive, use.setup)).json);
+    kept = setup.layers.length;
+    keptMask = use.mask;
+    if (kept + req.layers.length > MostLayers) throw new Error(`A setup takes at most ${MostLayers} layers; ${part} has ${kept} of its own and this adds ${req.layers.length}.`);
+    notes.push(`Layers 0 to ${kept - 1}: the part's own ${kept} (${use.setup}), as they are; the mask must hold their ${kept} masks first${keptMask ? ` (from ${keptMask})` : ""}, then one per added layer.`);
+  } else if (req.base) {
     setup = oneLayer();
     let tile = req.base.tile;
     if (tile === undefined) {
@@ -411,9 +433,10 @@ export async function layerPart(bridge: BridgeClient, lib: Library, archive: str
     notes.push(`Layer 0: the part's surface now, ${wear.plain}.`);
   }
   const baseTile = setup.layers[0].matTile;
+  const first = setup.layers.length;
   for (const [i, l] of req.layers.entries()) {
     setup = { ...setup, layers: [...setup.layers, oneLayer().layers[0]] };
-    put(i + 1, { ...l, tile: l.tile ?? baseTile });
+    put(first + i, { ...l, tile: l.tile ?? baseTile });
   }
 
   const base = `${folder}\\${slug(part)}__${slug(appearance)}`;
@@ -445,7 +468,7 @@ export async function layerPart(bridge: BridgeClient, lib: Library, archive: str
     apps.push(from.Data ? { HandleId: String(most + 1), Data: data } : data);
   }
   await writeJson(bridge, archive, mesh, json);
-  return { written: [setupPath, mi, mesh], setup: setupPath, mi, materialEntry: entryName, appearance, notes };
+  return { written: [setupPath, mi, mesh], setup: setupPath, mi, materialEntry: entryName, appearance, ...(kept !== undefined ? { kept, ...(keptMask ? { keptMask } : {}) } : {}), notes };
 }
 
 // ---------- a game material on a part ----------

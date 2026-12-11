@@ -863,6 +863,7 @@ server.registerTool(
       "A prop's part as several layers, each cut by a mask, as a new appearance (EDGEmat #22, for weathering: a base, then rust, dirt...). " +
       "Writes a setup (base, then layers in the mask's order) and its .mi over multilayered.mt naming the setup and the mask, beside the mesh in a materials folder; adds a material entry for it; and adds an appearance copied from `from` (default the mesh's first) with the part's submeshes on the new entry. Every other appearance and entry stays as it was. The same appearance name again replaces it. " +
       "base defaults to the game surface the part wears now (mat_apply surface). The mask is an .mlmask in the project (EDGEfab's weathering writes one): its layer 0 is the base, layer i + 1 shows layers[i]. A layer's tiling defaults to the base's. " +
+      "keep true (in place of base) keeps a part that is already layered (most game props' bodies) with every one of its own N layers as they are, then layers on top: the mask holds the part's N masks first, then one per added layer; the result says kept (N) and keptMask (the part's own .mlmask, to copy its masks from). " +
       "desk_id in place of project: a game mesh on the Desk, in that entry's own copy (the mask must be in that entry's folder too). mat_parts then lists the new entry (wears: layers) and each part's appearances; REDcode's 3D view shows the appearance.",
     inputSchema: {
       project: z.string().optional().describe("The WolvenKit project folder; or desk_id"),
@@ -872,19 +873,20 @@ server.registerTool(
       appearance: z.string().describe("The new appearance's name, such as crate_weathered"),
       from: z.string().optional().describe("The appearance to copy; default the mesh's first"),
       base: PartLayerSchema.optional().describe("Layer 0; default the surface the part wears now"),
-      layers: z.array(PartLayerSchema).min(1).max(19).describe("Layer 1 and up, in the mask's order"),
+      layers: z.array(PartLayerSchema).min(1).max(19).describe("Layer 1 and up, in the mask's order (with keep: layer N and up)"),
       mask: z.string().describe("The .mlmask's game path in the project"),
+      keep: z.boolean().optional().describe("Keep the part's own layers under the new ones (a layered part); not with base"),
     },
   },
-  async ({ project, desk_id, mesh, part, appearance, from, base, layers, mask }) => {
+  async ({ project, desk_id, mesh, part, appearance, from, base, layers, mask, keep }) => {
     try {
       const b = await getBridge();
       const p = await partPlace(project, desk_id, b);
       if (p.entry && p.entry.path.toLowerCase() !== mesh.toLowerCase()) throw new Error(`Desk entry ${p.entry.id} is ${p.entry.path}, not ${mesh}.`);
-      const r = await layerPart(b, await library(), p.archive, { mesh, part, appearance, from, base, layers, mask }, p.entry ? deskPartFolder(mesh) : undefined);
+      const r = await layerPart(b, await library(), p.archive, { mesh, part, appearance, from, base, layers, mask, keep }, p.entry ? deskPartFolder(mesh) : undefined);
       if (p.entry) desk.markPart(p.entry.id, r.materialEntry, true);
       return text({
-        saved: { ...(p.entry ? { desk: p.entry.id } : {}), where: p.where, appearance: r.appearance, materialEntry: r.materialEntry, setup: r.setup, mi: r.mi, files: r.written, notes: r.notes.length ? r.notes : undefined },
+        saved: { ...(p.entry ? { desk: p.entry.id } : {}), where: p.where, appearance: r.appearance, materialEntry: r.materialEntry, setup: r.setup, mi: r.mi, ...(r.kept !== undefined ? { kept: r.kept, keptMask: r.keptMask } : {}), files: r.written, notes: r.notes.length ? r.notes : undefined },
         next: p.entry
           ? "It changed on the Desk only: mat_desk to_project with this id puts the changed mesh and its files in a project."
           : "Pack the project and install it (REDcode: Pack and Play), then switch the prop to the new appearance in the game. The setup opens in EDGEmat's setup editor (mat_edit) for each layer's color, tiling and the rest.",
