@@ -113,9 +113,23 @@ function describe(t: Template) {
 
 const server = new McpServer({ name: "edgemat", version: __VERSION__ });
 
+/**
+ * MCP tool annotations (#24), which some clients (Codex) read to decide whether to ask before a call. One set
+ * per tool, the strongest of its actions. Reads change nothing. Local writes go to the modder's project, the
+ * Desk or EDGEmat's own cache, never the game folder. Destructive: removes work (the Desk's remove and clear).
+ * Outside: calls an AI service on the user's key.
+ */
+const Annotations = {
+  read: { readOnlyHint: true, openWorldHint: false },
+  local: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  destructive: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+  outside: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+} as const;
+
 server.registerTool(
   "mat_library",
   {
+    annotations: Annotations.local,
     description:
       "EDGEmat's Game Materials, built from the user's own Cyberpunk 2077 install (not the EDGE Library, the folder of a modder's own work): every surface template (.mltemplate) with its color, normal, roughness and metal presets, and every microblend. " +
       "action 'status' says whether it exists, when it was built and whether it still matches the game; 'build' builds or rebuilds it (about a minute or two, once per game version).",
@@ -140,6 +154,7 @@ server.registerTool(
 server.registerTool(
   "mat_templates",
   {
+    annotations: Annotations.read,
     description:
       "Searches the surfaces (multilayered material templates) by plain words, such as 'leather', 'denim' or 'metal painted'. Every word must match the template's path or name. " +
       "Returns each surface's category, path, number of color presets, default color (RGB, values can go up to 2) and tiling. A layer's color must be one of its template's presets.",
@@ -158,6 +173,7 @@ server.registerTool(
 server.registerTool(
   "mat_microblends",
   {
+    annotations: Annotations.read,
     description: "Searches the microblends (small detail textures that break up a layer's edges, or prints when tiled large) by plain words, such as 'dirt', 'scratches' or 'logos'.",
     inputSchema: { query: z.string().default(""), limit: z.number().int().min(1).max(500).default(50) },
   },
@@ -179,6 +195,7 @@ const color = (c: ColorInfo & { distance?: number }) => ({
 server.registerTool(
   "mat_colors",
   {
+    annotations: Annotations.read,
     description:
       "One surface (template) in plain words, as EDGEmat's surface page shows it: its color presets with plain names ('dark muted blue'), and its roughness, metal and bump presets in words. " +
       "surface: a game path, a template name, or plain words that fit one surface (else the candidates are returned). " +
@@ -235,6 +252,7 @@ const layerOut = (l: LayerInfo) => ({
 server.registerTool(
   "mat_describe",
   {
+    annotations: Annotations.read,
     description:
       "Describes a multilayered setup (.mlsetup) in plain words, layer by layer, as EDGEmat's setup editor shows it: each layer's surface, color (preset name and a plain name), " +
       "roughness, metal and bumps, tiling, opacity and microblend; whether it shows, and why not; its share of the texture (from the mask set); and anything that looks wrong, " +
@@ -287,6 +305,7 @@ const LayerEditSchema = z.object({
 server.registerTool(
   "mat_edit",
   {
+    annotations: Annotations.local,
     description:
       "Edits a multilayered setup (.mlsetup) and saves it into a WolvenKit project, as EDGEmat's setup editor does. A recolor: change layers' surfaces, colors (words such as 'dark red' pick the surface's closest preset), finish, tiling, opacity and microblend. " +
       "Use mat_find to find a garment's setup and mat_describe to see its layers first. Edits are checked: a layer can only use its surface's own presets. " +
@@ -376,6 +395,7 @@ server.registerTool(
 server.registerTool(
   "mat_restyle",
   {
+    annotations: Annotations.outside,
     description:
       "Restyles a clothing item, as EDGEmat's Wardrobe Designer does in the game: one call from the item to a project. Without materials, returns the item's look (its meshes and each layered material's shown layers in plain words), which is what to plan on. " +
       "With materials (a recipe: for each setup, the layer changes in words, as mat_edit takes them), applies it with mat_edit's checks: each changed setup is saved beside the game's under a new name, and the look's meshes are copied into the project and pointed at it, so it shows in the game with no other mod once packed and installed (REDcode: Pack and Play). " +
@@ -445,6 +465,7 @@ function picture(file: string, side = 768): { type: "image"; data: string; mimeT
 server.registerTool(
   "mat_reshape",
   {
+    annotations: Annotations.outside,
     description:
       "Changes a clothing item's shape by words, as Wardrobe Designer's Reshape does, a step at a time into a WolvenKit project. step views: draws the item's look from four sides (front, left, back, right) as one picture and says whether it can be fitted yet " +
       "(garments that move with one bone, such as hats, helmets and glasses, for now). step change: an AI image service changes that picture by words ('make the brim twice as wide'); OpenAI's GPT Image by default, with the user's OpenAI or Gemini key (from REDcode's Keys, or OPENAI_API_KEY or GEMINI_API_KEY in this server's environment), spending the user's credits " +
@@ -531,6 +552,7 @@ const meshOut = (l: MeshLook) => ({ mesh: l.mesh, appearance: l.appearance, ...(
 server.registerTool(
   "mat_find",
   {
+    annotations: Annotations.read,
     description:
       "Finds what to recolor. query: words that match clothing items by in-game name or record id ('punk jeans', 'Sunny Ammo', 'CasualShoes_01') and meshes by path ('s1_055'); returns both lists. " +
       "item: a clothing record id (Items.Pants_03_basic_01), or words matching one item: walks item > clothing.csv > root entity > .app appearance (one per body type: masculine, feminine) > mesh and mesh appearance > materials, " +
@@ -658,6 +680,7 @@ const patternImage = (b: BridgeClient, service: ServiceId, key: string): Pattern
 server.registerTool(
   "mat_generate",
   {
+    annotations: Annotations.outside,
     description:
       "Makes a new material from words through an AI image service, as EDGEmat's New Material page does: the image is made seamless, bumps and shine are derived, and it is written into a WolvenKit project " +
       "as textures and a textured .mi (metal_base), and put on the target mesh materials. Spends the user's credits with their own key, from REDcode's Keys (shared by the EDGE tools) or this server's environment: GEMINI_API_KEY (service gemini) or OPENAI_API_KEY (service openai). " +
@@ -706,6 +729,7 @@ server.registerTool(
 server.registerTool(
   "mat_from_image",
   {
+    annotations: Annotations.local,
     description:
       "Makes a new material from an image file (a photo or texture: PNG, JPG, TGA, DDS, BMP or TIFF), with no AI service: made square and seamless, bumps and shine derived, written into a WolvenKit project " +
       "as textures and a textured .mi (metal_base), and put on the target mesh materials. Also the second step after mat_generate with imageOnly.",
@@ -743,6 +767,7 @@ async function partPlace(project: string | undefined, deskId: string | undefined
 server.registerTool(
   "mat_apply",
   {
+    annotations: Annotations.local,
     description:
       "Puts a material on mesh materials (each mesh copied into the project, or its copy there changed; the named material entry changes, in every appearance that uses it). One of: " +
       "mi: an existing .mi as it is (a game path, or one mat_from_image wrote); a game .mi that does not suit any shape (a decal, a layered material with its mask painted for another mesh, textures painted for one mesh) is refused unless force. " +
@@ -833,6 +858,7 @@ const PartLayerSchema = z.object({
 server.registerTool(
   "mat_layer_part",
   {
+    annotations: Annotations.local,
     description:
       "A prop's part as several layers, each cut by a mask, as a new appearance (EDGEmat #22, for weathering: a base, then rust, dirt...). " +
       "Writes a setup (base, then layers in the mask's order) and its .mi over multilayered.mt naming the setup and the mask, beside the mesh in a materials folder; adds a material entry for it; and adds an appearance copied from `from` (default the mesh's first) with the part's submeshes on the new entry. Every other appearance and entry stays as it was. The same appearance name again replaces it. " +
@@ -872,6 +898,7 @@ server.registerTool(
 server.registerTool(
   "mat_mesh_decal",
   {
+    annotations: Annotations.local,
     description:
       "Writes a mesh decal material (.mi) into a project, for a decal patch on a mesh: its own submesh wearing it (EDGEmat #23, for EDGEfab's decals). " +
       "From a game decal's .mi (mi): a mesh decal's is named as the new .mi's base; a world decal's (graffiti, signs, stains, projected in sectors) gets the matching mesh_decal shader with the textures and values that shader takes, and a frame of an atlas as a UV offset and scale. Road markings and effects have no match and are refused. " +
@@ -906,6 +933,7 @@ server.registerTool(
 server.registerTool(
   "mat_parts",
   {
+    annotations: Annotations.read,
     description:
       "A prop's parts in a project (its material entries: an EDGEfab prop has one per part), what each wears (the model's own texture, a game surface and its color, layers through a mask from mat_layer_part, a game material, or one made in the project) and the appearances that use each. " +
       "Change one with mat_apply (mi, surface, or model: true). desk_id in place of project: a game mesh on the Desk, as its entry's copy has it.",
@@ -938,6 +966,7 @@ server.registerTool(
 server.registerTool(
   "mat_materials",
   {
+    annotations: Annotations.read,
     description:
       "Finds the game's materials (.mi) that suit any shape, for a prop's part: plain, tiling ones (their textures from the game's surfaces or plain engine maps), glass and glowing ones; not decals or layered materials with masks painted for one mesh. " +
       "The list is read from the game once (under a minute) and kept. query: words matching the name or path ('glass', 'glow blue', 'wood', 'metal'); empty lists the first ones. Put one on a part with mat_apply mi.",
@@ -959,6 +988,7 @@ const Rgb01 = z.tuple([z.number().min(0), z.number().min(0), z.number().min(0)])
 server.registerTool(
   "mat_from_model",
   {
+    annotations: Annotations.local,
     description:
       "Makes game materials from a textured model (EDGEfab's Add to Project, or any GLB): per material, its textures as .xbm files and a .mi on metal_base, written into a WolvenKit project " +
       "and put on the mesh's material entry of the same name. The model's UVs place the textures (no repeat). Reads a .glb's materials and images (color, metal and roughness, normal, glow), " +
@@ -1024,6 +1054,7 @@ server.registerTool(
 server.registerTool(
   "mat_desk",
   {
+    annotations: Annotations.destructive,
     description:
       "EDGEmat's Desk: the meshes and setups a modder works on before they go into a project, kept across restarts and shown in the extension's Desk view. " +
       "Each entry has an id and its own edits, so one mesh can be on the Desk more than once as variations (variation 2, 3, or a name). " +

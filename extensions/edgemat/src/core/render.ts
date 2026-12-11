@@ -13,7 +13,7 @@ import * as path from "node:path";
 import { bakeCoat, bakeColor, bakeNormal, bakeShine, isFlatNormal } from "./bake";
 import type { BridgeClient } from "./bridgeClient";
 import { Desk } from "./desk";
-import { isFilePath, namedMaterials, meshMaterials, type MaterialUse } from "./find";
+import { isFilePath, namedMaterials, meshMaterials, type HairStop, type MaterialUse } from "./find";
 import { wholeTexture } from "./images";
 import { liveMaterial, type LiveMaterial } from "./live";
 import { readPng, resize, writePng, type Image } from "./maps";
@@ -212,6 +212,16 @@ async function materialMaps(bridge: BridgeClient, lib: Library | undefined, dir:
     const baked = bakeDecal(diffuse, d.gradient ? await read(d.gradient) : undefined, d.mask ? await read(d.mask) : undefined, d.color, d.alpha);
     return { baseColor: writePng(baked.color), alphaMap: baked.alpha && writePng(baked.alpha), decal: true, normal };
   }
+  if (use.hair) {
+    // Hair strands: colored from the hair profile, see-through by Strand_Alpha. A picture (basic) gets the
+    // colors only. Its shine is flat from RoughnessScale and RoughnessBias (unverified).
+    const h = use.hair;
+    const [id, along, alpha] = [await read(h.id), await read(h.gradient), await read(h.alpha)];
+    if (!id && !along) return {};
+    const baked = bakeHair(id, along, basic ? undefined : alpha, h.idStops, h.rootToTipStops, h.cutoff);
+    const rough = Math.max(0, Math.min(1, (use.shine?.roughnessScale ?? 1) + (use.shine?.roughnessBias ?? 0)));
+    return { baseColor: writePng(baked.color), ...(baked.alpha ? { alphaMap: writePng(baked.alpha) } : {}), roughness: writePng(flat(rough)) };
+  }
   if (use.glass) {
     if (basic) return {};
     // Glass: its tint (the GlassTint texture times TintColor) as the color, see-through and smooth.
@@ -279,6 +289,50 @@ export function bakeDecal(diffuse: Image, gradient: Image | undefined, mask: Ima
     out[i + 2] = Math.round(b);
     out[i + 3] = 255;
     const v = Math.round(Math.max(0, Math.min(1, alpha)) * 255);
+    if (v < 250) clear = true;
+    a[i] = a[i + 1] = a[i + 2] = v;
+    a[i + 3] = 255;
+  }
+  return { color: { width: w, height: h, data: out }, alpha: clear ? { width: w, height: h, data: a } : undefined };
+}
+
+/** A hair profile gradient's color at `t` (0 to 1), straight between its stops; white when it has none. */
+export function hairGradientAt(stops: HairStop[], t: number): [number, number, number] {
+  if (!stops.length) return [255, 255, 255];
+  if (t <= stops[0][0]) return [stops[0][1], stops[0][2], stops[0][3]];
+  for (let k = 1; k < stops.length; k++) {
+    const [p1, ...c1] = stops[k];
+    if (t <= p1) {
+      const [p0, ...c0] = stops[k - 1];
+      const f = p1 > p0 ? (t - p0) / (p1 - p0) : 1;
+      return [0, 1, 2].map((j) => c0[j] + (c1[j] - c0[j]) * f) as [number, number, number];
+    }
+  }
+  const last = stops[stops.length - 1];
+  return [last[1], last[2], last[3]];
+}
+
+/**
+ * Hair strands' color and see-through (unverified against the game's shader): each texel's color is the ID
+ * gradient at Strand_ID's red times the root-to-tip gradient at Strand_Gradient's red; its see-through
+ * Strand_Alpha's red, cleared under `cutoff`. The maps are taken at the largest one's size. `alpha` is left
+ * out when every pixel shows.
+ */
+export function bakeHair(id: Image | undefined, along: Image | undefined, alpha: Image | undefined, idStops: HairStop[], rootToTip: HairStop[], cutoff: number): { color: Image; alpha?: Image } {
+  const maps = [id, along, alpha].filter((m): m is Image => !!m);
+  const w = Math.max(...maps.map((m) => m.width)), h = Math.max(...maps.map((m) => m.height));
+  const fit = (m: Image | undefined) => m && resize(m, w, h, false);
+  const [i0, g0, a0] = [fit(id), fit(along), fit(alpha)];
+  const out = new Uint8Array(w * h * 4), a = new Uint8Array(w * h * 4);
+  let clear = false;
+  for (let p = 0; p < w * h; p++) {
+    const i = p * 4;
+    const c1 = i0 ? hairGradientAt(idStops, i0.data[i] / 255) : [255, 255, 255];
+    const c2 = g0 ? hairGradientAt(rootToTip, g0.data[i] / 255) : [255, 255, 255];
+    for (let k = 0; k < 3; k++) out[i + k] = Math.round((c1[k] * c2[k]) / 255);
+    out[i + 3] = 255;
+    let v = a0 ? a0.data[i] : 255;
+    if (v / 255 < cutoff) v = 0;
     if (v < 250) clear = true;
     a[i] = a[i + 1] = a[i + 2] = v;
     a[i + 3] = 255;

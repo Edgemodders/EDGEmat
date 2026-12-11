@@ -69,6 +69,14 @@ export interface MaterialUse {
    * (metal_base.remt, an all-clear texture, threshold 1) hides a submesh this way: a look's unused decal patches.
    */
   cutout?: { threshold: number };
+  /**
+   * Hair strands (hair.mt and its kin): Strand_ID picks each strand's color from the hair profile's ID
+   * gradient, Strand_Gradient (root 0 to tip 1) its color along the strand from the root-to-tip gradient,
+   * and Strand_Alpha its see-through, cut at AlphaCutoff. Flow is the strands' direction (for shine along
+   * them). The profile (.hp) is the nearest HairProfile in the chain, else the template's. Each gradient is
+   * its stops as [position 0 to 1, r, g, b] (0 to 255), sorted.
+   */
+  hair?: { id?: string; gradient?: string; alpha?: string; flow?: string; cutoff: number; profile?: string; idStops: HairStop[]; rootToTipStops: HairStop[] };
   /** The .mi files between the mesh and the base material, when the material is external. */
   instances: string[];
 }
@@ -208,6 +216,28 @@ async function templateParameter(read: Reader, template: string, parameter: stri
 /** A mesh decal shader (mesh_decal*.mt, vehicle_mesh_decal.mt): a patch drawn over the surface beneath it. */
 export const isMeshDecalBase = (base: string) => /^base\\materials\\(vehicle_)?mesh_decal[a-z0-9_]*\.mt$/i.test(base);
 
+/** A stop of a hair profile's gradient: its position (0 to 1) and color (0 to 255 a channel). */
+export type HairStop = [number, number, number, number];
+
+/** Hair strands: hair.mt and hair_blendable.mt, hair_hideable.mt (not hair_proxy.mt, a far-off stand-in, nor hair_cyberspace.mt). */
+export const isHair = (base: string) => /^base\\materials\\hair(_blendable|_hideable)?\.mt$/i.test(base);
+
+/** A hair profile's two gradients, sorted; empty when it cannot be read. */
+async function hairProfile(read: Reader, profile: string | undefined): Promise<{ id: HairStop[]; rootToTip: HairStop[] }> {
+  const stops = (list: Json[] | undefined): HairStop[] =>
+    (list ?? [])
+      .map((e) => [e.value, e.color?.Red, e.color?.Green, e.color?.Blue] as HairStop)
+      .filter((s) => s.every((n) => typeof n === "number"))
+      .sort((a, b) => a[0] - b[0]);
+  if (!profile) return { id: [], rootToTip: [] };
+  try {
+    const root = (await read.json(profile)).Data?.RootChunk;
+    return { id: stops(root?.gradientEntriesID), rootToTip: stops(root?.gradientEntriesRootToTip) };
+  } catch {
+    return { id: [], rootToTip: [] };
+  }
+}
+
 /** A car body's layered paint with a clear coat over chosen layers. */
 export const isCarPaint = (base: string) => /^base\\materials\\vehicle_destr_blendshape\.mt$/i.test(base);
 
@@ -224,6 +254,7 @@ async function resolveMaterial(read: Reader, material: Json, name: string, chunk
   const decal: { diffuse?: string; color?: [number, number, number]; alpha?: number; gradient?: string; mask?: string } = {};
   const xbm = (x: unknown) => (typeof x === "string" && /\.xbm$/i.test(x) ? x : undefined);
   const rgb = (c: Json | undefined): [number, number, number] | undefined => (c && [c.Red, c.Green, c.Blue].every((n) => typeof n === "number") ? [c.Red, c.Green, c.Blue] : undefined);
+  const hair: { id?: string; gradient?: string; alpha?: string; flow?: string; cutoff?: number; profile?: string } = {};
   let masked = false, threshold: number | undefined;
   let current: Json | undefined = material;
   for (let depth = 0; current && depth < 8; depth++) {
@@ -258,6 +289,15 @@ async function resolveMaterial(read: Reader, material: Json, name: string, chunk
       if (value.MaskTexture !== undefined) decal.mask ??= xbm(v(value.MaskTexture));
       decal.color ??= rgb(value.DiffuseColor);
       if (typeof value.DiffuseAlpha === "number" && decal.alpha === undefined) decal.alpha = value.DiffuseAlpha;
+      if (value.Strand_ID !== undefined) hair.id ??= xbm(v(value.Strand_ID));
+      if (value.Strand_Gradient !== undefined) hair.gradient ??= xbm(v(value.Strand_Gradient));
+      if (value.Strand_Alpha !== undefined) hair.alpha ??= xbm(v(value.Strand_Alpha));
+      if (value.Flow !== undefined) hair.flow ??= xbm(v(value.Flow));
+      if (typeof value.AlphaCutoff === "number" && hair.cutoff === undefined) hair.cutoff = value.AlphaCutoff;
+      if (value.HairProfile !== undefined && hair.profile === undefined) {
+        const p = v(value.HairProfile);
+        if (typeof p === "string" && /\.hp$/i.test(p)) hair.profile = p;
+      }
       coat.facing ??= rgb(value.CoatTintFwd);
       coat.grazing ??= rgb(value.CoatTintSide);
       for (const key of ["Roughness", "Metalness"] as const) {
@@ -316,6 +356,22 @@ async function resolveMaterial(read: Reader, material: Json, name: string, chunk
       mask: gradientShader ? decal.mask ?? (await tex("MaskTexture")) : undefined,
     };
   }
+  if (isHair(use.base)) {
+    const tex = async (name: string) => xbm(v((await templateParameter(read, use.base, name))?.texture));
+    const cutoff = hair.cutoff ?? (await templateParameter(read, use.base, "AlphaCutoff"))?.scalar;
+    const profile = hair.profile ?? (v((await templateParameter(read, use.base, "HairProfile"))?.hairProfile) as string | undefined);
+    const stops = await hairProfile(read, profile);
+    use.hair = {
+      id: hair.id ?? (await tex("Strand_ID")),
+      gradient: hair.gradient ?? (await tex("Strand_Gradient")),
+      alpha: hair.alpha ?? (await tex("Strand_Alpha")),
+      flow: hair.flow ?? (await tex("Flow")),
+      cutoff: typeof cutoff === "number" ? cutoff : 0.33,
+      profile,
+      idStops: stops.id,
+      rootToTipStops: stops.rootToTip,
+    };
+  }
   if (isCarPaint(use.base)) {
     use.coat = { layerMin: coat.min ?? 0, layerMax: coat.max ?? 0, tintFacing: coat.facing ?? [255, 255, 255], tintGrazing: coat.grazing ?? [249, 249, 249], tintBias: coat.bias ?? 1 };
   }
@@ -328,16 +384,17 @@ async function resolveMaterial(read: Reader, material: Json, name: string, chunk
 }
 
 async function meshLook(read: Reader, meshPath: string, appearance: string, component?: string): Promise<MeshLook> {
-  const mesh = (await read.json(meshPath)).Data.RootChunk;
+  const data = (await read.json(meshPath)).Data;
+  const mesh = data.RootChunk;
   const looks = (mesh.appearances ?? []).map((a: Json) => a.Data ?? a);
   const look = looks.find((a: Json) => v(a.name) === appearance) ?? looks.find((a: Json) => v(a.name) === "default") ?? looks[0];
   const counts = new Map<string, number>();
   for (const n of look?.chunkMaterials ?? []) counts.set(v(n), (counts.get(v(n)) ?? 0) + 1);
-  return { mesh: meshPath, appearance: v(look?.name) ?? appearance, component, materials: await materialsOf(read, mesh, counts) };
+  return { mesh: meshPath, appearance: v(look?.name) ?? appearance, component, materials: await materialsOf(read, mesh, counts, data.EmbeddedFiles) };
 }
 
 /** The materials a mesh names, with how many render chunks use each, resolved to their setups or textures. */
-async function materialsOf(read: Reader, mesh: Json, counts: Map<string, number>): Promise<MaterialUse[]> {
+async function materialsOf(read: Reader, mesh: Json, counts: Map<string, number>, embedded?: Json[]): Promise<MaterialUse[]> {
   const entries: Json[] = mesh.materialEntries ?? [];
   const materials: MaterialUse[] = [];
   for (const [name, chunks] of counts) {
@@ -351,8 +408,15 @@ async function materialsOf(read: Reader, mesh: Json, counts: Map<string, number>
       const m = mesh.localMaterialBuffer?.materials?.[entry.index] ?? mesh.preloadLocalMaterialInstances?.[entry.index]?.Data;
       materials.push(m ? await resolveMaterial(read, m, name, chunks) : { name, chunks, base: "", multilayered: false, instances: [] });
     } else {
-      const ext = v(mesh.externalMaterials?.[entry.index]) as string | undefined;
-      const use = ext ? await resolveMaterial(read, { baseMaterial: { DepotPath: { $value: ext } } }, name, chunks) : { name, chunks, base: "", multilayered: false, instances: [] };
+      // Some meshes (hair caps) list an external material only in preloadExternalMaterials, its .mi embedded in
+      // the mesh's own EmbeddedFiles rather than a file of its own in the archives.
+      const ext = (v(mesh.externalMaterials?.[entry.index]) ?? v(mesh.preloadExternalMaterials?.[entry.index])) as string | undefined;
+      const inMesh = ext ? embedded?.find((f) => v(f.FileName)?.toLowerCase() === ext.toLowerCase())?.Content : undefined;
+      const use = inMesh
+        ? await resolveMaterial(read, inMesh, name, chunks)
+        : ext
+          ? await resolveMaterial(read, { baseMaterial: { DepotPath: { $value: ext } } }, name, chunks)
+          : { name, chunks, base: "", multilayered: false, instances: [] };
       materials.push(use);
     }
   }
@@ -365,8 +429,8 @@ async function materialsOf(read: Reader, mesh: Json, counts: Map<string, number>
  */
 export async function namedMaterials(bridge: BridgeClient, meshPath: string, names: string[], root?: string | (string | undefined)[]): Promise<MaterialUse[]> {
   const read = new Reader(bridge, root);
-  const mesh = (await read.json(meshPath)).Data.RootChunk;
-  return materialsOf(read, mesh, new Map(names.map((n) => [n, 0])));
+  const data = (await read.json(meshPath)).Data;
+  return materialsOf(read, data.RootChunk, new Map(names.map((n) => [n, 0])), data.EmbeddedFiles);
 }
 
 /** A mesh's materials in one appearance, or in every appearance when none is given. */

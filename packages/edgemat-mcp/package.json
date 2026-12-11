@@ -31,6 +31,7 @@
   "scripts": {
     "build": "node esbuild.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "annotations-check": "node scripts/annotations-check.mjs",
     "start": "node dist/server.cjs"
   },
   "devDependencies": {

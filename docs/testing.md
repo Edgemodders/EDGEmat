@@ -61,6 +61,9 @@ Last updated 2026-10-26.
 | [Layer check](#layer-check) | From `npm run layer-check`, on a copy of a project | #22 (for EDGEfab's FM) | 2026-12-06 | **Passed** (Claude, outside the game, on a copy of EDGEmat_PropParts; all 8 steps, step 8 added after the hand test's step 4). The MCP server's `mat_layer_part` and `mat_parts` checked over stdio the same day |
 | [Decal view check](#decal-view-check) | From `npm run decal-view-check` | M5 step 4 (REDcode #48) | 2026-12-09 | **Passed** (Claude, outside the game, all 5 steps; the dumpster's decals looked at over a checkerboard; step 5, a picture's decal, added after DC3) |
 | [Mesh decals in the 3D view](#mesh-decals-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main (4ffac3e or later) | M5 step 4, before 0.4.0 | 2026-12-09 (scripted) | **Partly run** (EDGEweb by script on fad6c3e): DC1 and DC2 as expected; DC3 as expected on a game decal (a picture's decal covered by the decal view check, step 5). Left: DC4, the owner's look, side by side with the game once it runs on 2.51 (REDcode's GS1 to GS7) |
+| [Hair view check](#hair-view-check) | From `npm run hair-view-check` | M5 step 4 (hair) | 2026-12-10 | **Passed** (Claude, outside the game, all 4 steps; Takemura's hair, its strands' color and see-through looked at) |
+| [Hair in the 3D view](#hair-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main (4ffac3e or later) | M5 step 4 (hair) | — | **Not run.** Added 2026-12-10, for EDGEweb's script: HV1 to HV3 in the editor; HV4 a look for the owner later, beside the game |
+| [Annotations check](#annotations-check) | From `npm run annotations-check` in `packages\edgemat-mcp` | #24 (EDGEchat's Codex) | 2026-12-10 | **Passed** (Claude: 18 tools, every one annotated; the seven reads run in Codex without asking) |
 | [Coat check](#coat-check) | From `npm run coat-check` | M5 step 4 (REDcode #46) | 2026-12-09 | **Passed** (Claude, outside the game, all 6 steps; steps 5 and 6 added 2026-12-09 with the proxy fix) |
 | [Clear coat in the 3D view](#clear-coat-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main (0eeabe7 or later) | M5 step 4, before 0.4.0 | 2026-12-08 (scripted) | **Partly run** (EDGEweb by script): CC1 sent and drawn on the paint only (55c0714), the owner's yes on the pictures 2026-12-09; CC2 as reworded passed on c727342 (the parked proxy in its own paint, no glow, no coat). Left: CC3, the owner's side-by-side with the game, once the game runs on 2.51 (REDcode's GS1 to GS7) |
 | [Decal check](#decal-check) | From `npm run decal-check`, in a scratch folder | #23 (for EDGEfab's decals, FMb) | 2026-12-08 | **Passed** (Claude, outside the game, all 9 steps; the picture's texture read back keeps its see-through). The MCP server's `mat_mesh_decal` checked over stdio the same day (an atlas letter, a picture, neither refused). In the game: EDGEfab's FMb |
@@ -1210,6 +1213,40 @@ Added 2026-12-01 (EDGEmat's to-do since REDcode #15 shipped file kinds in REDcod
 | 4 | Afterwards: on the Desk, both lines › **Remove** | |
 
 **Scripted run, 2026-12-01** (the EDGEweb session, on e429550 in a trial EDGEkit, REDcode main 6d030cd): **passed**, all four steps. The `.mesh` and `.mlsetup` menus hold **Open in EDGEmat** (between Open as JSON and Copy Game Path); the `.ent`, `.mlmask` and `_n01.xbm` menus do not. The mesh put the jacket on the Desk; the `.mlsetup` put a setup line on the Desk and opened it; both lines removed.
+
+### Hair view check
+
+Added 2026-12-10 (M5 step 4, hair first of skin, hair and eyes): hair as `renderMaterials` sends it. Hair strands (`hair.mt`, `hair_blendable.mt`, `hair_hideable.mt`) are colored from their hair profile (`.hp`, the nearest `HairProfile` in the chain, else the template's): each texel's color is the profile's ID gradient at `Strand_ID` times its root-to-tip gradient at `Strand_Gradient`, its see-through `Strand_Alpha`, cut under `AlphaCutoff`; the shine flat from `RoughnessScale` plus `RoughnessBias`. **Unverified against the game:** the multiply, which end of `Strand_Gradient` is the root, and the shine. A hair cap is a gradient-recolor mesh decal whose `.mi` the mesh keeps in its own embedded files (`preloadExternalMaterials`), which Find did not read before. `npm run build` in `extensions\edgemat`, then `npm run hair-view-check` (`--save <folder>` writes the maps).
+
+1. Takemura's hair (`base\characters\common\hair\hh_085_ma__takemura\hh_085_ma__takemura.mesh`): its two strand materials on `hair.mt`, each with its profile's stops, a color map and an `alphaMap` more than 30% clear; the cap (`hair_cap`) on `mesh_decal_gradientmap_recolor.mt` with `decal` and an `alphaMap`.
+2. The same strands under `red_merlot.hp`: the strands' mean color (weighed by the alpha) red over green and blue.
+3. With `RenderOptions.basic` (pictures): a color map, no `alphaMap`.
+4. `hairGradientAt` between and beyond its stops; `bakeHair`'s multiply and its cutoff, on two-pixel images.
+
+| Run | Result |
+|---|---|
+| 2026-12-10, Claude, dev PC, game 2.5 | **Passed**, all 4 steps. Step 1: `takemura_custom_cards` (hb_001_ma_a__takemura.hp, 4 ID and 3 root-to-tip stops) mean 71,70,70, 63% clear; `takemura_custom_cards_2` (the `_sides` profile) mean 113,112,112, 63% clear; the cap a decal. Step 2: 88,37,40. Looked at: grey strands darkening toward one end, clear between the cards' strands |
+
+### Hair in the 3D view
+
+Added 2026-12-10 (M5 step 4), for EDGEweb's script. Set-up: EDGEmat main from 2026-12-10 (the hair commit or later), REDcode main (4ffac3e or later, which draws `alphaMap`), launch config **Run EDGEmat with REDcode main**. Until now EDGEmat sent nothing for hair, so REDcode drew it in its own plain color: EDGEweb's baseline pictures of 2026-12-10, on a459464, are the "before".
+
+1. **HV1.** REDcode's **Game Assets** › `base\characters\common\hair\hh_085_ma__takemura\hh_085_ma__takemura.mesh` › **View in 3D**, **Materials** on. Expected: the material line names no hair material as not rendered; the strands show as dark grey strands with gaps between them, not as solid cards or rectangles; the cap on the scalp dark, with see-through edges.
+2. **HV2.** Turn the view round the hair, and close on its lower edge. Expected: no strand card flickers or turns solid. Note any card that shows only from one side (a card seen edge-on or from behind may vanish: REDcode draws one side; to be asked of REDcode if so).
+3. **HV3.** EDGEmat's **Find** view › the magnifier › `hh_085` › the mesh row's eye (**View in 3D**). Expected: the same as HV1.
+4. **HV4, a look for the owner, later, beside the game:** do Takemura's hair color and its darker or lighter ends read as in the game? (Settles which end of `Strand_Gradient` is the root.)
+
+| Run | Result |
+|---|---|
+| — | Not run |
+
+### Annotations check
+
+Added 2026-12-10 ([#24](https://github.com/Edgemodders/EDGEmat/issues/24), from EDGEchat: Codex reads MCP tool annotations to decide whether to ask before a call). Every tool of the MCP server carries one set of annotations, the strongest of its actions: reads `readOnlyHint` (`mat_templates`, `mat_microblends`, `mat_colors`, `mat_describe`, `mat_find`, `mat_parts`, `mat_materials`); writes on this PC, never the game folder, `destructiveHint` and `openWorldHint` false (`mat_library`, `mat_edit`, `mat_apply`, `mat_from_image`, `mat_from_model`, `mat_layer_part`, `mat_mesh_decal`); `mat_desk` destructive (its remove and clear delete Desk work); an AI service on the user's key `openWorldHint` (`mat_generate`, `mat_reshape`, `mat_restyle` for its patterns). `npm run build`, then `npm run annotations-check`, in `packages\edgemat-mcp`: it starts the server, reads `tools/list`, and says for each tool whether Codex runs it or asks (Codex's rule as EDGEchat read it: a missing hint counts as true). It fails when a tool has no annotations or a read would ask.
+
+| Run | Result |
+|---|---|
+| 2026-12-10, Claude, dev PC | **Passed**: 18 tools, all annotated. Codex runs 14 without asking; it asks before `mat_generate`, `mat_reshape`, `mat_restyle` and `mat_desk` |
 
 ### Decal view check
 
