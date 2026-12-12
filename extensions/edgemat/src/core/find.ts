@@ -76,6 +76,12 @@ export interface MaterialUse {
    * them). The profile (.hp) is the nearest HairProfile in the chain, else the template's. Each gradient is
    * its stops as [position 0 to 1, r, g, b] (0 to 255), sorted.
    */
+  /**
+   * Skin (skin.mt and its kin): the skin tone a look sets over the color texture, TintColor (0 to 255 a
+   * channel) at TintScale (0 to 1, 0 for none) where TintColorMask's red is (unverified: its green and blue
+   * mean something else). Each the nearest in the chain, else the template's.
+   */
+  skinTone?: { color: [number, number, number]; scale: number; mask?: string };
   hair?: { id?: string; gradient?: string; alpha?: string; flow?: string; cutoff: number; profile?: string; idStops: HairStop[]; rootToTipStops: HairStop[] };
   /** The .mi files between the mesh and the base material, when the material is external. */
   instances: string[];
@@ -219,6 +225,9 @@ export const isMeshDecalBase = (base: string) => /^base\\materials\\(vehicle_)?m
 /** A stop of a hair profile's gradient: its position (0 to 1) and color (0 to 255 a channel). */
 export type HairStop = [number, number, number, number];
 
+/** Skin: skin.mt and skin_blendable.mt, skin_morph.mt, skin_cyberware_customization.mt. */
+export const isSkin = (base: string) => /^base\\materials\\skin(_blendable|_morph|_cyberware_customization)?\.mt$/i.test(base);
+
 /** Hair strands: hair.mt and hair_blendable.mt, hair_hideable.mt (not hair_proxy.mt, a far-off stand-in, nor hair_cyberspace.mt). */
 export const isHair = (base: string) => /^base\\materials\\hair(_blendable|_hideable)?\.mt$/i.test(base);
 
@@ -255,6 +264,7 @@ async function resolveMaterial(read: Reader, material: Json, name: string, chunk
   const xbm = (x: unknown) => (typeof x === "string" && /\.xbm$/i.test(x) ? x : undefined);
   const rgb = (c: Json | undefined): [number, number, number] | undefined => (c && [c.Red, c.Green, c.Blue].every((n) => typeof n === "number") ? [c.Red, c.Green, c.Blue] : undefined);
   const hair: { id?: string; gradient?: string; alpha?: string; flow?: string; cutoff?: number; profile?: string } = {};
+  const tone: { color?: [number, number, number]; scale?: number; mask?: string } = {};
   let masked = false, threshold: number | undefined;
   let current: Json | undefined = material;
   for (let depth = 0; current && depth < 8; depth++) {
@@ -289,6 +299,9 @@ async function resolveMaterial(read: Reader, material: Json, name: string, chunk
       if (value.MaskTexture !== undefined) decal.mask ??= xbm(v(value.MaskTexture));
       decal.color ??= rgb(value.DiffuseColor);
       if (typeof value.DiffuseAlpha === "number" && decal.alpha === undefined) decal.alpha = value.DiffuseAlpha;
+      tone.color ??= rgb(value.TintColor);
+      if (typeof value.TintScale === "number" && tone.scale === undefined) tone.scale = value.TintScale;
+      if (value.TintColorMask !== undefined) tone.mask ??= xbm(v(value.TintColorMask));
       if (value.Strand_ID !== undefined) hair.id ??= xbm(v(value.Strand_ID));
       if (value.Strand_Gradient !== undefined) hair.gradient ??= xbm(v(value.Strand_Gradient));
       if (value.Strand_Alpha !== undefined) hair.alpha ??= xbm(v(value.Strand_Alpha));
@@ -355,6 +368,14 @@ async function resolveMaterial(read: Reader, material: Json, name: string, chunk
       gradient: gradientShader ? decal.gradient ?? (await tex("GradientMap")) : undefined,
       mask: gradientShader ? decal.mask ?? (await tex("MaskTexture")) : undefined,
     };
+  }
+  if (isSkin(use.base)) {
+    const scale = tone.scale ?? (await templateParameter(read, use.base, "TintScale"))?.scalar;
+    if (typeof scale === "number" && scale > 0) {
+      const color = tone.color ?? rgb((await templateParameter(read, use.base, "TintColor"))?.color);
+      const mask = tone.mask ?? xbm(v((await templateParameter(read, use.base, "TintColorMask"))?.texture));
+      if (color) use.skinTone = { color, scale: Math.min(1, scale), mask };
+    }
   }
   if (isHair(use.base)) {
     const tex = async (name: string) => xbm(v((await templateParameter(read, use.base, name))?.texture));

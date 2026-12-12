@@ -230,14 +230,16 @@ async function materialMaps(bridge: BridgeClient, lib: Library | undefined, dir:
     return { baseColor: writePng(shade(await read(g.tintTexture), [g.tint[0] / 255, g.tint[1] / 255, g.tint[2] / 255], undefined)), normal, roughness: writePng(flat(look.roughness)), opacity: look.opacity };
   }
   const color = use.baseColor ? await texture(use.baseColor) : undefined;
+  // A skin look's tone over its color texture (skin.mt's TintColor at TintScale; unverified).
+  const toned = use.skinTone && color ? skinTone(readPng(fs.readFileSync(color)), await read(use.skinTone.mask), use.skinTone.color, use.skinTone.scale) : undefined;
   const glowMask = use.glow?.mask ? await read(use.glow.mask) : undefined;
   // A glow whose mask cannot be read is left out, not spread over the whole part.
   const g = use.glow && (!use.glow.mask || glowMask) ? use.glow : undefined;
   let baseColor: Uint8Array | undefined;
   let glow: Pick<Maps, "emissive" | "emissiveIntensity"> = {};
-  if (!use.tint && !g) baseColor = bytes(color);
+  if (!use.tint && !g) baseColor = toned ? writePng(toned) : bytes(color);
   else if (color || g) {
-    const image = color ? readPng(fs.readFileSync(color)) : undefined;
+    const image = toned ?? (color ? readPng(fs.readFileSync(color)) : undefined);
     if (g && !basic) {
       // The lit color under the glow goes dark where it glows, as before; the glow itself is the viewer's to draw.
       baseColor = writePng(shade(image, use.tint, { mask: glowMask, color: [0, 0, 0], ev: g.ev }));
@@ -294,6 +296,31 @@ export function bakeDecal(diffuse: Image, gradient: Image | undefined, mask: Ima
     a[i + 3] = 255;
   }
   return { color: { width: w, height: h, data: out }, alpha: clear ? { width: w, height: h, data: a } : undefined };
+}
+
+/**
+ * A skin look's tone over its color texture (unverified against the game's shader): each texel moves toward
+ * the tint color, keeping the texture's own light and shade (its color over the texture's mean), by `scale`
+ * times the mask's red (all of it without a mask). The texture's alpha is kept.
+ */
+export function skinTone(albedo: Image, mask: Image | undefined, tint: [number, number, number], scale: number): Image {
+  const { width: w, height: h } = albedo;
+  const m = mask && (mask.width !== w || mask.height !== h ? resize(mask, w, h, false) : mask);
+  const mean = [0, 0, 0];
+  for (let i = 0; i < albedo.data.length; i += 4) for (let k = 0; k < 3; k++) mean[k] += albedo.data[i + k];
+  const n = w * h;
+  const avg = mean.map((x) => Math.max(1, x / n));
+  const out = new Uint8Array(albedo.data.length);
+  for (let i = 0; i < albedo.data.length; i += 4) {
+    const t = Math.max(0, Math.min(1, scale * (m ? m.data[i] / 255 : 1)));
+    for (let k = 0; k < 3; k++) {
+      const a = albedo.data[i + k];
+      const target = Math.min(255, (tint[k] * a) / avg[k]);
+      out[i + k] = Math.round(a + (target - a) * t);
+    }
+    out[i + 3] = albedo.data[i + 3];
+  }
+  return { width: w, height: h, data: out };
 }
 
 /** A hair profile gradient's color at `t` (0 to 1), straight between its stops; white when it has none. */
