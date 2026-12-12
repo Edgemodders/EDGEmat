@@ -801,6 +801,7 @@
     "decal-view-check": "node scripts/decal-view-check.mjs",
     "hair-view-check": "node scripts/hair-view-check.mjs",
     "skin-view-check": "node scripts/skin-view-check.mjs",
+    "eye-view-check": "node scripts/eye-view-check.mjs",
     "check:wiki": "node scripts/wiki-check.mjs"
   },
   "dependencies": {

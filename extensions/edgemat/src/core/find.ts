@@ -82,6 +82,17 @@ export interface MaterialUse {
    * mean something else). Each the nearest in the chain, else the template's.
    */
   skinTone?: { color: [number, number, number]; scale: number; mask?: string };
+  /**
+   * An eye's wet shadow shell (eye_shadow.mt): a soft shadow over the eye's corners and lid edges, ShadowColor
+   * (0 to 255 a channel) where Mask's alpha says, to the power Exponent, times Intensity (unverified). Each the
+   * nearest in the chain, else the template's.
+   */
+  eyeShadow?: { mask?: string; color: [number, number, number]; intensity: number; exponent: number };
+  /**
+   * An eye's iris color (eye_gradient.mt): IrisColorGradient (a .gradient's stops, as HairStop) looked up by
+   * IrisMask's grey, laid over the color texture where the mask's alpha is (the iris; unverified).
+   */
+  iris?: { mask: string; stops: HairStop[]; gradient?: string };
   hair?: { id?: string; gradient?: string; alpha?: string; flow?: string; cutoff: number; profile?: string; idStops: HairStop[]; rootToTipStops: HairStop[] };
   /** The .mi files between the mesh and the base material, when the material is external. */
   instances: string[];
@@ -225,6 +236,26 @@ export const isMeshDecalBase = (base: string) => /^base\\materials\\(vehicle_)?m
 /** A stop of a hair profile's gradient: its position (0 to 1) and color (0 to 255 a channel). */
 export type HairStop = [number, number, number, number];
 
+/** An eye whose iris takes its color from a gradient: eye_gradient.mt. */
+export const isIrisGradient = (base: string) => /^base\\materials\\eye_gradient\.mt$/i.test(base);
+
+/** A .gradient's stops (gradientEntries), sorted; empty when it cannot be read. */
+async function gradientStops(read: Reader, file: string | undefined): Promise<HairStop[]> {
+  if (!file) return [];
+  try {
+    const list: Json[] = (await read.json(file)).Data?.RootChunk?.gradientEntries ?? [];
+    return list
+      .map((e) => [e.value, e.color?.Red, e.color?.Green, e.color?.Blue] as HairStop)
+      .filter((s) => s.every((n) => typeof n === "number"))
+      .sort((a, b) => a[0] - b[0]);
+  } catch {
+    return [];
+  }
+}
+
+/** An eye's wet shadow shell: eye_shadow.mt and eye_shadow_blendable.mt. */
+export const isEyeShadow = (base: string) => /^base\\materials\\eye_shadow(_blendable)?\.mt$/i.test(base);
+
 /** Skin: skin.mt and skin_blendable.mt, skin_morph.mt, skin_cyberware_customization.mt. */
 export const isSkin = (base: string) => /^base\\materials\\skin(_blendable|_morph|_cyberware_customization)?\.mt$/i.test(base);
 
@@ -265,6 +296,8 @@ async function resolveMaterial(read: Reader, material: Json, name: string, chunk
   const rgb = (c: Json | undefined): [number, number, number] | undefined => (c && [c.Red, c.Green, c.Blue].every((n) => typeof n === "number") ? [c.Red, c.Green, c.Blue] : undefined);
   const hair: { id?: string; gradient?: string; alpha?: string; flow?: string; cutoff?: number; profile?: string } = {};
   const tone: { color?: [number, number, number]; scale?: number; mask?: string } = {};
+  const shadow: { mask?: string; color?: [number, number, number]; intensity?: number; exponent?: number } = {};
+  const iris: { mask?: string; gradient?: string } = {};
   let masked = false, threshold: number | undefined;
   let current: Json | undefined = material;
   for (let depth = 0; current && depth < 8; depth++) {
@@ -299,6 +332,15 @@ async function resolveMaterial(read: Reader, material: Json, name: string, chunk
       if (value.MaskTexture !== undefined) decal.mask ??= xbm(v(value.MaskTexture));
       decal.color ??= rgb(value.DiffuseColor);
       if (typeof value.DiffuseAlpha === "number" && decal.alpha === undefined) decal.alpha = value.DiffuseAlpha;
+      if (value.IrisMask !== undefined) iris.mask ??= xbm(v(value.IrisMask));
+      if (value.IrisColorGradient !== undefined && iris.gradient === undefined) {
+        const p = v(value.IrisColorGradient);
+        if (typeof p === "string" && /\.gradient$/i.test(p)) iris.gradient = p;
+      }
+      if (value.Mask !== undefined) shadow.mask ??= xbm(v(value.Mask));
+      shadow.color ??= rgb(value.ShadowColor);
+      if (typeof value.Intensity === "number" && shadow.intensity === undefined) shadow.intensity = value.Intensity;
+      if (typeof value.Exponent === "number" && shadow.exponent === undefined) shadow.exponent = value.Exponent;
       tone.color ??= rgb(value.TintColor);
       if (typeof value.TintScale === "number" && tone.scale === undefined) tone.scale = value.TintScale;
       if (value.TintColorMask !== undefined) tone.mask ??= xbm(v(value.TintColorMask));
@@ -369,8 +411,26 @@ async function resolveMaterial(read: Reader, material: Json, name: string, chunk
       mask: gradientShader ? decal.mask ?? (await tex("MaskTexture")) : undefined,
     };
   }
+  if (isIrisGradient(use.base)) {
+    const mask = iris.mask ?? xbm(v((await templateParameter(read, use.base, "IrisMask"))?.texture));
+    const gradient = iris.gradient ?? (v((await templateParameter(read, use.base, "IrisColorGradient"))?.gradient) as string | undefined);
+    const stops = await gradientStops(read, gradient);
+    if (mask && stops.length) use.iris = { mask, stops, gradient };
+  }
+  if (isEyeShadow(use.base)) {
+    const num = async (name: string, fallback: number) => {
+      const s = (await templateParameter(read, use.base, name))?.scalar;
+      return typeof s === "number" ? s : fallback;
+    };
+    use.eyeShadow = {
+      mask: shadow.mask ?? xbm(v((await templateParameter(read, use.base, "Mask"))?.texture)),
+      color: shadow.color ?? rgb((await templateParameter(read, use.base, "ShadowColor"))?.color) ?? [0, 0, 0],
+      intensity: shadow.intensity ?? (await num("Intensity", 1)),
+      exponent: shadow.exponent ?? (await num("Exponent", 1)),
+    };
+  }
   if (isSkin(use.base)) {
-    const scale = tone.scale ?? (await templateParameter(read, use.base, "TintScale"))?.scalar;
+    const scale =tone.scale ?? (await templateParameter(read, use.base, "TintScale"))?.scalar;
     if (typeof scale === "number" && scale > 0) {
       const color = tone.color ?? rgb((await templateParameter(read, use.base, "TintColor"))?.color);
       const mask = tone.mask ?? xbm(v((await templateParameter(read, use.base, "TintColorMask"))?.texture));

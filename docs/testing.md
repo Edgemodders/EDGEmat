@@ -65,6 +65,8 @@ Last updated 2026-10-26.
 | [Hair in the 3D view](#hair-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main (4ffac3e or later) | M5 step 4 (hair) | 2026-12-10 (scripted) | **Partly run** (EDGEweb by script on 5642c8f): HV1 to HV3 as expected (strands with gaps, the cap a decal); the scalp covered the hair from the front and below, fixed on REDcode's side (#50, its main 37e5956). HV2 again on REDcode 37e5956 as expected (hair all round; harder strand edges from the cut). Left: HV4, the owner's look beside the game |
 | [Skin view check](#skin-view-check) | From `npm run skin-view-check` | M5 step 4 (skin) | 2026-12-11 | **Passed** (Claude, outside the game, all 3 steps; Takemura's pale and dark looks looked at) |
 | [Skin in the 3D view](#skin-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main | M5 step 4 (skin) | — | **Not run.** Added 2026-12-11, for EDGEweb's script: SK1 to SK3 in the editor; SK4 a look for the owner beside the game |
+| [Eye view check](#eye-view-check) | From `npm run eye-view-check` | M5 step 4 (eyes) | 2026-12-11 | **Passed** (Claude, outside the game, all 3 steps; Takemura's eye looked at: a brown iris from its gradient) |
+| [Eyes in the 3D view](#eyes-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main | M5 step 4 (eyes) | — | **Not run.** Added 2026-12-11, for EDGEweb's script: EV1 to EV3 in the editor; EV4 a look for the owner beside the game |
 | [Wiki check](#wiki-check) | From `npm run check:wiki` | #26 (the wiki buttons) | 2026-12-11 | **Passed** (Claude: 5 tab cases, 4 views with a page and a button, 7 pages on the live wiki) |
 | [Wiki buttons](#wiki-buttons) | By hand, Ctrl+F5 | #26 | — | **Not run.** Added 2026-12-11, for EDGEweb's script (WB1 to WB5) |
 | [Annotations check](#annotations-check) | From `npm run annotations-check` in `packages\edgemat-mcp` | #24 (EDGEchat's Codex) | 2026-12-10 | **Passed** (Claude: 18 tools, every one annotated; the seven reads run in Codex without asking) |
@@ -1265,6 +1267,31 @@ Added 2026-12-11 (M5 step 4), for EDGEweb's script. Set-up: EDGEmat main from 20
 2. **SK2.** Switch the look to `06_bl_dark`, then to `03_ca_senna`. Expected: `06_bl_dark` clearly darker and browner than the first look, with the same detail (stubble, scar, pores); `03_ca_senna` between them or close to the first look. Nothing else changes.
 3. **SK3.** EDGEmat's **Find** view › the magnifier › `h0_001_ma_a__takemura` › the look row `06_bl_dark` › its eye (**View in 3D**). Expected: as SK2's `06_bl_dark`.
 4. **SK4, a look for the owner, beside the game:** an NPC or V with a dark skin tone in the game beside the same tone in REDcode's view: does the tone read the same (how dark, how warm)? And does the skin look waxy without the game's soft light through it (subsurface scattering)?
+
+| Run | Result |
+|---|---|
+| — | Not run |
+
+### Eye view check
+
+Added 2026-12-11 (M5 step 4, eyes, the last of skin, hair and eyes): eyes as `renderMaterials` sends them. An eye mesh has three materials: the eye (`eye_gradient.mt`, or `eye.mt`), a wet shadow shell over it (`eye_shadow.mt`) and the lashes (`hair.mt`, covered by the hair work). The eye drew its texture already, but its iris is grey-blue in the texture: the color comes from `IrisColorGradient` (a `.gradient`) looked up by `IrisMask`'s grey where the mask's alpha is (the iris); now laid over. The shell sent nothing, so REDcode drew it in a plain color over the eye; now it is a decal (REDcode #48's fields), `ShadowColor` where `Mask`'s alpha to the power `Exponent` times `Intensity` says, clear over the eye's middle. **Unverified against the game:** both blends; the refraction, the highlight (`Blick`, a cubemap) and the wetness are not drawn. `npm run build` in `extensions\edgemat`, then `npm run eye-view-check` (`--save <folder>` writes the maps).
+
+1. Takemura's eyes (`base\characters\main_npc\takemura\h0_001_ma_a__takemura\he_001_ma_a__takemura.mesh`, look `default`): the eye with `eye_brown.gradient`, its iris (a ring at 0.10 to 0.15 of the map's width from the middle) brown, red over green over blue, the pupil dark; the shell a decal, its `alphaMap` over half clear and showing somewhere; the lashes strands with an `alphaMap`.
+2. With `RenderOptions.basic` (pictures): the shell sends nothing.
+3. `irisColor` and `eyeShadowAlpha` on two-pixel images.
+
+| Run | Result |
+|---|---|
+| 2026-12-11, Claude, dev PC, game 2.5 | **Passed**, all 3 steps. Step 1: iris 69,55,47, pupil 4,6,6; the shell's `alphaMap` 256 × 256, at most 114, 91% clear, color 125,58,58. Looked at: the iris brown with its fibres, the pupil and its white rim kept |
+
+### Eyes in the 3D view
+
+Added 2026-12-11 (M5 step 4), for EDGEweb's script. Set-up: EDGEmat main from 2026-12-11 (the eye commit or later), REDcode main, launch config **Run EDGEmat with REDcode main**.
+
+1. **EV1.** REDcode's **Game Assets** › **Filter Game Assets** › `he_001_ma_a__takemura` › the row `he_001_ma_a__takemura.mesh` › right-click › **Open in Editor**, **Materials** on, look `default`. Expected: two eyeballs with brown irises and dark pupils; nothing solid in a plain color over them (the wet shell shows at most as a faint reddish shadow at the corners); the lashes as fine strands; the material line names nothing as not rendered (the tooltip lists the shell as a decal).
+2. **EV2.** Turn round the eyes and close in. Expected: no flicker where the shell lies over the eyeball; the iris stays brown from every side.
+3. **EV3.** EDGEmat's **Find** view › the magnifier › `he_001_ma_a__takemura` › the look row `default` › its eye (**View in 3D**). Expected: as EV1.
+4. **EV4, a look for the owner, beside the game:** Takemura's eyes (or V's, in the same color) in the game beside REDcode's view: does the iris color read the same? The game's eye has a highlight and wetness REDcode's view does not draw.
 
 | Run | Result |
 |---|---|

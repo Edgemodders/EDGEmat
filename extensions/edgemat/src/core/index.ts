@@ -24,9 +24,9 @@ export { loadMicroblends, readMicroblend, type MicroblendMask } from "./microble
 export { bakeColor, bakeNormal, bakeShine, BakeSize, isFlatNormal, loadSurfaceTextures } from "./bake";
 export { projectMaterialFiles, ProjectFileKinds, type ProjectFile, type ProjectFileKind } from "./projectFiles";
 export { gamePathInProject, inOwnArchive, openSetup, readSetup, withSetup, type OpenedSetup, type SetupSource } from "./openSetup";
-export { addToInventory, isFilePath, isHair, isSkin, itemMaterials, itemsWearing, loadItems, meshMaterials, namedMaterials, searchItems, type HairStop, type ItemEntry, type ItemLook, type ItemMaterials, type MaterialUse, type MeshLook, type WornBy } from "./find";
+export { addToInventory, isEyeShadow, isFilePath, isHair, isIrisGradient, isSkin, itemMaterials, itemsWearing, loadItems, meshMaterials, namedMaterials, searchItems, type HairStop, type ItemEntry, type ItemLook, type ItemMaterials, type MaterialUse, type MeshLook, type WornBy } from "./find";
 export { Desk, deskLabel, deskProjectName, type DeskConflict, type DeskEntry, type DeskResult } from "./desk";
-export { bakeDecal, bakeHair, cutoutMap, hairGradientAt, skinTone, glowColor, glowIntensity, renderMaterials, viewerGlow, ViewerGlowMost, viewerNormal, type RenderedMaterial, type RenderOptions, type RenderRequest } from "./render";
+export { bakeDecal, bakeHair, cutoutMap, eyeShadowAlpha, hairGradientAt, irisColor, skinTone, glowColor, glowIntensity, renderMaterials, viewerGlow, ViewerGlowMost, viewerNormal, type RenderedMaterial, type RenderOptions, type RenderRequest } from "./render";
 export { liveMaterial, liveUniforms, LiveVersion, type LiveMaterial } from "./live";
 export { blendNormals, makeSeamless, normalMap, readPng, repeat, resize, roughnessMap, seamScore, squareCrop, tilesAlready, tiling, writePng, type Image } from "./maps";
 export { editImage, errorText, generateImage, generateTexture, listModels, texturePrompt, ImageServiceError, Services, type CallOptions, type DetailSize, type GeneratedImage, type ImageModel, type ImageSize, type ImageUsage, type Quality, type ServiceId, type ServiceInfo } from "./imageServices";

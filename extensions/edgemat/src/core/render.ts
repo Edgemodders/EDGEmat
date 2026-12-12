@@ -222,6 +222,14 @@ async function materialMaps(bridge: BridgeClient, lib: Library | undefined, dir:
     const rough = Math.max(0, Math.min(1, (use.shine?.roughnessScale ?? 1) + (use.shine?.roughnessBias ?? 0)));
     return { baseColor: writePng(baked.color), ...(baked.alpha ? { alphaMap: writePng(baked.alpha) } : {}), roughness: writePng(flat(rough)) };
   }
+  if (use.eyeShadow) {
+    // The eye's wet shadow shell: a soft shadow blended over the eye, drawn as a decal (REDcode #48's fields),
+    // so it never covers the eye. A picture (basic) leaves it out.
+    if (basic) return {};
+    const s = use.eyeShadow;
+    const alpha = eyeShadowAlpha(await read(s.mask), s.intensity, s.exponent);
+    return { baseColor: writePng(flatColor(s.color)), alphaMap: writePng(alpha), decal: true };
+  }
   if (use.glass) {
     if (basic) return {};
     // Glass: its tint (the GlassTint texture times TintColor) as the color, see-through and smooth.
@@ -231,7 +239,12 @@ async function materialMaps(bridge: BridgeClient, lib: Library | undefined, dir:
   }
   const color = use.baseColor ? await texture(use.baseColor) : undefined;
   // A skin look's tone over its color texture (skin.mt's TintColor at TintScale; unverified).
-  const toned = use.skinTone && color ? skinTone(readPng(fs.readFileSync(color)), await read(use.skinTone.mask), use.skinTone.color, use.skinTone.scale) : undefined;
+  // An eye's iris color from its gradient (eye_gradient.mt; unverified).
+  let toned = use.skinTone && color ? skinTone(readPng(fs.readFileSync(color)), await read(use.skinTone.mask), use.skinTone.color, use.skinTone.scale) : undefined;
+  if (use.iris && color) {
+    const mask = await read(use.iris.mask);
+    if (mask) toned = irisColor(toned ?? readPng(fs.readFileSync(color)), mask, use.iris.stops);
+  }
   const glowMask = use.glow?.mask ? await read(use.glow.mask) : undefined;
   // A glow whose mask cannot be read is left out, not spread over the whole part.
   const g = use.glow && (!use.glow.mask || glowMask) ? use.glow : undefined;
@@ -323,6 +336,23 @@ export function skinTone(albedo: Image, mask: Image | undefined, tint: [number, 
   return { width: w, height: h, data: out };
 }
 
+/**
+ * An eye's iris colored from its gradient (unverified against the game's shader): where the iris mask's alpha
+ * is, the texture moves toward the gradient's color at the mask's grey. The texture's alpha is kept.
+ */
+export function irisColor(albedo: Image, mask: Image, stops: HairStop[]): Image {
+  const { width: w, height: h } = albedo;
+  const m = mask.width !== w || mask.height !== h ? resize(mask, w, h, false) : mask;
+  const out = new Uint8Array(albedo.data.length);
+  for (let i = 0; i < albedo.data.length; i += 4) {
+    const t = m.data[i + 3] / 255;
+    const c = hairGradientAt(stops, m.data[i] / 255);
+    for (let k = 0; k < 3; k++) out[i + k] = Math.round(albedo.data[i + k] + (c[k] - albedo.data[i + k]) * t);
+    out[i + 3] = albedo.data[i + 3];
+  }
+  return { width: w, height: h, data: out };
+}
+
 /** A hair profile gradient's color at `t` (0 to 1), straight between its stops; white when it has none. */
 export function hairGradientAt(stops: HairStop[], t: number): [number, number, number] {
   if (!stops.length) return [255, 255, 255];
@@ -382,6 +412,26 @@ export function cutoutMap(color: Image, threshold: number): Image | undefined {
     out[i + 3] = 255;
   }
   return cut ? { width: color.width, height: color.height, data: out } : undefined;
+}
+
+/**
+ * An eye shadow shell's see-through (unverified against the game's shader): its mask's alpha to the power
+ * `exponent`, times `intensity`; all clear without a mask.
+ */
+export function eyeShadowAlpha(mask: Image | undefined, intensity: number, exponent: number): Image {
+  if (!mask) return flat(0);
+  const out = new Uint8Array(mask.width * mask.height * 4);
+  for (let i = 0; i < out.length; i += 4) {
+    const v = Math.max(0, Math.min(1, Math.pow(mask.data[i + 3] / 255, Math.max(0.01, exponent)) * intensity));
+    out[i] = out[i + 1] = out[i + 2] = Math.round(v * 255);
+    out[i + 3] = 255;
+  }
+  return { width: mask.width, height: mask.height, data: out };
+}
+
+/** A small flat color map (0 to 255 a channel). */
+function flatColor(c: [number, number, number]): Image {
+  return { width: 4, height: 4, data: new Uint8Array(4 * 4 * 4).map((_, i) => (i % 4 === 3 ? 255 : c[i % 4])) };
 }
 
 /** A small flat grey map. */
