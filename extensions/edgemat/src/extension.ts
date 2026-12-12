@@ -11,6 +11,7 @@ import { registerPartCommands } from "./partCommands";
 import { DeskView } from "./deskView";
 import { ProjectView } from "./projectView";
 import { revealInFileExplorer } from "./reveal";
+import { registerWiki } from "./wiki";
 import { FindView, openFoundSetup, type Node } from "./findView";
 import { LibraryView } from "./libraryView";
 import { MaterialPage } from "./materialPage";
@@ -425,6 +426,7 @@ async function openMaterial(arg: unknown, host: SetupEditorHost): Promise<void> 
 
 export function activate(context: vscode.ExtensionContext): EDGEmatApi {
   output = vscode.window.createOutputChannel("EDGEmat");
+  registerWiki(context);
   view = new LibraryView();
   tree = vscode.window.createTreeView("edgemat.library", { treeDataProvider: view, showCollapseAll: true }) as vscode.TreeView<unknown>;
   void vscode.commands.executeCommand("setContext", "edgemat.filtered", false);

@@ -1,0 +1,30 @@
+// Which page of the EDGE wiki covers which part of EDGEmat (no VS Code imports; #26, as REDcode's wikiPages.ts).
+// Pages are relative to the wiki's root, https://edgemodders.ai/wiki/; anchors are the wiki's own heading ids, so
+// keep those headings' names. `npm run check:wiki` fetches each one from the live wiki.
+
+/**
+ * Each view's wiki page, by the end of its view id (`edgemat.<view>`); each has a command `edgemat.wiki.<view>` in
+ * package.json, shown on that view's title bar. The Project view has no page yet (the wiki follows releases, and
+ * it ships in 0.4.0): EDGEmat's front page until it has one.
+ */
+export const WikiPages: Record<string, string> = {
+  desk: "edgemat/desk.html",
+  project: "edgemat/index.html",
+  library: "edgemat/game-materials.html",
+  find: "edgemat/find.html",
+};
+
+export const WikiHome = "edgemat/index.html";
+
+/** Each editor tab's page, by its view type (the setup editor's, or a panel's). */
+const ByViewType: Record<string, string> = {
+  "edgemat.setup": "edgemat/setup-editor.html",
+  "edgemat.material": "edgemat/new-material.html",
+  "edgemat.surface": "edgemat/surfaces.html",
+};
+
+/** The wiki page for an editor tab, by its view type (VS Code may prefix a panel's, as `mainThreadWebview-<type>`); EDGEmat's front page for anything else. */
+export function wikiPageForTab(viewType: string | undefined): string {
+  const type = viewType?.replace(/^.*?(edgemat\.)/, "$1") ?? "";
+  return ByViewType[type] ?? WikiHome;
+}

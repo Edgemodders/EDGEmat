@@ -346,6 +346,42 @@
         "title": "Copy Path",
         "category": "EDGEmat",
         "icon": "$(copy)"
+      },
+      {
+        "command": "edgemat.wiki",
+        "title": "Open the Wiki",
+        "category": "EDGEmat",
+        "icon": "$(book)"
+      },
+      {
+        "command": "edgemat.wiki.desk",
+        "title": "Open the Desk in the Wiki",
+        "category": "EDGEmat",
+        "icon": "$(book)"
+      },
+      {
+        "command": "edgemat.wiki.project",
+        "title": "Open the Project View in the Wiki",
+        "category": "EDGEmat",
+        "icon": "$(book)"
+      },
+      {
+        "command": "edgemat.wiki.library",
+        "title": "Open Game Materials in the Wiki",
+        "category": "EDGEmat",
+        "icon": "$(book)"
+      },
+      {
+        "command": "edgemat.wiki.find",
+        "title": "Open Find in the Wiki",
+        "category": "EDGEmat",
+        "icon": "$(book)"
+      },
+      {
+        "command": "edgemat.wiki.editor",
+        "title": "Open This Page in the Wiki",
+        "category": "EDGEmat",
+        "icon": "$(book)"
       }
     ],
     "menus": {
@@ -414,6 +450,26 @@
           "command": "edgemat.connectAssistant",
           "when": "view == edgemat.library",
           "group": "more@3"
+        },
+        {
+          "command": "edgemat.wiki.desk",
+          "when": "view == edgemat.desk",
+          "group": "navigation@9"
+        },
+        {
+          "command": "edgemat.wiki.project",
+          "when": "view == edgemat.project",
+          "group": "navigation@9"
+        },
+        {
+          "command": "edgemat.wiki.library",
+          "when": "view == edgemat.library",
+          "group": "navigation@9"
+        },
+        {
+          "command": "edgemat.wiki.find",
+          "when": "view == edgemat.find",
+          "group": "navigation@9"
         }
       ],
       "view/item/context": [
@@ -637,6 +693,26 @@
         {
           "command": "edgemat.copyProjectPath",
           "when": "false"
+        },
+        {
+          "command": "edgemat.wiki.desk",
+          "when": "false"
+        },
+        {
+          "command": "edgemat.wiki.project",
+          "when": "false"
+        },
+        {
+          "command": "edgemat.wiki.library",
+          "when": "false"
+        },
+        {
+          "command": "edgemat.wiki.find",
+          "when": "false"
+        },
+        {
+          "command": "edgemat.wiki.editor",
+          "when": "false"
         }
       ],
       "explorer/context": [
@@ -668,6 +744,11 @@
           "command": "edgemat.saveToProject",
           "when": "activeCustomEditorId == edgemat.setup",
           "group": "navigation@1"
+        },
+        {
+          "command": "edgemat.wiki.editor",
+          "when": "activeCustomEditorId =~ /^edgemat\\./ || activeWebviewPanelId =~ /edgemat\\./",
+          "group": "navigation@99"
         }
       ]
     },
@@ -719,7 +800,8 @@
     "coat-check": "node scripts/coat-check.mjs",
     "decal-view-check": "node scripts/decal-view-check.mjs",
     "hair-view-check": "node scripts/hair-view-check.mjs",
-    "skin-view-check": "node scripts/skin-view-check.mjs"
+    "skin-view-check": "node scripts/skin-view-check.mjs",
+    "check:wiki": "node scripts/wiki-check.mjs"
   },
   "dependencies": {
     "pngjs": "7.0.0",

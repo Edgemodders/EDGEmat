@@ -107,7 +107,7 @@ From 0.3.0, the first preview (0.2.0 was never released). `.github/workflows/rel
 
 **The changelog** is `docs/changelog.md`, kept the same way as REDnode's: each change a modder would notice gets a line under **Unreleased** in its group (**New**, **Changed**, **Fixed**, **Other**), in the same commit as the change. `tools/release/notes.mjs` turns it into the GitHub notes, the version's short Nexus summary (`--nexus`: the hand-written `<!-- nexus ... -->` block under the version's heading, rules at the top of the changelog; the release stops without it), and the extension's `CHANGELOG.md` (`--extension`, run by `vscode:prepublish` when the VSIX is packaged; that file is generated, not committed).
 
-1. Make sure every test since the last release passed ([Tests](testing.html)). Untested or failed means no release.
+1. Make sure every test since the last release passed ([Tests](testing.html)). Untested or failed means no release. Run `npm run check:wiki` in `extensions\edgemat` too: every wiki button's page and heading answers on the live wiki (#26).
 2. In `docs/changelog.md`, rename **Unreleased** to `## <version> (<date>)` and start a new empty **Unreleased** above it. Check the notes with `npm run release:notes -- <version>`.
 3. Raise the version: `node tools/version.mjs <version>` sets it in the extension, the MCP server, the core package and the lock file (`node tools/version.mjs` alone shows where each stands).
 4. Update `nexus/description.bbcode` for what changed (`npm run nexus:status` first: if the live description changed on Nexus, `npm run nexus:pull` and merge). Commit and push to `main`.
@@ -141,6 +141,10 @@ From 0.3.0, the first preview (0.2.0 was never released). `.github/workflows/rel
    | Layered materials drawn live in View in 3D (a REDcode with #43): sharp up close, and number edits in the setup editor show as you make them; neon signs glow in their own color | `view-in-3d.md`, `setup-editor.md` |
    | Connect an Assistant's **Reveal the server file** is **Reveal in File Explorer** (#21; the screenshot's alt text too) | `assistants.md` |
    | Layers on a prop's part as a new look (#22, EDGEfab's weathering): the look on the Desk, View in 3D, the setup editor; `mat_layer_part`, `mat_parts`' appearances | `desk.md`, `assistants.md` |
+   | Car paint's clear coat, decals as their shapes, hair as strands and skin tones in View in 3D (REDcode #46, #48, #50 with REDcode's next release) | `view-in-3d.md` ("What you see") |
+   | `layerPart` `keep` (#25): a game prop's layered part keeps its own layers under the new ones; `mat_layer_part` `keep` | `assistants.md`, `desk.md` (a prop's parts) |
+   | The MCP tools carry annotations (#24): Codex runs reads without asking | `assistants.md` |
+   | A book button on each view and editor tab opens its wiki page; **EDGEmat: Open the Wiki** (#26). The Project view's button opens the front page until the wiki has a Project view section | `settings.md` (commands, buttons), a Project view section somewhere (then `src/wikiPages.ts` and `npm run check:wiki`) |
 
 **When a release run stops partway** (0.3.2, 2026-11-13: the VS Code Marketplace step failed on an expired `VSCE_PAT`, so npm never ran): do not run Release again, which stops at "already released". Fix the cause (renew the token in the organisation's secrets), then **Actions** › **Finish a release** › **Run workflow** with the version and what is missing (`gh workflow run finish-release.yml --ref main -f version=<version> -f marketplace=true -f npm=true`). It works from the tag: the Marketplace gets the GitHub release's VSIX, and npm the MCP server and the core built from the tag, skipping a package already at that version. `VSCE_PAT` is an Azure DevOps personal access token with the **Marketplace › Manage** scope for **All accessible organizations**; they expire, at most a year after they are made.
 

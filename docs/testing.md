@@ -65,6 +65,8 @@ Last updated 2026-10-26.
 | [Hair in the 3D view](#hair-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main (4ffac3e or later) | M5 step 4 (hair) | 2026-12-10 (scripted) | **Partly run** (EDGEweb by script on 5642c8f): HV1 to HV3 as expected (strands with gaps, the cap a decal); the scalp covered the hair from the front and below, fixed on REDcode's side (#50, its main 37e5956). HV2 again on REDcode 37e5956 as expected (hair all round; harder strand edges from the cut). Left: HV4, the owner's look beside the game |
 | [Skin view check](#skin-view-check) | From `npm run skin-view-check` | M5 step 4 (skin) | 2026-12-11 | **Passed** (Claude, outside the game, all 3 steps; Takemura's pale and dark looks looked at) |
 | [Skin in the 3D view](#skin-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main | M5 step 4 (skin) | — | **Not run.** Added 2026-12-11, for EDGEweb's script: SK1 to SK3 in the editor; SK4 a look for the owner beside the game |
+| [Wiki check](#wiki-check) | From `npm run check:wiki` | #26 (the wiki buttons) | 2026-12-11 | **Passed** (Claude: 5 tab cases, 4 views with a page and a button, 7 pages on the live wiki) |
+| [Wiki buttons](#wiki-buttons) | By hand, Ctrl+F5 | #26 | — | **Not run.** Added 2026-12-11, for EDGEweb's script (WB1 to WB5) |
 | [Annotations check](#annotations-check) | From `npm run annotations-check` in `packages\edgemat-mcp` | #24 (EDGEchat's Codex) | 2026-12-10 | **Passed** (Claude: 18 tools, every one annotated; the seven reads run in Codex without asking) |
 | [Coat check](#coat-check) | From `npm run coat-check` | M5 step 4 (REDcode #46) | 2026-12-09 | **Passed** (Claude, outside the game, all 6 steps; steps 5 and 6 added 2026-12-09 with the proxy fix) |
 | [Clear coat in the 3D view](#clear-coat-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main (0eeabe7 or later) | M5 step 4, before 0.4.0 | 2026-12-08 (scripted) | **Partly run** (EDGEweb by script): CC1 sent and drawn on the paint only (55c0714), the owner's yes on the pictures 2026-12-09; CC2 as reworded passed on c727342 (the parked proxy in its own paint, no glow, no coat). Left: CC3, the owner's side-by-side with the game, once the game runs on 2.51 (REDcode's GS1 to GS7) |
@@ -1263,6 +1265,28 @@ Added 2026-12-11 (M5 step 4), for EDGEweb's script. Set-up: EDGEmat main from 20
 2. **SK2.** Switch the look to `06_bl_dark`, then to `03_ca_senna`. Expected: `06_bl_dark` clearly darker and browner than the first look, with the same detail (stubble, scar, pores); `03_ca_senna` between them or close to the first look. Nothing else changes.
 3. **SK3.** EDGEmat's **Find** view › the magnifier › `h0_001_ma_a__takemura` › the look row `06_bl_dark` › its eye (**View in 3D**). Expected: as SK2's `06_bl_dark`.
 4. **SK4, a look for the owner, beside the game:** an NPC or V with a dark skin tone in the game beside the same tone in REDcode's view: does the tone read the same (how dark, how warm)? And does the skin look waxy without the game's soft light through it (subsurface scattering)?
+
+| Run | Result |
+|---|---|
+| — | Not run |
+
+### Wiki check
+
+Added 2026-12-11 ([#26](https://github.com/Edgemodders/EDGEmat/issues/26), from REDcode, the owner's ask: a book button on each EDGE tool's views and tabs that opens its wiki page). `src/wikiPages.ts` maps each view and editor tab to a page; `npm run check:wiki` in `extensions\edgemat` checks the map for each kind of tab, that every view in `package.json` has a page and a button, and fetches every page (and heading, if any) from the live wiki. Run it when the wiki's EDGEmat pages change, and before a release.
+
+| Run | Result |
+|---|---|
+| 2026-12-11, Claude, dev PC | **Passed**: the setup editor, New Material (with VS Code's `mainThreadWebview-` prefix) and a surface page to their pages, anything else to the front page; Desk, Project (the front page, no section yet), Game Materials and Find each with a page and a button; the 7 pages answer |
+
+### Wiki buttons
+
+Added 2026-12-11 (#26), for EDGEweb's script. Set-up: EDGEmat main from 2026-12-11 (the wiki commit or later), Ctrl+F5. A view's buttons show while the pointer is over the view (or always, with **Workbench › View: Always Show Header Actions**).
+
+1. **WB1.** EDGEmat's side bar › the **Desk** view's title bar › the book button at its right end (tooltip "Open the Desk in the Wiki"). Expected: an editor tab (VS Code's Simple Browser) with "The Desk" page of the EDGE wiki, `https://edgemodders.ai/wiki/edgemat/desk.html`, with back, forward and open-in-browser buttons.
+2. **WB2.** The same on **Project**, **Game Materials** and **Find**. Expected: Project opens EDGEmat's front page (no Project view section yet); Game Materials its page; Find its page.
+3. **WB3.** Open a setup in the setup editor (**Find** › `t2_078` › a setup row › **Open Setup**), then the book button on the editor's title bar, at its right (tooltip "Open This Page in the Wiki"). Expected: "The setup editor" page. Then a surface page (**Game Materials** › any surface) and **New Material** (Find's **New Material Here** on a mesh row): their own pages ("Surface pages", "New Material").
+4. **WB4.** The Command Palette › `EDGEmat: Open the Wiki`. Expected: EDGEmat's front page. The view and tab commands (`Open the Desk in the Wiki` and the rest) are not in the palette.
+5. **WB5.** On a tab that is not EDGEmat's (a text file): no book button from EDGEmat on its title bar.
 
 | Run | Result |
 |---|---|

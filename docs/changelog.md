@@ -28,6 +28,8 @@ How to keep it (the same way as [REDnode's](https://edgemodders.github.io/REDnod
 - **Hair in View in 3D.** Hair shows as strands in REDcode's 3D view, in its hair color from the game's hair profile, with gaps between the strands, instead of plain cards; the hair cap on the scalp shows too. The colors are not yet checked against the game.
 - **Skin tones in View in 3D.** A head or body's skin-tone looks (pale to dark, and the NPC variants) each show their own tone in REDcode's 3D view, keeping the skin's detail; before, every tone was drawn as the pale texture. The tones are not yet checked against the game.
 
+- **The wiki from every view.** A book button on each EDGEmat view (Desk, Project, Game Materials, Find) and on EDGEmat's editor tabs (the setup editor, surface pages, New Material) opens that part's page of the EDGE wiki in an editor tab; **EDGEmat: Open the Wiki** in the Command Palette opens EDGEmat's front page (#26).
+
 **Changed**
 
 - The MCP server's tools say which only read and which change files (MCP tool annotations), so an assistant such as Codex runs a read (`mat_find`, `mat_describe` and the other five) without asking each time. It still asks before `mat_desk` (its remove and clear delete Desk work) and before the three that call an AI service on your key (`mat_generate`, `mat_reshape`, `mat_restyle`) (#24).
