@@ -313,22 +313,19 @@ export function bakeDecal(diffuse: Image, gradient: Image | undefined, mask: Ima
 
 /**
  * A skin look's tone over its color texture (unverified against the game's shader): each texel moves toward
- * the tint color, keeping the texture's own light and shade (its color over the texture's mean), by `scale`
- * times the mask's red (all of it without a mask). The texture's alpha is kept.
+ * itself times the tint color, by `scale` times the mask's red (all of it without a mask). A multiply keeps the
+ * six tones in their names' order, pale to dark (the light tints of senna and almond darken a little; a first
+ * reading over the texture's mean lightened them past pale, EDGEweb's SK2). The texture's alpha is kept.
  */
 export function skinTone(albedo: Image, mask: Image | undefined, tint: [number, number, number], scale: number): Image {
   const { width: w, height: h } = albedo;
   const m = mask && (mask.width !== w || mask.height !== h ? resize(mask, w, h, false) : mask);
-  const mean = [0, 0, 0];
-  for (let i = 0; i < albedo.data.length; i += 4) for (let k = 0; k < 3; k++) mean[k] += albedo.data[i + k];
-  const n = w * h;
-  const avg = mean.map((x) => Math.max(1, x / n));
   const out = new Uint8Array(albedo.data.length);
   for (let i = 0; i < albedo.data.length; i += 4) {
     const t = Math.max(0, Math.min(1, scale * (m ? m.data[i] / 255 : 1)));
     for (let k = 0; k < 3; k++) {
       const a = albedo.data[i + k];
-      const target = Math.min(255, (tint[k] * a) / avg[k]);
+      const target = (tint[k] * a) / 255;
       out[i + k] = Math.round(a + (target - a) * t);
     }
     out[i + 3] = albedo.data[i + 3];

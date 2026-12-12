@@ -2,8 +2,8 @@
 // 1. Takemura's head (h0_001_ma_a__takemura.mesh): every look's skin.mt material sends its color, normal and
 // roughness maps. 2. The look 01_ca_pale (TintScale 0) has no skin tone; 06_bl_dark (TintColor 63,51,39 at
 // 0.845 through the face's tint mask) has one, and its color map is much darker than the pale one's, evenly
-// over the face, neck and chest. 3. skinTone on small images: scale 0 and a black mask change nothing; full
-// strength takes a texel at the texture's mean to the tint color.
+// over the face, neck and chest; 03_ca_senna (a light tint) lies between them. 3. skinTone on small images:
+// scale 0 and a black mask change nothing; full strength multiplies by the tint color.
 // Run `npm run build` first. Steps: docs/testing.md, "Skin view check".
 //
 //   node scripts/skin-view-check.mjs [--save <folder>]   (--save writes each look's color map)
@@ -51,7 +51,7 @@ const mesh = "base\\characters\\main_npc\\takemura\\h0_001_ma_a__takemura\\h0_00
 
 try {
   const drawn = {};
-  for (const look of ["01_ca_pale", "06_bl_dark"]) {
+  for (const look of ["01_ca_pale", "03_ca_senna", "06_bl_dark"]) {
     const uses = (await core.meshMaterials(bridge, mesh, look))[0]?.materials ?? [];
     const skin = uses.find((u) => core.isSkin(u.base));
     const out = await core.renderMaterials(bridge, lib, dir, { mesh, appearance: look, materials: uses.map((u) => u.name) }, (l) => console.log(`     ${l}`));
@@ -73,6 +73,10 @@ try {
       lines.push(`${name} ${p} -> ${d}`);
     }
     check(even, `step 2: the dark look is darker everywhere (red under 65% of the pale's): ${lines.join("; ")}`);
+    // A light tint (senna: 202,177,153 at 0.7) darkens a little: between pale and dark, not lighter than pale.
+    const senna = drawn["03_ca_senna"];
+    const [p, s, d] = [pale.m.baseColor, senna.m?.baseColor, dark.m.baseColor].map((png) => png && regionMean(png, Regions.forehead));
+    check(!!s && s[0] < p[0] && s[0] > d[0], `step 2: 03_ca_senna between them on the forehead: pale ${p}, senna ${s}, dark ${d}`);
   }
 
   // 3. Unit.
@@ -80,9 +84,9 @@ try {
   const albedo = img([[200, 100, 50], [100, 50, 25]]);
   const none = core.skinTone(albedo, undefined, [10, 20, 30], 0);
   const masked = core.skinTone(albedo, img([[0, 0, 0], [0, 0, 0]]), [10, 20, 30], 1);
-  // The mean is 150,75,37.5: the first texel is 4/3 of it, the second 2/3.
+  // A multiply: 200 × 90/255 is 71, 100 × 60/255 is 24, 50 × 30/255 is 6; the second texel half of each.
   const full = core.skinTone(albedo, undefined, [90, 60, 30], 1);
-  check(none.data.join() === albedo.data.join() && masked.data.join() === albedo.data.join() && [...full.data.slice(0, 3)].join() === "120,80,40" && [...full.data.slice(4, 7)].join() === "60,40,20",
+  check(none.data.join() === albedo.data.join() && masked.data.join() === albedo.data.join() && [...full.data.slice(0, 3)].join() === "71,24,6" && [...full.data.slice(4, 7)].join() === "35,12,3",
     `step 3: scale 0 and a black mask leave it; full: ${[...full.data.slice(0, 3)]} and ${[...full.data.slice(4, 7)]}`);
 } catch (e) {
   check(false, e instanceof Error ? e.stack : String(e));
