@@ -62,3 +62,11 @@ The platform dashboard at https://edgemodders.ai/dashboard.html draws one file i
 - **How:** in the sibling checkout `../EDGEweb`, `git pull`, edit only EDGEmat's object, set its `checkedBy` to this session and the date, bump the `?v=` on the `status.js` script tag in `docs/dashboard.html`, commit and push to `main` (as `CyberbuildsAI`). Leave `issues`, `lastTag`, `lastTagDate`, `lastCommit` and `commitsSinceTag` alone: EDGEweb's `tools/dashboard/refresh.py` writes those.
 - **Words:** phases are `done`, `built, tests pending`, `in progress` or `planned`; tests are `passed`, `not run`, `partly run` or `failed`. The fields are described in EDGEweb's `CLAUDE.md`, under Dashboard.
 - **Honest:** never mark a test passed or a phase done that this repo's own docs do not. A test with a step still to run is `partly run`.
+
+## Current Tests
+
+The owner's rule (2026-12-14, every EDGE tool; EDGEweb's `CLAUDE.md`, "Current Tests pages"): this session keeps a private claude.ai artifact, **Current Tests: EDGEmat**, at https://claude.ai/artifact/2BK6w824fva8D1Hf4NKwVY (slug `0989bb77-bc5e-450c-9d66-a8e3aa6c378f`; its address is `currentTests` in EDGEmat's object in `status.js`).
+
+- **What goes in:** only the tests asked of the owner that are ready to run now (built, and deployed where the test needs the game). A passed test comes off; with none open, the page says so plainly.
+- **Each test:** a title, the build and app versions, its request numbers and dashboard ref, a "Before:" line, and a table of numbered steps (Do / Should see); a look step is marked **Look:** with one yes/no question. The header has a count and an "Updated" date.
+- **When:** republish in the same turn that a test is deployed, passes, fails or changes its steps. The steps match `docs/testing.md` and the dashboard entry.
