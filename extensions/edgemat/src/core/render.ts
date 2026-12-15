@@ -203,7 +203,9 @@ async function materialMaps(bridge: BridgeClient, lib: Library | undefined, dir:
       return undefined;
     }
   };
-  const bumps = isFlatNormal(use.normal) ? undefined : await read(use.normal);
+  // An eye's maps at the size the game shows its iris (IrisSize).
+  const sized = (img: Image | undefined) => (img && use.irisZoom ? zoomIris(img, use.irisZoom) : img);
+  const bumps = isFlatNormal(use.normal) ? undefined : sized(await read(use.normal));
   const normal = bumps && writePng(viewerNormal(bumps));
   if (use.decal && !basic) {
     const d = use.decal;
@@ -245,6 +247,7 @@ async function materialMaps(bridge: BridgeClient, lib: Library | undefined, dir:
     const mask = await read(use.iris.mask);
     if (mask) toned = irisColor(toned ?? readPng(fs.readFileSync(color)), mask, use.iris.stops);
   }
+  if (use.irisZoom && color) toned = sized(toned ?? readPng(fs.readFileSync(color)));
   const glowMask = use.glow?.mask ? await read(use.glow.mask) : undefined;
   // A glow whose mask cannot be read is left out, not spread over the whole part.
   const g = use.glow && (!use.glow.mask || glowMask) ? use.glow : undefined;
@@ -266,7 +269,7 @@ async function materialMaps(bridge: BridgeClient, lib: Library | undefined, dir:
   const alphaMap = cut && writePng(cut);
   if (!use.shine) return { baseColor, normal, ...glow, ...(alphaMap ? { alphaMap } : {}) };
   const s = use.shine;
-  const roughness = scaled(await read(s.roughness), 1, s.roughnessScale ?? 1, s.roughnessBias ?? 0);
+  const roughness = scaled(sized(await read(s.roughness)), 1, s.roughnessScale ?? 1, s.roughnessBias ?? 0);
   const metal = scaled(await read(s.metalness), 0, s.metalnessScale ?? 1, s.metalnessBias ?? 0);
   return { baseColor, normal, roughness: writePng(roughness.image), metalness: metal.most >= 0.01 ? writePng(metal.image) : undefined, ...glow, ...(alphaMap ? { alphaMap } : {}) };
 }
@@ -346,6 +349,37 @@ export function irisColor(albedo: Image, mask: Image, stops: HairStop[]): Image 
     const c = hairGradientAt(stops, m.data[i] / 255);
     for (let k = 0; k < 3; k++) out[i + k] = Math.round(albedo.data[i + k] + (c[k] - albedo.data[i + k]) * t);
     out[i + 3] = albedo.data[i + 3];
+  }
+  return { width: w, height: h, data: out };
+}
+
+/**
+ * An eye's texture with its iris at the size the game shows it (MaterialUse.irisZoom): inside `radius` of the
+ * middle each pixel takes the texture at `scale` times its distance from the middle, fading back to the plain
+ * texture over `margin`. Outside them nothing changes.
+ */
+export function zoomIris(img: Image, zoom: { scale: number; radius: number; margin: number }): Image {
+  const { width: w, height: h } = img;
+  const out = new Uint8Array(img.data);
+  const end = zoom.radius + zoom.margin;
+  const reach = Math.ceil(end * w) + 1, reachY = Math.ceil(end * h) + 1;
+  const cx = w / 2, cy = h / 2;
+  for (let y = Math.max(0, Math.floor(cy - reachY)); y < Math.min(h, cy + reachY); y++) {
+    for (let x = Math.max(0, Math.floor(cx - reach)); x < Math.min(w, cx + reach); x++) {
+      const dx = (x + 0.5 - cx) / w, dy = (y + 0.5 - cy) / h;
+      const r = Math.hypot(dx, dy);
+      if (r >= end) continue;
+      const share = r <= zoom.radius ? 1 : (end - r) / zoom.margin;
+      const sx = Math.max(0, Math.min(w - 1, cx + dx * zoom.scale * w - 0.5)), sy = Math.max(0, Math.min(h - 1, cy + dy * zoom.scale * h - 0.5));
+      const x0 = Math.floor(sx), y0 = Math.floor(sy), x1 = Math.min(w - 1, x0 + 1), y1 = Math.min(h - 1, y0 + 1);
+      const fx = sx - x0, fy = sy - y0;
+      const i = (y * w + x) * 4;
+      for (let k = 0; k < 4; k++) {
+        const at = (xx: number, yy: number) => img.data[(yy * w + xx) * 4 + k];
+        const near = (at(x0, y0) * (1 - fx) + at(x1, y0) * fx) * (1 - fy) + (at(x0, y1) * (1 - fx) + at(x1, y1) * fx) * fy;
+        out[i + k] = Math.round(img.data[i + k] + (near - img.data[i + k]) * share);
+      }
+    }
   }
   return { width: w, height: h, data: out };
 }

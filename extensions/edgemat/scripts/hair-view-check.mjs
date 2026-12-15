@@ -1,6 +1,7 @@
 // The hair view check (M5 step 4): hair as renderMaterials sends it to REDcode's 3D view.
 // 1. Takemura's hair (hh_085_ma__takemura.mesh): both strand materials (hair.mt) come with a color map in
-// their hair profile's colors and an alphaMap that is mostly clear between the strands; the cap, an external
+// their hair profile's colors and an alphaMap that is mostly clear between the strands, the main hair near black
+// and the sides grey, as the game shows them; the cap, an external
 // material kept only in the mesh's preloadExternalMaterials and EmbeddedFiles, resolves to its gradient-recolor
 // mesh decal. 2. A red profile (red_merlot.hp) on the same strands: the color map is red, not grey.
 // 3. As a picture (RenderOptions.basic): colors, no alphaMap. 4. bakeHair and hairGradientAt on small images.
@@ -63,6 +64,15 @@ try {
       `step 1: ${u.name}: profile ${path.basename(u.hair.profile ?? "none")} (${u.hair.idStops.length} ID, ${u.hair.rootToTipStops.length} root-to-tip stops), color ${c ? `${c.size} mean ${c.rgb}` : "none"}, alphaMap ${a ? `${pct(a.clear)} clear` : "none"}`);
     if (save && m) for (const k of ["baseColor", "alphaMap"]) if (m[k]) fs.writeFileSync(path.join(save, `${u.name}_${k}.png`), m[k]);
   }
+  // As in the game (2026-12-15): the main hair near black (its profile's sampleCount is 43), the sides grey (64).
+  const strandMean = (m) => {
+    const c = core.readPng(Buffer.from(m.baseColor)), a = core.readPng(Buffer.from(m.alphaMap));
+    let sum = 0, n = 0;
+    for (let i = 0; i < c.data.length; i += 4) if (a.data[i] > 127) { sum += c.data[i + 1]; n++; }
+    return Math.round(sum / n);
+  };
+  const [main, sides] = strands.map((u) => (out[u.name]?.alphaMap ? strandMean(out[u.name]) : 255));
+  check(main < 40 && sides > 80, `step 1: the main hair's strands ${main} (near black), the sides' ${sides} (grey)`);
   const cap = uses.find((u) => u.name === "hair_cap");
   check(!!cap?.decal && /mesh_decal_gradientmap_recolor\.mt$/i.test(cap.base) && !!out.hair_cap?.alphaMap,
     `step 1: hair_cap: base ${cap?.base || "none"}, decal ${!!cap?.decal}, alphaMap ${out.hair_cap?.alphaMap ? "yes" : "none"}`);

@@ -1,6 +1,7 @@
 // The eye view check (M5 step 4): eyes as renderMaterials sends them to REDcode's 3D view.
 // 1. Takemura's eyes (he_001_ma_a__takemura.mesh, look default): the eye (eye_gradient.mt) has its iris gradient
-// (eye_brown.gradient) and its color map's iris is brown (red over green over blue), the pupil dark; the wet
+// (eye_brown.gradient), and its iris is sized as in the game (IrisSize 0.265): the pupil's black out to a white
+// ring and a dark rim; a common brown eye (IrisSize 0.85) keeps its brown iris round a dark pupil; the wet
 // shadow shell (eye_shadow.mt) is a decal whose alphaMap is clear over the eye's middle and shows at the edges;
 // the lashes (hair.mt) are strands with an alphaMap. 2. As a picture (RenderOptions.basic): the shell sends
 // nothing. 3. irisColor and eyeShadowAlpha on small images.
@@ -59,12 +60,22 @@ try {
   const lashes = uses.find((u) => u.hair);
   if (save) for (const [name, m] of Object.entries(out)) for (const k of ["baseColor", "alphaMap"]) if (m[k]) fs.writeFileSync(path.join(save, `${name}_${k}.png`), m[k]);
 
-  // 1. The eye: its iris (the ring between radius 0.10 and 0.15 of the map) brown, the pupil (under 0.03) dark.
+  // 1. The eye as the game shows it (2026-12-15): IrisSize 0.265 makes the pupil's black fill most of the iris,
+  // out to the white ring, inside the dark rim; no brown is left.
   const e = eye && out[eye.name];
-  const iris = e?.baseColor && ringMean(e.baseColor, 0.1, 0.15);
-  const pupil = e?.baseColor && ringMean(e.baseColor, 0, 0.03);
-  check(!!eye?.iris && /eye_brown\.gradient$/i.test(eye.iris.gradient ?? "") && !!iris && iris[0] > iris[1] && iris[1] > iris[2] && iris[0] - iris[2] > 20 && pupil[0] < 60,
-    `step 1: ${eye?.name ?? "no eye"}: gradient ${path.basename(eye?.iris?.gradient ?? "none")} (${eye?.iris?.stops.length ?? 0} stops); iris ${iris}, pupil ${pupil}`);
+  const black = e?.baseColor && ringMean(e.baseColor, 0, 0.105);
+  const ring = e?.baseColor && ringMean(e.baseColor, 0.132, 0.148);
+  const rim = e?.baseColor && ringMean(e.baseColor, 0.157, 0.162);
+  check(!!eye?.iris && /eye_brown\.gradient$/i.test(eye.iris.gradient ?? "") && !!eye.irisZoom && Math.abs(eye.irisZoom.scale - 0.315) < 0.002 && !!black && black[0] < 40 && ring.every((c) => c > 180) && rim[0] < 90,
+    `step 1: ${eye?.name ?? "no eye"}: gradient ${path.basename(eye?.iris?.gradient ?? "none")} (${eye?.iris?.stops.length ?? 0} stops), iris shown at ${eye?.irisZoom?.scale.toFixed(3)}; pupil ${black}, ring ${ring}, rim ${rim}`);
+  // A common eye (IrisSize 0.85): the pupil a little larger than its texture's, the iris brown round it.
+  const common = "ep1\\characters\\main_npc\\theo\\h0_001_ma_c__hugo\\he_001_ma_c__hugo.mesh";
+  const cu = (await core.meshMaterials(bridge, common, "gradient_brown"))[0]?.materials.find((u) => core.isIrisGradient(u.base));
+  const co = cu && (await core.renderMaterials(bridge, lib, dir, { mesh: common, appearance: "gradient_brown", materials: [cu.name] }, () => {}))[cu.name];
+  if (save && co?.baseColor) fs.writeFileSync(path.join(save, "common_eye_baseColor.png"), co.baseColor);
+  const cp = co?.baseColor && ringMean(co.baseColor, 0, 0.058);
+  const ci = co?.baseColor && ringMean(co.baseColor, 0.09, 0.14);
+  check(!!cp && cp[0] < 30 && ci[0] > ci[1] && ci[1] > ci[2] && ci[0] - ci[2] > 10, `step 1: a common brown eye: shown at ${cu?.irisZoom?.scale.toFixed(3)}; pupil ${cp}, iris ${ci}`);
   const s = shell && out[shell.name];
   const a = s?.alphaMap && core.readPng(Buffer.from(s.alphaMap));
   let most = 0, clear = 0;

@@ -93,6 +93,13 @@ export interface MaterialUse {
    * IrisMask's grey, laid over the color texture where the mask's alpha is (the iris; unverified).
    */
   iris?: { mask: string; stops: HairStop[]; gradient?: string };
+  /**
+   * An eye's iris as the game sizes it (eye.mt, eye_gradient.mt): within `radius` of the texture's middle
+   * (IrisCoordFactor, as a share of its width) the game samples the textures at `scale` times the distance
+   * from the middle, so under 1 the pupil grows; it goes back to the plain texture over `margin`
+   * (IrisCoordMargin). `scale` is IrisSize plus IrisSizeAdd. Each the nearest in the chain, else the template's.
+   */
+  irisZoom?: { scale: number; radius: number; margin: number };
   hair?: { id?: string; gradient?: string; alpha?: string; flow?: string; cutoff: number; profile?: string; idStops: HairStop[]; rootToTipStops: HairStop[] };
   /** The .mi files between the mesh and the base material, when the material is external. */
   instances: string[];
@@ -236,6 +243,16 @@ export const isMeshDecalBase = (base: string) => /^base\\materials\\(vehicle_)?m
 /** A stop of a hair profile's gradient: its position (0 to 1) and color (0 to 255 a channel). */
 export type HairStop = [number, number, number, number];
 
+/** An eyeball: eye.mt and eye_gradient.mt. */
+export const isEye = (base: string) => /^base\\materials\\eye(_gradient)?\.mt$/i.test(base);
+
+/**
+ * What the game adds to IrisSize for the share of the iris texture it shows, measured in the game on 2026-12-15
+ * from two eyes spawned alone: Takemura's (IrisSize 0.265) shows 0.32 of it, a common eye (0.85) 0.86 to 0.90.
+ * A straight fit to the two, not the shader's own formula (which has a refraction too).
+ */
+export const IrisSizeAdd = 0.05;
+
 /** An eye whose iris takes its color from a gradient: eye_gradient.mt. */
 export const isIrisGradient = (base: string) => /^base\\materials\\eye_gradient\.mt$/i.test(base);
 
@@ -262,7 +279,15 @@ export const isSkin = (base: string) => /^base\\materials\\skin(_blendable|_morp
 /** Hair strands: hair.mt and hair_blendable.mt, hair_hideable.mt (not hair_proxy.mt, a far-off stand-in, nor hair_cyberspace.mt). */
 export const isHair = (base: string) => /^base\\materials\\hair(_blendable|_hideable)?\.mt$/i.test(base);
 
-/** A hair profile's two gradients, sorted; empty when it cannot be read. */
+/**
+ * Where a hair profile's gradients end, as a share of the lookup. The game's files have a sampleCount of 127, 64
+ * or 43. With 127 and 64 the colors measured in the game match the gradients over the whole lookup; with 43
+ * (Takemura's hair, black_salt_n_pepper, mr_hands_white) they come out far darker, as if the lookup ran out after
+ * 43 of 128 samples and stayed on the last color. Measured 2026-12-15; why the game does it is not known.
+ */
+export const hairGradientEnd = (sampleCount: unknown): number => (typeof sampleCount === "number" && sampleCount > 1 && sampleCount < 64 ? sampleCount / 128 : 1);
+
+/** A hair profile's two gradients, sorted, ending where the game's lookup does; empty when it cannot be read. */
 async function hairProfile(read: Reader, profile: string | undefined): Promise<{ id: HairStop[]; rootToTip: HairStop[] }> {
   const stops = (list: Json[] | undefined): HairStop[] =>
     (list ?? [])
@@ -272,7 +297,9 @@ async function hairProfile(read: Reader, profile: string | undefined): Promise<{
   if (!profile) return { id: [], rootToTip: [] };
   try {
     const root = (await read.json(profile)).Data?.RootChunk;
-    return { id: stops(root?.gradientEntriesID), rootToTip: stops(root?.gradientEntriesRootToTip) };
+    const end = hairGradientEnd(root?.sampleCount);
+    const to = (list: HairStop[]) => list.map(([at, ...c]) => [at * end, ...c] as HairStop);
+    return { id: to(stops(root?.gradientEntriesID)), rootToTip: to(stops(root?.gradientEntriesRootToTip)) };
   } catch {
     return { id: [], rootToTip: [] };
   }
@@ -297,7 +324,7 @@ async function resolveMaterial(read: Reader, material: Json, name: string, chunk
   const hair: { id?: string; gradient?: string; alpha?: string; flow?: string; cutoff?: number; profile?: string } = {};
   const tone: { color?: [number, number, number]; scale?: number; mask?: string } = {};
   const shadow: { mask?: string; color?: [number, number, number]; intensity?: number; exponent?: number } = {};
-  const iris: { mask?: string; gradient?: string } = {};
+  const iris: { mask?: string; gradient?: string; size?: number; factor?: number; margin?: number } = {};
   let masked = false, threshold: number | undefined;
   let current: Json | undefined = material;
   for (let depth = 0; current && depth < 8; depth++) {
@@ -333,6 +360,9 @@ async function resolveMaterial(read: Reader, material: Json, name: string, chunk
       decal.color ??= rgb(value.DiffuseColor);
       if (typeof value.DiffuseAlpha === "number" && decal.alpha === undefined) decal.alpha = value.DiffuseAlpha;
       if (value.IrisMask !== undefined) iris.mask ??= xbm(v(value.IrisMask));
+      if (typeof value.IrisSize === "number" && iris.size === undefined) iris.size = value.IrisSize;
+      if (typeof value.IrisCoordFactor === "number" && iris.factor === undefined) iris.factor = value.IrisCoordFactor;
+      if (typeof value.IrisCoordMargin === "number" && iris.margin === undefined) iris.margin = value.IrisCoordMargin;
       if (value.IrisColorGradient !== undefined && iris.gradient === undefined) {
         const p = v(value.IrisColorGradient);
         if (typeof p === "string" && /\.gradient$/i.test(p)) iris.gradient = p;
@@ -416,6 +446,13 @@ async function resolveMaterial(read: Reader, material: Json, name: string, chunk
     const gradient = iris.gradient ?? (v((await templateParameter(read, use.base, "IrisColorGradient"))?.gradient) as string | undefined);
     const stops = await gradientStops(read, gradient);
     if (mask && stops.length) use.iris = { mask, stops, gradient };
+  }
+  if (isEye(use.base)) {
+    const num = async (own: number | undefined, name: string) => own ?? (await templateParameter(read, use.base, name))?.scalar;
+    const [size, radius, margin] = [await num(iris.size, "IrisSize"), await num(iris.factor, "IrisCoordFactor"), await num(iris.margin, "IrisCoordMargin")];
+    if (typeof size === "number" && size > 0 && typeof radius === "number" && radius > 0) {
+      use.irisZoom = { scale: size + IrisSizeAdd, radius, margin: typeof margin === "number" ? Math.max(0, margin) : 0 };
+    }
   }
   if (isEyeShadow(use.base)) {
     const num = async (name: string, fallback: number) => {
