@@ -281,9 +281,10 @@ export const isHair = (base: string) => /^base\\materials\\hair(_blendable|_hide
 
 /**
  * Where a hair profile's gradients end, as a share of the lookup. The game's files have a sampleCount of 127, 64
- * or 43. With 127 and 64 the colors measured in the game match the gradients over the whole lookup; with 43
- * (Takemura's hair, black_salt_n_pepper, mr_hands_white) they come out far darker, as if the lookup ran out after
- * 43 of 128 samples and stayed on the last color. Measured 2026-12-15; why the game does it is not known.
+ * or 43. With 127 the colors measured in the game match the gradients over the whole lookup; with 43 (Takemura's
+ * hair, black_salt_n_pepper, mr_hands_white) they come out far darker, as if the lookup ran out after 43 of 128
+ * samples and stayed on the last color. With 64 it is not settled: purple and lilac look as drawn, Takemura's
+ * temples as if it ran out at half. Measured 2026-12-15; scripts/hair-check.mjs is made to settle it.
  */
 export const hairGradientEnd = (sampleCount: unknown): number => (typeof sampleCount === "number" && sampleCount > 1 && sampleCount < 64 ? sampleCount / 128 : 1);
 
