@@ -76,6 +76,7 @@ Last updated 2026-10-26.
 | [Decal check](#decal-check) | From `npm run decal-check`, in a scratch folder | #23 (for EDGEfab's decals, FMb) | 2026-12-08 | **Passed** (Claude, outside the game, all 9 steps; the picture's texture read back keeps its see-through). The MCP server's `mat_mesh_decal` checked over stdio the same day (an atlas letter, a picture, neither refused). In the game: EDGEfab's FMb |
 | [Layers on a prop's part](#layers-on-a-props-part) | By hand, Ctrl+F5, with REDcode, no game | #22, before 0.4.0 | 2026-12-12 | **Passed** (EDGEweb by script, step 4 after its fix, c5c3a3c; step 5's look the owner's yes, 2026-12-12, EM11). In the game: EDGEfab's FMa |
 | [The Project view](#the-project-view) | By hand, Ctrl+F5, with REDcode, no game | Before 0.4.0 (EDGEweb's convention, 2026-12-07) | 2026-12-07 (scripted) | **Passed by script** (the EDGEweb session, on 69c1045, all 11 steps). Built 2026-12-07; unit tests (`npm run test:unit`) passed |
+| [A setup in place, without MTO](#a-setup-in-place-without-mto) | In the game (not a release gate) | After REDcode's finding | | Not run yet. Added 2026-12-16: does a replaced game setup show without the Material Texture Override mod once the game starts again, and on a garment? |
 | [Calibration pictures](#calibration-pictures) | In the game, by the owner (EDGEweb's Screenshot Dossier app) | M5 step 1 (not a release gate) | | Not run yet. Added 2026-12-07: six pictures, three garments in the inventory and in photo mode (EM12) |
 | [Reveal in File Explorer](#reveal-in-file-explorer) | By hand, Ctrl+F5, no game | #21, before 0.4.0 | 2026-12-05 (scripted) | **Passed by script** (the EDGEweb session, all 5 steps): 1, 3, 4 and 5 on 5502d26; step 2, which opened an open tab's folder in a window with tabs open on 5502d26 (VS Code's `revealFileInOS` reveals a focused list's selection), fixed (EDGEmat starts File Explorer itself) and as expected on 5d5b431 in a clean window and one with tabs open. Built 2026-12-04: wording and icons |
 | [Bumps in the 3D view](#bumps-in-the-3d-view) | By hand, Ctrl+F5, with REDcode 0.10.15 or later | Before 0.4.0 | 2026-12-04 | **Passed** (owner, 2026-12-04: the look judged, EM9). Before it: run by script, every step as expected (the EDGEweb session; pictures for the owner, EM9): the normal check's blue dots raised and red dented, as in the game; folds, seams, stitching and the jacket's wrinkle creases as relief; nothing inside out. At Light 2.5× the jacket and jeans come out near white: brightness for the owner to judge. Built 2026-12-01 (microblends' own bumps the same day). **Open question** (owner, 2026-12-04): on the jeans' `default` look (step 2), striping on one leg at the upper leg seam, not seen before. The game's own normal map (`l1_012_wa_pants__jeans_tight_n01.xbm`) has the same streaks as EDGEmat's bake (stretched strips at the waistband's islands and along island edges), and the live shader matches the bake there (`npm run live-check` on the jeans: bumps 0.7° apart), so most likely the game's texture; the owner's picture did not come through, so where exactly is still to match |
@@ -1502,6 +1503,22 @@ Set-up: copy `E:\Modding\Cyberpunk 2077\Projects\EDGEmat_PropParts` to a scratch
 | Run | Result |
 |---|---|
 | 2026-12-07, EDGEweb by script, `edgemat-main-69c1045.vsix`, REDcode main ea60d2f, REDbridge 0.23.0, a scratch copy of EDGEmat_PropParts | **Passed**, all 11 steps as expected. Set-up: layer check passed on the copy (from a scratch clone at 69c1045, which needed `npm ci` at the repo root and in `packages/edgemat-mcp` before `npm run build`); unit tests 5 of 5. Step 3: Meshes 3, Setups 5, Materials 27, Mask sets 1, the folder beside each name, no `.xbm` or `.ent` rows. Step 4: the Desk got `vending_parts.mesh` with `default`, `weathered`, `rusty`. Step 5: 3 layers, the mask set named by the mesh's material, the map in four quarters. Step 8: File Explorer on the folder with `body_red_paint.mi` selected. Step 10: 26, then 27 (the file moved out and back from a shell rather than Explorer's delete and Ctrl+Z: the same watcher events) |
+
+### A setup in place, without MTO
+
+Added 2026-12-16, after REDcode's finding: a replaced game `.mlsetup` swapped into the running game showed on a sign in the city with no Material Texture Override mod, where the 2026-10-15 test (the game started with the archive in, a shoe) had shown nothing. It settles what EDGEmat says when a setup is saved in place (the Save to Project list, the warning in the setup editor, `mat_edit`, `mat_desk`, the wiki's setup editor page). Not a release gate.
+
+Set-up: Material Texture Override not installed. An archive that replaces `base\environment\decoration\advertising\signage\neon_japanese_text\textures\neon_24_open_arrow.mlsetup` with a color that cannot be missed (REDcode's AnimProbeD has one).
+
+1. The archive deployed with the game closed. Start the game and go to the sign, with no swap. Does the sign's frame show the new color?
+2. The same for a garment: a replaced setup of something V wears, the game started with it in.
+3. With the game running, swap that garment's archive in (Pack and Play). Does the change show on V?
+
+Reading it: 1 and 2 no, 3 yes: in place works for a live preview only, and a mod still needs MTO. 1 yes, 2 no: world meshes do not need it. Both yes: the rule has ended, perhaps with game 2.51, and EDGEmat's words change.
+
+| Run | Result |
+|---|---|
+| 2026-12-16, the REDcode session with the owner, game 2.51, REDnode 0.100.0, four times | The swap alone, on the sign: the changes showed with no restart. Steps 1 to 3 not run |
 
 ### Calibration pictures
 
