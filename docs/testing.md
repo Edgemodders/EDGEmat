@@ -1518,6 +1518,7 @@ Reading it: 1 and 2 no, 3 yes: in place works for a live preview only, and a mod
 
 | Run | Result |
 |---|---|
+| 2026-12-16 evening, the owner, through the REDcode session, game 2.51 | **As a new setup holds through a restart, without MTO,** on the same sign: EDGEmat wrote `neon_24_open_arrow_animprobed.mlsetup` and pointed copies of the 7 sign meshes that use it ("7 of 49 read"); packed 19:15, the game started 19:16 with no swap since, and the new color shows (a picture through REDnode too). So AnimProbeD.archive does load at a start, which the run below had not checked |
 | 2026-12-16 evening, the owner, through the REDcode session, game 2.51 | **Step 1: no.** The game started again at 19:09 with AnimProbeD.archive in (the same file that had shown the color live) and no swap since: the sign had the game's own color. So the rule stands for a fresh start, and in place works as a live preview. Not checked: that the game loaded the archive (it is not in `modlist.txt`; in October a replaced setup was ignored either way). Steps 2 and 3, a garment, not run |
 | 2026-12-16, the REDcode session with the owner, game 2.51, REDnode 0.100.0, four times | The swap alone, on the sign: the changes showed with no restart (the game ran since 11:43, so each was a live swap). MTO was not there as an archive either: the REDcode session read all 37 archives in `archive\pc\mod`, and only three hold setups, none of them MTO's. Steps 1 to 3 not run; REDcode asks the owner to look at the sign at the next start (step 1) and passes the answer on |
 
