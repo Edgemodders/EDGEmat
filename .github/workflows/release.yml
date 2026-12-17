@@ -109,6 +109,11 @@ jobs:
         if: inputs.release && inputs.nexus
         run: git -c advice.detachedHead=false clone --quiet --depth 1 --branch v1 https://github.com/Edgemodders/EDGErepo "$RUNNER_TEMP/EDGErepo"
 
+      # The owner's rule (2026-12-17): nothing on Nexus Mods names a paid service. The check is REDcode's.
+      - name: Nothing for Nexus Mods names a paid service
+        if: inputs.release && inputs.nexus
+        run: node tools/nexus-words.mjs nexus/description.bbcode tools/release/nexus-zip.mjs "${RUNNER_TEMP}/nexus-notes.txt"
+
       - name: Nexus Mods can take this release
         if: inputs.release && inputs.nexus
         env:
