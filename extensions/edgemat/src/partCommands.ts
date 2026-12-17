@@ -204,7 +204,36 @@ export function registerPartCommands(host: PartHost): vscode.Disposable[] {
     }
   }
 
+  /** A click on a material with no layers: there is no setup to open, so a menu of what can go on it, and where that is written. */
+  async function plainPart(node: unknown): Promise<void> {
+    const plain = FindView.plainOf(node);
+    if (!plain) return;
+    const part = FindView.partOf(node);
+    type Choice = vscode.QuickPickItem & { command?: string };
+    const choices: Choice[] = [];
+    if (part) {
+      const where = part.onDesk ? "Changes this Desk entry" : `Changes the project ${path.basename(path.resolve(part.archive, "..", ".."))}`;
+      choices.push(
+        { label: where, kind: vscode.QuickPickItemKind.Separator },
+        { label: "$(symbol-color) Use a Game Surface...", detail: "One of the game's surfaces in a color you pick. It has a setup, so you can edit it in the setup editor afterwards.", command: "edgemat.useGameSurface" },
+        { label: "$(library) Use a Game Material...", detail: "One of the game's own materials, as it is.", command: "edgemat.useGameMaterial" },
+      );
+      if (plain.offModel) choices.push({ label: "$(discard) Back to the Model's Texture", command: "edgemat.backToModel" });
+      if (plain.changed) choices.push({ label: "$(discard) Back to the Game's Material", command: "edgemat.backToGame" });
+    }
+    choices.push(
+      { label: "With an image service, or from a picture", kind: vscode.QuickPickItemKind.Separator },
+      { label: "$(sparkle) New Material Here...", detail: "A new textured material from words or a picture.", command: "edgemat.newMaterialHere" },
+    );
+    const pick = await vscode.window.showQuickPick(choices, {
+      title: `${plain.material}: ${plain.wears ? `a plain texture, ${file(plain.wears)}` : "a plain material"}`,
+      placeHolder: "It has no layers, so there is no setup to open. What should go on it?",
+    });
+    if (pick?.command) await vscode.commands.executeCommand(pick.command, node);
+  }
+
   return [
+    vscode.commands.registerCommand("edgemat.plainPart", plainPart),
     vscode.commands.registerCommand("edgemat.backToGame", backToGameHere),
     vscode.commands.registerCommand("edgemat.useGameSurface", useGameSurface),
     vscode.commands.registerCommand("edgemat.useGameMaterial", useGameMaterialHere),

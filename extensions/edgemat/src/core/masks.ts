@@ -150,14 +150,24 @@ export interface CompositeLayer {
   microblend?: { mask: MicroblendMask; tile: number; offsetU: number; offsetV: number };
 }
 
-/** How soft a cut is: the mask and the microblend's mask add up to this much over 1 before the layer shows whole. */
-const CutSoftness = 0.05;
-const cut = (sum: number) => Math.min(1, Math.max(0, (sum - 1) / CutSoftness));
+/** How soft a cut is: the width of the band, round the mask and the microblend's mask adding up to 1, where the layer comes in. */
+export const CutSoftness = 0.05;
+
+/** The cut rule's version, in the key of every map it goes into: raise it with any change to the rule, so no cached map of the old one is shown. */
+export const CutVersion = "cut2";
+
+/**
+ * How much of a layer shows where its mask is `m` and its microblend's mask `a` (both 0 to 1): it comes in where
+ * the two add up to 1. The band slides with the mask, so a layer painted whole (1) is solid even where the
+ * microblend is black, and one not painted (0) never shows even where it is white. Until 2026-12-16 a whole
+ * layer got holes there: pale spots on the Type-66 Avenger's dark fender, which is even in the game (#28).
+ */
+export const microblendCover =(m: number, a: number) => Math.min(1, Math.max(0, (m + a - 1) / CutSoftness + m));
 
 /** A layer's coverage at map pixel p with mask value m, cut by its microblend tiled over the texture. */
 function microblendCut(mb: NonNullable<CompositeLayer["microblend"]>): (p: number, m: number) => number {
   const { size, alpha } = mb.mask;
-  if (size === 1) return (_p, m) => cut(m + alpha[0] / 255);
+  if (size === 1) return (_p, m) => microblendCover(m, alpha[0] / 255);
   // Several samples per pixel when the microblend is finer than the map, so its specks are not lost.
   const k = Math.min(4, Math.max(1, Math.ceil((mb.tile * size) / MaskSize)));
   return (p, m) => {
@@ -167,7 +177,7 @@ function microblendCut(mb: NonNullable<CompositeLayer["microblend"]>): (p: numbe
       const u = ((x + (i + 0.5) / k) / MaskSize) * mb.tile + mb.offsetU;
       const v = ((y + (j + 0.5) / k) / MaskSize) * mb.tile + mb.offsetV;
       const tx = Math.min(size - 1, Math.floor((u - Math.floor(u)) * size)), ty = Math.min(size - 1, Math.floor((v - Math.floor(v)) * size));
-      sum += cut(m + alpha[ty * size + tx] / 255);
+      sum += microblendCover(m, alpha[ty * size + tx] / 255);
     }
     return sum / (k * k);
   };

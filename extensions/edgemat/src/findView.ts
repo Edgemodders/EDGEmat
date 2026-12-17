@@ -267,8 +267,10 @@ export class FindView implements vscode.TreeDataProvider<Node> {
         } else {
           t.description = onModel ? `the model's own texture · ${file(node.model!)}` : `${changedHere}${file(u.instances[0] ?? (u.base || "unknown material"))}`;
           t.iconPath = new vscode.ThemeIcon(onModel ? "file-media" : "circle-outline");
-          md.appendMarkdown(onModel ? "The model's own texture (EDGEfab made this prop).\n\n" : `Not multilayered: EDGEmat edits these later (M6).${u.baseColor ? " Its color texture shows in View in 3D." : ""}\n\n`);
+          md.appendMarkdown(onModel ? "The model's own texture (EDGEfab made this prop).\n\n" : `Not layered, so it has no setup to open. Click for what can go on it.${u.baseColor ? " Its color texture shows in View in 3D." : ""}\n\n`);
           if (u.baseColor) appendPaths(md, [["color", u.baseColor]]);
+          // No setup to open: a click offers what can go on it instead (the owner, 2026-12-16).
+          t.command = { command: "edgemat.plainPart", title: "What Can Go on It", arguments: [node] };
           t.contextValue = `${part ? `${part.trim()} ` : ""}edgemat.material`;
         }
         if (part) md.appendMarkdown(`Right-click to put a game surface or a game material on it${node.model ? ", or back the model's own texture" : node.changed ? ", or back the game's material" : ""}.${node.deskArchive ? " It changes on this Desk entry: + puts the changed mesh in a project." : ""}\n\n`);
@@ -304,6 +306,14 @@ export class FindView implements vscode.TreeDataProvider<Node> {
     if (n?.kind !== "material" || !archive) return undefined;
     // onDesk: a game mesh on the Desk, changed in its entry's copy (n.desk is that entry).
     return { archive, mesh: n.mesh, material: n.use.name, look: n.look, via: n.via, model: n.model, desk: n.desk, onDesk: !n.root };
+  }
+
+  /** A plain (not layered) material's line, for the menu a click on it opens: what it wears, and whether it left the model's own. */
+  static plainOf(node: unknown): { material: string; wears?: string; offModel: boolean; changed: boolean } | undefined {
+    const n = node as Node | undefined;
+    if (n?.kind !== "material" || n.use.multilayered) return undefined;
+    const u = n.use;
+    return { material: u.name, wears: u.baseColor, offModel: !!n.model && u.instances[0]?.toLowerCase() !== n.model.toLowerCase(), changed: !!n.changed };
   }
 
   /** Reads the tree again: after a part's material changed. */

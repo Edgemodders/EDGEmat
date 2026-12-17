@@ -18,6 +18,7 @@
 import * as fs from "node:fs";
 import { isFlatNormal, levelPreset, normalStrength, surfaceTextureFile, Uncovered } from "./bake";
 import type { Library, Template } from "./library";
+import { CutSoftness } from "./masks";
 import { microblendLive, readMicroblend } from "./microblend";
 import type { OpenedSetup } from "./openSetup";
 import { flatTextureValue } from "./surface";
@@ -193,7 +194,7 @@ uniform vec4 edgematMicroFlat[EDGEMAT_LAYERS];
 uniform vec4 edgematRoughLevels[EDGEMAT_LAYERS];
 uniform vec4 edgematMetalLevels[EDGEMAT_LAYERS];
 
-float edgematCut(float s) { return clamp((s - 1.0) / 0.05, 0.0, 1.0); }
+float edgematCut(float m, float a) { return clamp((m + a - 1.0) / ${CutSoftness.toFixed(3)} + m, 0.0, 1.0); }
 float edgematThrough(float x, vec4 lv) { return clamp(lv.z * clamp(lv.x * x + lv.y, 0.0, 1.0) + lv.w, 0.0, 1.0); }
 
 void edgematSurface(vec2 uv, inout vec4 color, inout float roughness, inout float metalness, inout vec3 normal) {
@@ -214,8 +215,8 @@ void edgematSurface(vec2 uv, inout vec4 color, inout float roughness, inout floa
     // Coverage: the mask, cut by the microblend (mask and microblend add up past 1), times the opacity.
     vec4 mb = ${read(has.micro, "flat_.w >= 0.0 ? texture(edgematMicroblend, vec3(muv, flat_.w)) : vec4(0.5, 0.5, 0.0, 1.0)", "vec4(0.5, 0.5, 0.0, 1.0)")};
     float c = m;
-    if (edgematMicroFlat[i].x >= 0.0) c = edgematCut(m + edgematMicroFlat[i].x);
-    else if (flat_.w >= 0.0) c = edgematCut(m + mb.b);
+    if (edgematMicroFlat[i].x >= 0.0) c = edgematCut(m, edgematMicroFlat[i].x);
+    else if (flat_.w >= 0.0) c = edgematCut(m, mb.b);
     c = m > 0.0 ? c : 0.0;
     float w = c * place.w * remain;
     remain -= w;

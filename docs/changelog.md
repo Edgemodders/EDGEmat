@@ -33,6 +33,7 @@ How to keep it (the same way as [REDnode's](https://edgemodders.github.io/REDnod
 
 **Changed**
 
+- **A click on a part with a plain texture** (on the Desk, or in Find) opens a small menu of what can go on it: a game surface, a game material or a new material. It has no layers, so there is no setup to open; before, the click did nothing.
 - The MCP server's tools say which only read and which change files (MCP tool annotations), so an assistant such as Codex runs a read (`mat_find`, `mat_describe` and the other five) without asking each time. It still asks before `mat_desk` (its remove and clear delete Desk work) and before the three that call an AI service on your key (`mat_generate`, `mat_reshape`, `mat_restyle`) (#24).
 
 - **Open in EDGEmat** in REDcode's Game Assets view shows only on a mesh (`.mesh`), a setup (`.mlsetup`) or a surface (`.mltemplate`), not on every file (REDcode 0.10.5 or later).
@@ -54,6 +55,7 @@ How to keep it (the same way as [REDnode's](https://edgemodders.github.io/REDnod
 
 **Fixed**
 
+- A layer painted over a whole area is solid in View in 3D and on the setup editor's map. Before, a microblend with black specks cut holes in it, such as pale spots on a car's dark fender ([#28](https://github.com/Edgemodders/EDGEmat/issues/28)).
 - Find and View in 3D read a material a mesh keeps inside itself (its own embedded `.mi`, listed only in `preloadExternalMaterials`), as hair caps do; before, it showed with no shader and was not drawn.
 - A material that sets a glow's strength and color but no glow mask no longer glows over the whole part in View in 3D, when its shader's own mask is black (as `metal_base.remt`'s is): parked cars in REDcode's sector view were drawn glowing white. Materials whose shader has no glow mask at all, such as neon signs, still glow.
 - **Reveal in File Explorer** (New Material, Connect an Assistant) always shows its own file. Before, with a list such as the Explorer or Open Editors focused, it could open the folder of the file selected there.

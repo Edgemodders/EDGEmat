@@ -31,7 +31,7 @@ import type { BridgeClient } from "./bridgeClient";
 import { wholeTexture, wholeTextureFile } from "./images";
 import type { LevelPreset, Library, PresetKind, Template } from "./library";
 import { resize } from "./maps";
-import { coverage, MaskSize } from "./masks";
+import { coverage, CutVersion, MaskSize } from "./masks";
 import { readMicroblend, readMicroblendNormal, type MicroblendNormal } from "./microblend";
 import type { OpenedSetup } from "./openSetup";
 import { flatTextureValue } from "./surface";
@@ -163,7 +163,7 @@ export function bakeColor(o: OpenedSetup, lib: Library | undefined, dir: string)
   const stamp = "file" in o.source && fs.existsSync(o.source.file) ? fs.statSync(o.source.file).mtimeMs : "";
   const id = "file" in o.source ? o.source.file : o.source.gamePath;
   const key = crypto.createHash("sha1")
-    .update(JSON.stringify(["bake-color-1", id, stamp, masks.files[0], layers.map((l) => [l.shown, l.opacity, l.color, l.tiling, l.offset, l.texture, !!l.mips, l.microblend && [setup.layers[layers.indexOf(l)].microblend, l.microblend.tile, l.microblend.offsetU, l.microblend.offsetV, l.microblend.mask.size]])]))
+    .update(JSON.stringify(["bake-color-1", CutVersion, id, stamp, masks.files[0], layers.map((l) => [l.shown, l.opacity, l.color, l.tiling, l.offset, l.texture, !!l.mips, l.microblend && [setup.layers[layers.indexOf(l)].microblend, l.microblend.tile, l.microblend.offsetU, l.microblend.offsetV, l.microblend.mask.size]])]))
     .digest("hex").slice(0, 20);
   const file = path.join(dir, "bakes", `${key}.color.png`);
   if (fs.existsSync(file)) return file;
@@ -221,7 +221,7 @@ export function bakeCoat(o: OpenedSetup, dir: string, min: number, max: number):
   const stamp = "file" in o.source && fs.existsSync(o.source.file) ? fs.statSync(o.source.file).mtimeMs : "";
   const id = "file" in o.source ? o.source.file : o.source.gamePath;
   const key = crypto.createHash("sha1")
-    .update(JSON.stringify(["bake-coat-1", id, stamp, masks.files[0], min, max, layers.map((l, i) => [l.shown, l.opacity, l.microblend && [setup.layers[i].microblend, l.microblend.tile, l.microblend.offsetU, l.microblend.offsetV, l.microblend.mask.size]])]))
+    .update(JSON.stringify(["bake-coat-1", CutVersion, id, stamp, masks.files[0], min, max, layers.map((l, i) => [l.shown, l.opacity, l.microblend && [setup.layers[i].microblend, l.microblend.tile, l.microblend.offsetU, l.microblend.offsetV, l.microblend.mask.size]])]))
     .digest("hex").slice(0, 20);
   const file = path.join(dir, "bakes", `${key}.coat.png`);
   const none = path.join(dir, "bakes", `${key}.nocoat`);
@@ -293,7 +293,7 @@ export function bakeShine(o: OpenedSetup, lib: Library | undefined, dir: string)
   const stamp = "file" in o.source && fs.existsSync(o.source.file) ? fs.statSync(o.source.file).mtimeMs : "";
   const id = "file" in o.source ? o.source.file : o.source.gamePath;
   const key = crypto.createHash("sha1")
-    .update(JSON.stringify(["bake-shine-1", id, stamp, masks.files[0], layers.map((l, i) => [l.shown, l.opacity, l.tiling, l.offset, l.microblend && [setup.layers[i].microblend, l.microblend.tile, l.microblend.offsetU, l.microblend.offsetV, l.microblend.mask.size], [l.rough.texture, l.rough.flat, !!l.rough.mips, l.rough.levels], [l.metal.texture, l.metal.flat, !!l.metal.mips, l.metal.levels]])]))
+    .update(JSON.stringify(["bake-shine-1", CutVersion, id, stamp, masks.files[0], layers.map((l, i) => [l.shown, l.opacity, l.tiling, l.offset, l.microblend && [setup.layers[i].microblend, l.microblend.tile, l.microblend.offsetU, l.microblend.offsetV, l.microblend.mask.size], [l.rough.texture, l.rough.flat, !!l.rough.mips, l.rough.levels], [l.metal.texture, l.metal.flat, !!l.metal.mips, l.metal.levels]])]))
     .digest("hex").slice(0, 20);
   const roughFile = path.join(dir, "bakes", `${key}.roughness.png`);
   const metalFile = path.join(dir, "bakes", `${key}.metalness.png`);
@@ -403,7 +403,7 @@ export function bakeNormal(o: OpenedSetup, lib: Library | undefined, dir: string
   const id = "file" in o.source ? o.source.file : o.source.gamePath;
   const globalStamp = global && fs.existsSync(global) ? `${global}:${fs.statSync(global).mtimeMs}` : "";
   const key = crypto.createHash("sha1")
-    .update(JSON.stringify(["bake-normal-2", id, stamp, masks.files[0], globalStamp, layers.map((l, i) => [l.shown, l.opacity, l.tiling, l.offset, l.microblend && [setup.layers[i].microblend, l.microblend.tile, l.microblend.offsetU, l.microblend.offsetV, l.microblend.mask.size], l.texture, !!l.mips, l.strength, l.mbNormal?.levels[0].size, l.mbStrength])]))
+    .update(JSON.stringify(["bake-normal-2", CutVersion, id, stamp, masks.files[0], globalStamp, layers.map((l, i) => [l.shown, l.opacity, l.tiling, l.offset, l.microblend && [setup.layers[i].microblend, l.microblend.tile, l.microblend.offsetU, l.microblend.offsetV, l.microblend.mask.size], l.texture, !!l.mips, l.strength, l.mbNormal?.levels[0].size, l.mbStrength])]))
     .digest("hex").slice(0, 20);
   const file = path.join(dir, "bakes", `${key}.normal.png`);
   if (fs.existsSync(file)) return file;

@@ -8,7 +8,7 @@ import * as path from "node:path";
 import { loadSurfaceTextures } from "./bake";
 import type { BridgeClient } from "./bridgeClient";
 import { templatesFrom, type Library } from "./library";
-import { compositeSetup, loadMaskSet, maskSetsBeside, rankMaskSets, type MaskSet, type MaskSource } from "./masks";
+import { compositeSetup, CutVersion, loadMaskSet, maskSetsBeside, rankMaskSets, type MaskSet, type MaskSource } from "./masks";
 import { loadMicroblends, readMicroblend } from "./microblend";
 import { meshesUsing, projectArchive } from "./project";
 import { describeSetup, parseSetup, type Setup, type SetupInfo } from "./setup";
@@ -143,7 +143,7 @@ export function withSetup(o: OpenedSetup, setup: Setup, lib: Library | undefined
       return { ...l, microblend: mask && { mask, tile: r.mbTile, offsetU: r.microblendOffsetU, offsetV: r.microblendOffsetV } };
     });
     const cuts = layers.map((l, i) => (l.microblend ? [setup.layers[i].microblend, l.microblend.tile, l.microblend.offsetU, l.microblend.offsetV] : null));
-    const key = crypto.createHash("sha1").update(JSON.stringify([id, stamp, masks.files[0], plain, "cut1", cuts])).digest("hex").slice(0, 20);
+    const key = crypto.createHash("sha1").update(JSON.stringify([id, stamp, masks.files[0], plain, CutVersion, cuts])).digest("hex").slice(0, 20);
     const file = path.join(dir, "setups", `${key}.png`);
     const c = compositeSetup(masks, layers, file);
     composite = { file, pick: c.pick };

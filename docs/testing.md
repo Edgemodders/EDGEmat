@@ -63,16 +63,18 @@ Last updated 2026-10-26.
 | [Mesh decals in the 3D view](#mesh-decals-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main (4ffac3e or later) | M5 step 4, before 0.4.0 | 2026-12-09 (scripted) | **Partly run** (EDGEweb by script on fad6c3e): DC1 and DC2 as expected; DC3 as expected on a game decal (a picture's decal covered by the decal view check, step 5). Left: DC4, the owner's look, side by side with the game once it runs on 2.51 (REDcode's GS1 to GS7) |
 | [Hair view check](#hair-view-check) | From `npm run hair-view-check` | M5 step 4 (hair) | 2026-12-10 | **Passed** (Claude, outside the game, all 4 steps; Takemura's hair, its strands' color and see-through looked at) |
 | [Hair in the 3D view](#hair-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main (4ffac3e or later) | M5 step 4 (hair) | 2026-12-10 (scripted) | **Partly run** (EDGEweb by script on 5642c8f): HV1 to HV3 as expected (strands with gaps, the cap a decal); the scalp covered the hair from the front and below, fixed on REDcode's side (#50, its main 37e5956). HV2 again on REDcode 37e5956 as expected (hair all round; harder strand edges from the cut). **HV4 failed** (owner, 2026-12-15: all grey, near black in the game), fixed the same day (`hairGradientEnd`) for the main hair; the temples' grey still runs too far back (EDGEweb, 2026-12-15 night). Left: the [hair check](#hair-check) in the game, its fix, then HV4 again |
+| [The menu on a plain part](#the-menu-on-a-plain-part) | By hand, Ctrl+F5, with REDcode, no game | Before 0.4.0 (owner's ask) | | Not run yet. Built 2026-12-16 |
+| [Cover check](#cover-check) | From `npm run cover-check` | #28, before 0.4.0 | 2026-12-16 | **Passed** (Claude, outside the game, all 3 steps). The Avenger's look: CC3 |
 | [Hair check](#hair-check) | From `npm run hair-check`, then in the game | HV4's fix, before 0.4.0 | 2026-12-16 | **Built, not run in the game yet** (Claude: the files read back right, packed) |
 | [Skin view check](#skin-view-check) | From `npm run skin-view-check` | M5 step 4 (skin) | 2026-12-12 | **Passed** (Claude, outside the game, all 3 steps, with the multiply and senna between pale and dark) |
 | [Skin in the 3D view](#skin-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main | M5 step 4 (skin) | 2026-12-15 | **Passed**: SK1 to SK3 by EDGEweb's script (SK2 on its rerun after the senna fix, 093232b); SK4 the owner, beside Takemura in the game: "The skin tone matches, but it does look waxy in REDcode" (the waxy look is the game's soft light through skin, not drawn: M5 step 3) |
 | [Eye view check](#eye-view-check) | From `npm run eye-view-check` | M5 step 4 (eyes) | 2026-12-11 | **Passed** (Claude, outside the game, all 3 steps; Takemura's eye looked at: a brown iris from its gradient) |
-| [Eyes in the 3D view](#eyes-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main | M5 step 4 (eyes) | 2026-12-11 (scripted) | **Partly run** (EDGEweb by script on b9514c8): EV1 to EV3 as expected (EV1 reworded: the red is the eye texture's outer part, hidden in the game; the lashes thin specks without lids). **EV4 failed** (owner, 2026-12-15: a brown iris, where the game shows a large black center in a white ring), fixed the same day (`zoomIris`); EV1 to EV3 as expected again by script that night. Left: EV4 again, its picture on EDGEweb's results page |
+| [Eyes in the 3D view](#eyes-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main | M5 step 4 (eyes) | 2026-12-16 | **Passed**: EV4 the owner's yes on EDGEweb's results page, the game's picture beside REDcode's. Before: EV1 to EV3 as expected (EDGEweb by script on b9514c8; EV1 reworded: the red is the eye texture's outer part, hidden in the game; the lashes thin specks without lids). EV4 first failed (owner, 2026-12-15: a brown iris, where the game shows a large black center in a white ring), fixed the same day (`zoomIris`); EV1 to EV3 as expected again by script that night |
 | [Wiki check](#wiki-check) | From `npm run check:wiki` | #26 (the wiki buttons) | 2026-12-11 | **Passed** (Claude: 5 tab cases, 4 views with a page and a button, 7 pages on the live wiki) |
 | [Wiki buttons](#wiki-buttons) | By hand, Ctrl+F5 | #26 | 2026-12-11 (scripted) | **Passed** (EDGEweb by script on b9514c8, all 5 steps; WB3's wording fixed since) |
 | [Annotations check](#annotations-check) | From `npm run annotations-check` in `packages\edgemat-mcp` | #24 (EDGEchat's Codex) | 2026-12-10 | **Passed** (Claude: 18 tools, every one annotated; the seven reads run in Codex without asking) |
 | [Coat check](#coat-check) | From `npm run coat-check` | M5 step 4 (REDcode #46) | 2026-12-09 | **Passed** (Claude, outside the game, all 6 steps; steps 5 and 6 added 2026-12-09 with the proxy fix) |
-| [Clear coat in the 3D view](#clear-coat-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main (0eeabe7 or later) | M5 step 4, before 0.4.0 | 2026-12-08 (scripted) | **Partly run** (EDGEweb by script): CC1 sent and drawn on the paint only (55c0714), the owner's yes on the pictures 2026-12-09; CC2 as reworded passed on c727342 (the parked proxy in its own paint, no glow, no coat). Left: CC3, the owner's side-by-side with the game, once the game runs on 2.51 (REDcode's GS1 to GS7) |
+| [Clear coat in the 3D view](#clear-coat-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main (0eeabe7 or later) | M5 step 4, before 0.4.0 | 2026-12-08 (scripted) | **Partly run** (EDGEweb by script): CC1 sent and drawn on the paint only (55c0714), the owner's yes on the pictures 2026-12-09; CC2 as reworded passed on c727342 (the parked proxy in its own paint, no glow, no coat). CC3 moved to the Type-66 Avenger, a car the owner's V has (REDcode, 2026-12-16): its first side-by-side was a no, for the coat's tint (REDcode's, fixed) and pale patches on the fender (EDGEmat #28, fixed). Left: CC3 again, REDcode's CC-R2 |
 | [Decal check](#decal-check) | From `npm run decal-check`, in a scratch folder | #23 (for EDGEfab's decals, FMb) | 2026-12-08 | **Passed** (Claude, outside the game, all 9 steps; the picture's texture read back keeps its see-through). The MCP server's `mat_mesh_decal` checked over stdio the same day (an atlas letter, a picture, neither refused). In the game: EDGEfab's FMb |
 | [Layers on a prop's part](#layers-on-a-props-part) | By hand, Ctrl+F5, with REDcode, no game | #22, before 0.4.0 | 2026-12-12 | **Passed** (EDGEweb by script, step 4 after its fix, c5c3a3c; step 5's look the owner's yes, 2026-12-12, EM11). In the game: EDGEfab's FMa |
 | [The Project view](#the-project-view) | By hand, Ctrl+F5, with REDcode, no game | Before 0.4.0 (EDGEweb's convention, 2026-12-07) | 2026-12-07 (scripted) | **Passed by script** (the EDGEweb session, on 69c1045, all 11 steps). Built 2026-12-07; unit tests (`npm run test:unit`) passed |
@@ -1279,6 +1281,37 @@ Added 2026-12-11 (M5 step 4), for EDGEweb's script. Set-up: EDGEmat main from 20
 | 2026-12-12 night, EDGEweb by script, `edgemat-main-093232b.vsix`, REDcode 957102f | **SK2: as expected.** `03_ca_senna` lies between the first look and `06_bl_dark`. Mean colour of one forehead patch, same window size and angle: first look 182, 162, 145 (luminance 165); `01_ca_pale` the same; `03_ca_senna` 159, 128, 103 (133); `06_bl_dark` 62, 49, 42 (51). "EDGEmat: approximate"; pores, wrinkles and stubble the same in every look; back on the first look the picture matches the first to the pixel. Seen, not EDGEmat's: the 3D view opens on the back of the head; Game Assets draws only five rows at the trial's window size. SK4 left |
 | 2026-12-15, the owner, game 2.51, Takemura spawned through REDnode 0.98.1 | **SK4: the tone matches** (`03_ca_senna` in REDcode beside the Takemura who wears it). "It does look waxy in REDcode": noted for M5 step 3 (the light through skin is not drawn). `06_bl_dark` was not compared in the game. **The test passed** |
 
+### The menu on a plain part
+
+Added 2026-12-16, the owner's ask ("Left clicking ... did nothing"): a click on a material with no layers opens a menu of what can go on it, since it has no setup to open. Editor only, no game, no key.
+
+Set-up: copy `E:\Modding\Cyberpunk 2077\Projects\EDGEmat_PropParts` to a scratch folder and open the copy; EDGEmat and REDcode running.
+
+| # | Do | Expect |
+|---|---|---|
+| PM1 | REDcode's **Project** view › `vending_parts.mesh` › right-click › **Open in EDGEmat**. On **THE DESK**, open its look and click a part whose line says "the model's own texture" | A menu titled with the part's name and its texture. Its box says "It has no layers, so there is no setup to open. What should go on it?" Under "Changes the project <the copy's folder>": **Use a Game Surface...** and **Use a Game Material...**; under "With an image service, or from a picture": **New Material Here...**. No **Back to the Model's Texture**, since the part wears it |
+| PM2 | Escape | The menu closes; nothing changed on the Desk or in the project |
+| PM3 | Click the part again › **Use a Game Surface...** › `car_paint` (any) › a color | As from the right-click menu: the message says what the part wears now, with **Open Setup**; the part's line has the layers icon and "multilayered" |
+| PM4 | Click the same part again | No menu: its setup opens in the setup editor |
+| PM5 | Right-click the part › **Use a Game Material...** › any, then click the part | The menu again (if that material has no layers), now with **Back to the Model's Texture**. Pick it: the line says "the model's own texture" |
+| PM6 | REDcode's **Game Assets** › filter `he_001_ma_a__takemura` › the `.mesh` row › right-click › **Open in EDGEmat**. On the Desk, click `eye` | The menu, under "Changes this Desk entry". Escape |
+| PM7 | EDGEmat's **Find** view › the magnifier › `he_001_ma_a__takemura` › the mesh › a look › click `eye` | The menu with **New Material Here...** only: a game mesh that is not on the Desk has no copy to change |
+
+| Run | Result |
+|---|---|
+
+### Cover check
+
+Added 2026-12-16 (EDGEmat #28, from REDcode's side-by-side of the Type-66 Avenger): how a microblend cuts a layer's mask. A layer painted whole got holes where its microblend is black: pale spots over the car's dark fender, which the game does not show. Now a whole layer is solid, one not painted never shows, and between them the cut is where it was (core `microblendCover`), in the baked maps and the live shader. Maps cached by the old rule are not used (`CutVersion`). `npm run build` in `extensions\edgemat`, then `npm run cover-check` (`--save <folder>` writes the fender's color map).
+
+1. The rule on its own, with the two cases measured in the game on 2026-10-26 (the slim-fits' piping solid, their denim layer hidden).
+2. The Avenger's body (`v_sport2_quadra_type66_vtech__ext01_body_01.mesh`, look `avenger_03`, `avenger__ext01_03`): where layer 9 is painted whole and nothing lies over it, under 0.2% of the pixels are pale.
+3. The slim-fits' leather look: where each layer shows most.
+
+| Run | Result |
+|---|---|
+| 2026-12-16, Claude, dev PC | **Passed**, all 3 steps. Step 2: 0.07% pale (6.08% with the old rule). Step 3: 87.2% base, 6.5% piping, 5.3% the top layer (87.8, 6.5 and 4.8 with the old rule). Two more setups moved by 1.5 points at most (the sneakers, a vest). The live, coat and shine checks and the smoke test pass |
+
 ### Hair check
 
 Added 2026-12-16, for HV4. A hair profile's gradients end early in the game for some `sampleCount`s, and the pictures of natural colors contradict each other: Takemura's temples (64 samples) look as if the gradient runs out at half of the lookup, purple hair (64) as if it does not. So this check makes hair in plain bands: a copy of the game's `hh_028_ma__corpo_bun.mesh` at a new path, seven of its looks each with a test profile whose quarters are red, green, blue and white. It replaces no game file. `npm run build` in `extensions\edgemat`, then `npm run hair-check -- "E:\Modding\Cyberpunk 2077\Projects\EDGEmat_HairCheck"`.
@@ -1310,6 +1343,8 @@ Added 2026-12-16, for HV4. A hair profile's gradients end early in the game for 
 | Takemura's eye (IrisSize 0.265) | The iris texture shown at 0.32 of its size, out to IrisCoordFactor (0.153), the plain texture's dark rim outside |
 | A common eye (`he_001_ma_c__hugo.mesh`, `gradient_blue`, IrisSize 0.85) | Shown at 0.86 to 0.90. Both fit IrisSize + 0.05 (`IrisSizeAdd`), a fit to two eyes, not the shader's formula |
 
+**Never spawn a car with `world_spawn`:** a car's `.ent` crashed the game at once on 2026-12-16 (REDcode's finding). Call one V owns.
+
 **For the next time:** setting the clock to noon (`SetGameTimeByHMS`) failed a timed job in the owner's game ("No Easy Way Out"). The save from before it was loaded again afterwards. Ask for a throwaway save first, or let the owner skip time.
 
 ### Eye view check
@@ -1336,6 +1371,7 @@ Added 2026-12-11 (M5 step 4), for EDGEweb's script. Set-up: EDGEmat main from 20
 
 | Run | Result |
 |---|---|
+| 2026-12-16, the owner, on EDGEweb's results page (their game picture beside REDcode's, from the run below) | **EV4: passed.** "Do the eye's black center and white ring match the game's?": "Yes". **The test passed** |
 | 2026-12-15 night, EDGEweb by script, `edgemat-main-a7c9ee2.vsix`, REDcode b87cbd9, REDbridge 0.24.0 | **EV1 to EV3: as expected** after the fix: a large black center, a white ring and a thin dark rim, no brown; 0 pixels differ between two stills; the common eye (`gradient_brown`) a grey-brown iris round a dark pupil. EV4's picture, beside the owner's own from the game, is on EDGEweb's results page |
 | 2026-12-15, the owner, game 2.51, on 093232b | **EV4: failed.** "The eyes appear to be different": a brown iris, where the game shows a black center in a white ring. `zoomIris` the same day (a7c9ee2) |
 | 2026-12-11 night, EDGEweb by script, `edgemat-main-b9514c8.vsix`, REDcode f102b6a, a trial EDGEkit | **EV1: as expected, but for two points the step did not say (reworded since). EV2, EV3: as expected.** EV1: dark brown-grey irises, each pupil a dark dot in a white ring; "EDGEmat: approximate"; tooltip "pasted__eyeWetness_MAT: decal / pasted__eyeMat: cut out"; nothing not rendered; the shell `alphaMap` and `decal`. Not in the step: the whole eyeball red-pink, blood red from the side and back. Read from EDGEweb's pictures: the eye texture's own red outer part with its veins, not the shell (91% clear, its color only at the corners); the game hides that part in the socket and behind the lids, and here the eye mesh is seen without a head. And no lashes to see, only a few dark specks from the side: single thin lash cards with no lids round them (unverified that they read right; the owner's EV4). EV2: no flicker (0 pixels between two stills 2 s apart); the iris edge-on and dark from the side. EV3: the same through Find. Left: EV4 |
