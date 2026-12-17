@@ -1518,7 +1518,7 @@ Reading it: 1 and 2 no, 3 yes: in place works for a live preview only, and a mod
 
 | Run | Result |
 |---|---|
-| 2026-12-16, the REDcode session with the owner, game 2.51, REDnode 0.100.0, four times | The swap alone, on the sign: the changes showed with no restart. Steps 1 to 3 not run |
+| 2026-12-16, the REDcode session with the owner, game 2.51, REDnode 0.100.0, four times | The swap alone, on the sign: the changes showed with no restart (the game ran since 11:43, so each was a live swap). MTO was not there as an archive either: the REDcode session read all 37 archives in `archive\pc\mod`, and only three hold setups, none of them MTO's. Steps 1 to 3 not run; REDcode asks the owner to look at the sign at the next start (step 1) and passes the answer on |
 
 ### Calibration pictures
 
