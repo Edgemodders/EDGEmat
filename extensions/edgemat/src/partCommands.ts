@@ -215,11 +215,11 @@ export function registerPartCommands(host: PartHost): vscode.Disposable[] {
       const where = part.onDesk ? "Changes this Desk entry" : `Changes the project ${path.basename(path.resolve(part.archive, "..", ".."))}`;
       choices.push(
         { label: where, kind: vscode.QuickPickItemKind.Separator },
-        { label: "$(symbol-color) Use a Game Surface...", detail: "One of the game's surfaces in a color you pick. It has a setup, so you can edit it in the setup editor afterwards.", command: "edgemat.useGameSurface" },
+        { label: "$(symbol-color) Use a Game Surface...", detail: "In a color you pick. Then a click opens its setup.", command: "edgemat.useGameSurface" },
         { label: "$(library) Use a Game Material...", detail: "One of the game's own materials, as it is.", command: "edgemat.useGameMaterial" },
       );
-      if (plain.offModel) choices.push({ label: "$(discard) Back to the Model's Texture", command: "edgemat.backToModel" });
-      if (plain.changed) choices.push({ label: "$(discard) Back to the Game's Material", command: "edgemat.backToGame" });
+      if (plain.offModel) choices.push({ label: "$(discard) Back to the Model's Texture", detail: "As the prop was made.", command: "edgemat.backToModel" });
+      if (plain.changed) choices.push({ label: "$(discard) Back to the Game's Material", detail: "As the game has it.", command: "edgemat.backToGame" });
     }
     choices.push(
       { label: "With an image service, or from a picture", kind: vscode.QuickPickItemKind.Separator },
@@ -227,7 +227,8 @@ export function registerPartCommands(host: PartHost): vscode.Disposable[] {
     );
     const pick = await vscode.window.showQuickPick(choices, {
       title: `${plain.material}: ${plain.wears ? `a plain texture, ${file(plain.wears)}` : "a plain material"}`,
-      placeHolder: "It has no layers, so there is no setup to open. What should go on it?",
+      // A game mesh that Find shows has no copy to change, so the surface and material rows are missing: say how to get them.
+      placeHolder: part ? "It has no layers, so there is no setup to open. What should go on it?" : "No layers, so no setup to open. For a game surface or material, put the mesh on the Desk first.",
     });
     if (pick?.command) await vscode.commands.executeCommand(pick.command, node);
   }
