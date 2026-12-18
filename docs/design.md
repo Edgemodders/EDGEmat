@@ -303,6 +303,26 @@ The list of models comes from the key's own account (Gemini's `models` list, the
 
 **Checks first:** a new `.mlmask` written through REDbridge from images, and a new setup on a new mesh shown in the game. **Phase:** M4, beside game materials on a new mesh; custom surfaces stay M6.
 
+### New colors: a surface copied with a color added (planned 2026-12-18)
+
+**Planned 2026-12-18 with the owner**, from the question of a weathered beige steel frame: no paint surface offers a beige (the nearest is a grey), and a generated texture gives the color but loses the game's layers and wear. A layer's colors live in its surface's `.mltemplate`, as rows `{ n, v: [r, g, b] }` in `overrides.colorScale` ([behavior spec](design/behavior.html), section 3). So a free color is one more row in a copy of that surface:
+
+| Step | What |
+|---|---|
+| 1. Copy | The layer's surface `.mltemplate` copied into the project under a new name (such as `steel_painted_edgemat.mltemplate`); its grain, bumps, shine and every color it has are kept |
+| 2. Add | One row in its `colorScale`: a name and an RGB value (0 to 2). The value is worked out from the color the modder picks, by the color bake's math (the surface's grey times the color), so the result reads as picked |
+| 3. Point | The layer's `material` set to the copy and its `colorScale` to the new row. Other layers, the masks and the microblends stay as they were |
+
+Never over the game's own `.mltemplate`: that recolors every item using the surface and needs Material Texture Override. No image service, no key.
+
+| Piece | What |
+|---|---|
+| In the UI | **New Color...** at the end of the setup editor's color list: a color picker, then the swatch shows in the list and on the layer |
+| MCP | `mat_edit` takes a free color (hex or RGB) on a layer and makes the copy when the surface has nothing close; the result says that it did |
+| Compose | The planner uses it when no surface has the color in words, before it reaches for `mat_generate` |
+
+**Check first, by hand:** one copied steel surface with one beige row, on one prop, packed and shown in the game. **Unverified:** that the game reads an `.mltemplate` from a mod's archive; how close the color bake's math picks the RGB. **Phase:** M6's first step (custom colors), able to start right after 0.4.0, since Compose needs it.
+
 ### Game materials on a new mesh
 
 EDGEfab's other route: pick a material from the game and put it on a new mesh.
@@ -521,7 +541,7 @@ Phases are M0 to M7. **Unverified:** that no other EDGE repo uses M. Each ends w
 | **W0 to W2 Wardrobe Designer** (proposed 2026-10-29, owner: sooner rather than later; where it goes in the order is open) | [Wardrobe Designer](#wardrobe-designer-restyle-what-v-wears-in-the-game-proposed), a REDnode app for players. W0 Checks (**done 2026-10-30**): the window over the inventory screen; V's worn items and body; EDGEmat's core in a REDnode Node mod with REDnode's REDbridge; REDagent answers a recipe. (A recolor swapped in shows on the inventory's preview: passed, owner, 2026-10-29.) W1 Restyle by words (**passed in the game 2026-10-30**): surfaces and colors on the item's own layers, packed and swapped in, with Restore; `mat_restyle` for assistants. W2 Patterns: first a generated material over the whole material, then a pattern as a layer mask | A player wearing the Comfy rocker slim-fits types "red leather" in the inventory screen and sees them change there, with no restart and no modding tool open; Restore puts them back |
 | **M4 Make** | Materials for new meshes, what EDGEfab needs ([Custom assets](#custom-assets-from-a-model-to-the-game)): **materials from a textured model** (glTF PBR textures to `.xbm` and a `.mi`); the rest of **[Generate a material](#generate-a-material)** (its first slice is in M3: what M4 adds is prompt presets if tests show the need, the decal kind, and Generate from the Looks editor); **[game materials on a new mesh](#game-materials-on-a-new-mesh)**; the **Looks** editor for a mesh's appearances. EDGEmat's API for EDGEfab. MCP `mat_from_image`, `mat_generate`, `mat_apply`. First, an in-game test of a tiled texture on a garment ([open questions](#open-questions)) | A GLB model from Blender gets a generated material and a game material, in two looks, and shows in the game, once through the UI and once by asking Claude. A non-artist makes "brown leather" from words alone |
 | **M5 Preview** | The bake: a layered material to PBR maps, with layers blended through their masks, templates and microblends, updated live. EDGEmat's API `renderMaterials` for REDcode's viewer ([REDcode #6](https://github.com/Edgemodders/REDcode/issues/6)); the same viewer in EDGEmat's editor. MCP `mat_render`. **Started 2026-11-16, ahead of M4's end** (owner): Reshape's pictures need the game's colors (Tripo paints what they show), and REDcode's and EDGEmat's previews need a more faithful renderer anyway. Color first (each layer's surface texture under its preset, in linear, by its mask and microblend), then roughness, metal and normals (all three built by 2026-12-01). **Then the plan of 2026-12-02** ([Toward the game's look](#toward-the-games-look-m5-plan-agreed-2026-12-02)): calibrate against in-game pictures, a live shader, the light, special materials | Side by side with an in-game screenshot, the preview reads the same, in REDcode's viewer and in EDGEmat's |
-| **M6 Beyond mlsetup** | `.mi` parameters on game items; custom colors (a custom `.mltemplate`); layered materials with several layers on a new mesh (masks for its UVs). See [Custom assets](#custom-assets-from-a-model-to-the-game) | A non-multilayered game item retextured, a free color used, and a new mesh with a two-layer material, all shown in the game |
+| **M6 Beyond mlsetup** | `.mi` parameters on game items; custom colors (a custom `.mltemplate`; first, [New colors](#new-colors-a-surface-copied-with-a-color-added-planned-2026-12-18), planned 2026-12-18 to start right after 0.4.0); layered materials with several layers on a new mesh (masks for its UVs). See [Custom assets](#custom-assets-from-a-model-to-the-game) | A non-multilayered game item retextured, a free color used, and a new mesh with a two-layer material, all shown in the game |
 | **M7 Ship** | Open VSX and Marketplace (done early, with 0.3.0 on 2026-10-20), the MCP package (done early, with 0.3.1), docs, a Nexus page, the EDGEkit bundle entry | A non-coder recolors an item from the docs alone, in the UI and by asking an assistant. The packaged VSIX, installed with `code --install-extension` into a normal VS Code (not the F5 development host), works the same |
 
 ## Open questions
@@ -579,6 +599,6 @@ Likely shape: one MCP call that returns the whole garment at once (`mat_item`, u
 | Switch to an existing appearance | The quick route, and certainly part of it: mods already change an object's appearance at runtime. Instant, needs no file change, but only offers the looks the mesh already has |
 | Recolor a shared setup | One edited `.mlsetup` changes every object that uses it, everywhere: every crate of that mesh and look turns blue. Right for "all crates", wrong for "this crate" |
 | Recolor one object | A new setup and a new mesh appearance (or material) for that object, and the placed object pointed at them in its streaming sector. EDGEbuilder's territory |
-| A color no template has | Needs a custom `.mltemplate` (M6) |
+| A color no template has | Needs a custom `.mltemplate` (M6; [New colors](#new-colors-a-surface-copied-with-a-color-added-planned-2026-12-18)) |
 
 Open for then: what a player (not only a modder) may change and how it is undone; whether runtime changes are saved as a mod in a project or only last for the session, as REDnode's TweakDB changes do.
