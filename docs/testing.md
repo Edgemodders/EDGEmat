@@ -67,6 +67,9 @@ Last updated 2026-10-26.
 | [The menu on a plain part](#the-menu-on-a-plain-part) | By hand, Ctrl+F5, with REDcode, no game | Before 0.4.0 (owner's ask) | 2026-12-16 | **Passed, by script** (EDGEweb, on 0f4fabf: all 7 steps). Wording changed after it, from what read oddly: the Find menu says to put the mesh on the Desk first, and the rows' second lines are shorter |
 | [Cover check](#cover-check) | From `npm run cover-check` | #28, before 0.4.0 | 2026-12-16 | **Passed** (Claude, outside the game, all 3 steps). The Avenger's look: CC3 |
 | [New color check](#new-color-check) | From `npm run new-color-check` | New colors (M6), after 0.4.0 (branch `next`) | 2026-12-18 | **Passed** (Claude, outside the game, all 5 steps). In the game: "New colors in the game" |
+| [Compose check](#compose-check) | From `npm run compose-check` | Compose a material (M4), after 0.4.0 (branch `next`) | 2026-12-18 | **Passed** (Claude, outside the game, all 5 steps). In the game: "Composed wear in the game" |
+| [Compose a Material on the Desk](#compose-a-material-on-the-desk) | By hand, Ctrl+F5, with REDcode main | Compose a material (M4), after 0.4.0 (branch `next`) | | **Not run** (CM1 to CM6 for EDGEweb's script) |
+| [Composed wear in the game](#composed-wear-in-the-game) | In the game, with REDnode | Compose a material: wear placed by flat masks | | **Not run** (project `EDGEmat_ComposeCheck` built and packed 2026-12-18; CW3 the owner's look) |
 | [New Color in the setup editor](#new-color-in-the-setup-editor) | By hand, Ctrl+F5, with REDcode main | New colors (M6), after 0.4.0 (branch `next`) | | **Not run** (NC1 to NC7 for EDGEweb's script) |
 | [New colors in the game](#new-colors-in-the-game) | In the game, with REDnode | New colors (M6): the hand check first | | **Not run** (project `EDGEmat_NewColorCheck` built and packed 2026-12-18; NG3 the owner's look) |
 | [Hair check](#hair-check) | From `npm run hair-check`, then in the game | HV4's fix, before 0.4.0 | 2026-12-16 | **Built, not run in the game yet** (Claude: the files read back right, packed) |
@@ -1325,6 +1328,50 @@ Added 2026-12-18 (design, "New colors"; M6's first step, on branch `next`): a co
 | Run | Result |
 |---|---|
 | 2026-12-18, Claude, dev PC, game 2.51, branch `next` | **Passed**, all 5 steps. Step 2: 905 colors (the game's 904), `edgemat_d8c8a0` = 0.688 0.586 0.349. Step 4: 44,950 mask pixels, mean #d8c8a0, 0 apart. Step 5: 906 colors. Smoke, unit tests, the live check and the MCP annotations check pass |
+
+### Compose check
+
+Added 2026-12-18 (design, "Compose a material"; on branch `next`): a whole layered material from a recipe in words on a prop's part, with no painted mask. Each layer's mask is one flat value, chosen so its microblend lets through the share asked (a layer shows where its mask and its microblend add up past 1). `npm run build` in `extensions\edgemat`, then `npm run compose-check` (`-- --project <folder>` builds the game's check project instead of a scratch one, packed, with the bake as `baked-beige_weathered.png`).
+
+1. Coverage words as shares (all 1, most 0.7, half 0.5, patches 0.3, light wear 0.15, scratches 0.08, specks 0.04, percentages, numbers); on a ramp microblend, `maskForShare` then `coveredShare` give back 10%, 30% and 60%.
+2. `composeMaterial` on a copy of the game's air conditioner (at `edgemat\tests\compose\airconditioner_composed.mesh`) body (`rich_airconditioner_a_material_masksset`), as the look `beige_weathered`: painted iron in beige (made as a new color), light rust through `scratches_and_flakes_a`, dirt patches through `dirt_stains`. The `.mlmask` is made; each layer's cut lets through its share within 5 points; the beige copy is in the project.
+3. The setup opens with that mask, 3 layers, no warnings; each layer's share of the part about what was asked (layer 1 less where layer 2 lies over it).
+4. The bake of the new look: warm and light on average, and varied (not flat).
+5. "Patches" with no microblend is refused, saying it needs a microblend.
+
+| Run | Result |
+|---|---|
+| 2026-12-18, Claude, dev PC, game 2.51, branch `next` | **Passed**, all 5 steps. Step 2: masks 1, 0.757 and 0.249; rust covers 15% of 15%, dirt 30% of 30%. Step 3: shares 60%, 10%, 29% against about 60%, 10%, 30%. Step 4: mean 173,155,123, varied by 41.9. Looked at: beige paint, fine rust scratches through it, dark dirt patches. Smoke, unit tests, the layer check (all 9 steps, on a copy of EDGEmat_PropParts) and the MCP annotations check pass |
+
+### Compose a Material on the Desk
+
+Added 2026-12-18 (Compose a material, on branch `next`): **Compose a Material...** on a part's right-click menu on the Desk (and in a plain part's click menu). Start: Ctrl+F5 with **Run EDGEmat with REDcode main**, on `next`. For EDGEweb's script.
+
+| # | Do | Expect |
+|---|---|---|
+| CM1 | EDGEmat's **Find** › the magnifier › `rich_airconditioner_a`, Enter; the line `rich_airconditioner_a.mesh` › **+** (**Add to Desk**). On the **Desk**, under the air conditioner's first look, right-click `rich_airconditioner_a_material_masksset` › **Compose a Material...** | A box: "Compose a Material on rich_airconditioner_a_material_masksset: the new look's name", `composed` filled in |
+| CM2 | Enter. In the surface list type `iron cast painted`, pick **iron cast painted 01 300**; in its colors pick **New Color...**, type `beige`, Enter | A list: **Add a layer over it...** only (no Compose yet) |
+| CM3 | **Add a layer over it...** › `rust thick flaky` › its color: the first (the surface's own) › **Light wear** › the microblend list (fitting ones first, marked "fits") › `scratches and flakes a` | Back at the list: **Add a layer over it...** and **Compose it (2 layers)** with "iron cast painted 01 300, beige · rust thick flaky 01 300, ..., light wear" |
+| CM4 | **Add a layer over it...** › `dirt universal` › any dark color › **Patches** › `dirt stains`; then **Compose it (3 layers)** | A progress note, then "rich_airconditioner_a.mesh has a new look, composed: ...". **Output › EDGEmat**: each layer's "covers N% (asked N%...)", light wear about 15%, patches about 30% |
+| CM5 | On the Desk, the air conditioner now lists the look `composed`: its eye (**View in 3D**) | REDcode's 3D view: the body beige, with fine rust scratches and dark dirt patches; the other parts as on the first look |
+| CM6 | The message's **Open Setup** (or click the composed material under `composed`) | The setup editor: 3 layers (iron cast painted in a light muted yellow swatch, rust, dirt), no warnings, the map beige with rust specks and dirt patches. Afterwards: the Desk line › **Remove** |
+
+| Run | Result |
+|---|---|
+
+### Composed wear in the game
+
+Added 2026-12-18 (design, "Compose a material", "Wear without painted masks", unverified until this runs). The question: does the game place a layer by its microblend when its mask is one flat value, the way EDGEmat draws it? The project `E:\Modding\Cyberpunk 2077\Projects\EDGEmat_ComposeCheck` (made by `npm run compose-check -- --project <folder>`) holds the air conditioner at a path of its own, `edgemat\tests\compose\airconditioner_composed.mesh`, with the look `beige_weathered` (the compose check's recipe): nothing of the game's is replaced. It also carries the beige copy of the painted iron, so it answers "New colors in the game" too.
+
+| # | Do | Expect |
+|---|---|---|
+| CW1 | With the game closed: the project's archive (`packed\archive\pc\mod\EDGEmat_ComposeCheck.archive`) installed through EDGEdeck (the owner's yes first). Start the game, load a save in daylight | |
+| CW2 | Claude, through REDnode: `world_spawn` the mesh `edgemat\tests\compose\airconditioner_composed.mesh` with the look `beige_weathered` 2 m to V's left, and the game's `rich_airconditioner_a.mesh` 2 m to V's right; `game_image` of both, close | Two air conditioners side by side |
+| CW3 | **Look** (the owner): the left one's body | Yes or no: is it beige paint with small rust scratches and dark dirt patches over about a third of it, much like `baked-beige_weathered.png` in the project folder (not plain beige, not all rust or all dirt)? |
+| CW4 | Claude: the picture beside REDcode's 3D view of the project's mesh on `beige_weathered` | How far the shares look the same (the rule was measured on clothing) |
+
+| Run | Result |
+|---|---|
 
 ### New Color in the setup editor
 

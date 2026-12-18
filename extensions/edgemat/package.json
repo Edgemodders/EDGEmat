@@ -261,6 +261,12 @@
         "icon": "$(library)"
       },
       {
+        "command": "edgemat.composeMaterial",
+        "title": "Compose a Material...",
+        "category": "EDGEmat",
+        "icon": "$(layers)"
+      },
+      {
         "command": "edgemat.backToModel",
         "title": "Back to the Model's Texture",
         "category": "EDGEmat",
@@ -549,6 +555,11 @@
           "group": "make@3"
         },
         {
+          "command": "edgemat.composeMaterial",
+          "when": "view =~ /^edgemat\\.(find|desk)$/ && viewItem =~ /edgemat\\.part /",
+          "group": "make@5"
+        },
+        {
           "command": "edgemat.backToModel",
           "when": "view =~ /^edgemat\\.(find|desk)$/ && viewItem =~ /edgemat\\.modelPart /",
           "group": "make@4"
@@ -664,6 +675,10 @@
         },
         {
           "command": "edgemat.useGameMaterial",
+          "when": "false"
+        },
+        {
+          "command": "edgemat.composeMaterial",
           "when": "false"
         },
         {
@@ -805,6 +820,7 @@
     "skin-view-check": "node scripts/skin-view-check.mjs",
     "eye-view-check": "node scripts/eye-view-check.mjs",
     "new-color-check": "node scripts/new-color-check.mjs",
+    "compose-check": "node scripts/compose-check.mjs",
     "check:wiki": "node scripts/wiki-check.mjs"
   },
   "dependencies": {

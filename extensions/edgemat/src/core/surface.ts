@@ -3,7 +3,7 @@
 // beside them. Level pairs are scale and bias, out = scale × in + bias (behavior spec, section 3).
 
 import { colorDistance, isBright, plainColorName, swatchHex, toLch, type Rgb } from "./colors";
-import { searchTemplates, type Library, type LevelPreset, type PresetKind, type ScalarPreset, type Template } from "./library";
+import { findTemplate, searchTemplates, type Library, type LevelPreset, type PresetKind, type ScalarPreset, type Template } from "./library";
 
 export interface ColorInfo {
   /** The game's preset name, such as 3a2b1c_null. */
@@ -175,7 +175,8 @@ export function nearestColors(info: SurfaceInfo, target: Rgb, limit = 10): (Colo
 /** One surface from a game path, a file name, or plain words; the candidates when the words fit several. */
 export function findSurface(lib: Library, query: string): { template?: Template; candidates: Template[] } {
   const q = query.trim().toLowerCase().replace(/\//g, "\\");
-  const exact = lib.templates.find((t) => t.path.toLowerCase() === q || t.name.toLowerCase() === q || t.title.toLowerCase() === q);
+  // A path finds a project's own copy too (New colors).
+  const exact = (/\.mltemplate$/.test(q) ? findTemplate(lib, q) : undefined) ?? lib.templates.find((t) => t.path.toLowerCase() === q || t.name.toLowerCase() === q || t.title.toLowerCase() === q);
   if (exact) return { template: exact, candidates: [exact] };
   const found = searchTemplates(lib, query);
   return { template: found.length === 1 ? found[0] : undefined, candidates: found };

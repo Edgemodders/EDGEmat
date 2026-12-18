@@ -129,7 +129,7 @@ export const partFolder = (mesh: string) => `${path.dirname(mesh).replace(/\//g,
  */
 export const deskPartFolder = (mesh: string) => `${path.dirname(mesh).replace(/\//g, "\\")}\\edgemat\\${path.basename(mesh, path.extname(mesh))}`;
 
-const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "") || "part";
+export const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "") || "part";
 const stemWords = (p: string) => path.basename(p, path.extname(p)).replace(/[_-]+/g, " ").trim();
 
 /** Each material entry of a mesh in a project (its parts) and what it wears now. */
@@ -209,7 +209,7 @@ export interface PartResult {
 }
 
 /** A setup of one layer, all defaults, before the surface goes on. */
-function oneLayer(): Setup {
+export function oneLayer(): Setup {
   const layer = {} as SetupLayer;
   for (const k of LayerFields) (layer as unknown as Record<string, unknown>)[k] = layerDefault(k);
   layer.microblend = DefaultMicroblend;
@@ -313,6 +313,9 @@ async function partSize(bridge: BridgeClient, archive: string, mesh: string, mat
 export interface PartLayer extends SurfaceChoice {
   /** 0 to 1. Default 1. */
   opacity?: number;
+  /** How many times the microblend repeats (mbTile): smaller wear is a larger number. */
+  microblendTile?: number;
+  microblendContrast?: number;
 }
 
 export interface LayerPartRequest {
@@ -401,7 +404,7 @@ export async function layerPart(bridge: BridgeClient, lib: Library, archive: str
 
   // Layer 0: the base named, else the surface the part wears now.
   let setup: Setup;
-  const words = (l: PartLayer): LayerWords => ({ surface: l.surface, color: l.color, roughness: l.roughness, metal: l.metal, bumps: l.bumps, microblend: l.microblend, tile: l.tile, opacity: l.opacity });
+  const words = (l: PartLayer): LayerWords => ({ surface: l.surface, color: l.color, roughness: l.roughness, metal: l.metal, bumps: l.bumps, microblend: l.microblend, tile: l.tile, opacity: l.opacity, microblendTile: l.microblendTile, microblendContrast: l.microblendContrast });
   const put = (index: number, l: PartLayer) => {
     const { patch, notes: said } = patchFromWords(setup, index, words(l), lib);
     notes.push(...said);
