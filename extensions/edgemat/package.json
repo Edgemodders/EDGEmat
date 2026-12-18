@@ -190,6 +190,11 @@
         "icon": "$(refresh)"
       },
       {
+        "command": "edgemat.tuneHair",
+        "title": "Tune Hair Colors (test)",
+        "category": "EDGEmat"
+      },
+      {
         "command": "edgemat.setGameFolder",
         "title": "Set Game Folder",
         "category": "EDGEmat",

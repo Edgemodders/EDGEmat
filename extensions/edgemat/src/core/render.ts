@@ -409,7 +409,19 @@ export function hairGradientAt(stops: HairStop[], t: number): [number, number, n
  */
 export function strandPosition(v: number): number {
   const x = Math.max(0, Math.min(1, v));
+  if (hairTuning.active) return Math.max(0, Math.min(1, Math.pow(x, 1 / hairTuning.curve) + hairTuning.shift));
   return x <= 0.0031308 ? x * 12.92 : 1.055 * Math.pow(x, 1 / 2.4) - 0.055;
+}
+
+/**
+ * Test values for the Tune Hair panel (a measuring tool, 2026-12-18): while `active`, the strand position is
+ * v^(1/curve) + shift, the ID gradient is mixed in by `idMix` (0 none, 1 multiplied in full), and the color is
+ * darkened by `darken` (0 to 1). Inactive, bakeHair draws by the measured rule alone.
+ */
+export const hairTuning = { active: false, curve: 2.2, shift: 0, idMix: 0, darken: 0 };
+
+export function setHairTuning(t: Partial<typeof hairTuning>): void {
+  Object.assign(hairTuning, t);
 }
 
 /**
@@ -426,12 +438,17 @@ export function bakeHair(_id: Image | undefined, along: Image | undefined, alpha
   const w = Math.max(...maps.map((m) => m.width)), h = Math.max(...maps.map((m) => m.height));
   const fit = (m: Image | undefined) => m && resize(m, w, h, false);
   const [g0, a0] = [fit(along), fit(alpha)];
+  // The Tune Hair panel's ID mix and darkening, while it is open (hairTuning).
+  const t = hairTuning.active ? hairTuning : undefined;
+  const i0 = t && t.idMix > 0 ? fit(_id) : undefined;
   const out = new Uint8Array(w * h * 4), a = new Uint8Array(w * h * 4);
   let clear = false;
   for (let p = 0; p < w * h; p++) {
     const i = p * 4;
     const c2 = g0 ? hairGradientAt(rootToTip, strandPosition(g0.data[i] / 255)) : [255, 255, 255];
-    for (let k = 0; k < 3; k++) out[i + k] = Math.round(c2[k]);
+    const c1 = i0 ? hairGradientAt(_idStops, i0.data[i] / 255) : undefined;
+    const dark = t ? 1 - t.darken : 1;
+    for (let k = 0; k < 3; k++) out[i + k] = Math.round(c2[k] * (c1 ? 1 - t!.idMix + (t!.idMix * c1[k]) / 255 : 1) * dark);
     out[i + 3] = 255;
     let v = a0 ? a0.data[i] : 255;
     if (v / 255 < cutoff) v = 0;

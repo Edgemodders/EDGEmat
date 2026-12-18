@@ -10,6 +10,7 @@ import { addToInventory, backToModel, BridgeClient, buildLibrary, defaultCacheDi
 import { registerPartCommands } from "./partCommands";
 import { DeskView } from "./deskView";
 import { ProjectView } from "./projectView";
+import { openHairTuner } from "./hairTuner";
 import { revealInFileExplorer } from "./reveal";
 import { registerWiki } from "./wiki";
 import { FindView, openFoundSetup, type Node } from "./findView";
@@ -530,6 +531,8 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
     output,
     tree,
     vscode.commands.registerCommand("edgemat.rebuildLibrary", () => refresh(true)),
+    // A measuring tool for HV4 (2026-12-18): sliders for how hair is drawn, every 3D view drawing again.
+    vscode.commands.registerCommand("edgemat.tuneHair", () => openHairTuner(() => materialsChanged.fire({ materials: [] }), log)),
     vscode.commands.registerCommand("edgemat.setGameFolder", setGameFolder),
     vscode.commands.registerCommand("edgemat.showLog", () => output.show()),
     // A filter, not a search: it narrows the Game Materials list in place (ids kept from when it was called Search).
