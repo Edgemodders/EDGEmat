@@ -24,7 +24,7 @@ export { loadMicroblends, readMicroblend, type MicroblendMask } from "./microble
 export { bakeColor, bakeNormal, bakeShine, BakeSize, isFlatNormal, loadSurfaceTextures } from "./bake";
 export { projectMaterialFiles, ProjectFileKinds, type ProjectFile, type ProjectFileKind } from "./projectFiles";
 export { gamePathInProject, inOwnArchive, openSetup, readSetup, withSetup, type OpenedSetup, type SetupSource } from "./openSetup";
-export { addToInventory, hairGradientEnd, IrisSizeAdd, isEye, isEyeShadow, isFilePath, isHair, isIrisGradient, isSkin, itemMaterials, itemsWearing, loadItems, meshMaterials, namedMaterials, searchItems, type HairStop, type ItemEntry, type ItemLook, type ItemMaterials, type MaterialUse, type MeshLook, type WornBy } from "./find";
+export { addToInventory, IrisSizeAdd, isEye, isEyeShadow, isFilePath, isHair, isIrisGradient, isSkin, itemMaterials, itemsWearing, loadItems, meshMaterials, namedMaterials, searchItems, type HairStop, type ItemEntry, type ItemLook, type ItemMaterials, type MaterialUse, type MeshLook, type WornBy } from "./find";
 export { Desk, deskLabel, deskProjectName, type DeskConflict, type DeskEntry, type DeskResult } from "./desk";
 export { bakeDecal, bakeHair, cutoutMap, eyeShadowAlpha, hairGradientAt, irisColor, skinTone, glowColor, glowIntensity, renderMaterials, viewerGlow, ViewerGlowMost, viewerNormal, zoomIris, type RenderedMaterial, type RenderOptions, type RenderRequest } from "./render";
 export { liveMaterial, liveUniforms, LiveVersion, type LiveMaterial } from "./live";

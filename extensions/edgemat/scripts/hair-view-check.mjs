@@ -64,7 +64,9 @@ try {
       `step 1: ${u.name}: profile ${path.basename(u.hair.profile ?? "none")} (${u.hair.idStops.length} ID, ${u.hair.rootToTipStops.length} root-to-tip stops), color ${c ? `${c.size} mean ${c.rgb}` : "none"}, alphaMap ${a ? `${pct(a.clear)} clear` : "none"}`);
     if (save && m) for (const k of ["baseColor", "alphaMap"]) if (m[k]) fs.writeFileSync(path.join(save, `${u.name}_${k}.png`), m[k]);
   }
-  // As in the game (2026-12-15): the main hair near black (its profile's sampleCount is 43), the sides grey (64).
+  // The game colors hair by the root-to-tip gradient alone, over the whole lookup (testing, "Hair check", 2026-12-18).
+  // Takemura's main gradient darkens from 0.6 on, the sides' from 0.75, so the main hair is the darker. Where the
+  // strands that show sit (mostly the upper range) makes both darker in the game than these texture means.
   const strandMean = (m) => {
     const c = core.readPng(Buffer.from(m.baseColor)), a = core.readPng(Buffer.from(m.alphaMap));
     let sum = 0, n = 0;
@@ -72,7 +74,7 @@ try {
     return Math.round(sum / n);
   };
   const [main, sides] = strands.map((u) => (out[u.name]?.alphaMap ? strandMean(out[u.name]) : 255));
-  check(main < 40 && sides > 80, `step 1: the main hair's strands ${main} (near black), the sides' ${sides} (grey)`);
+  check(main < sides - 10 && main > 90 && sides < 180, `step 1: the main hair's strands ${main}, darker than the sides' ${sides} (both from the root-to-tip gradient alone)`);
   const cap = uses.find((u) => u.name === "hair_cap");
   check(!!cap?.decal && /mesh_decal_gradientmap_recolor\.mt$/i.test(cap.base) && !!out.hair_cap?.alphaMap,
     `step 1: hair_cap: base ${cap?.base || "none"}, decal ${!!cap?.decal}, alphaMap ${out.hair_cap?.alphaMap ? "yes" : "none"}`);
@@ -111,6 +113,9 @@ try {
   const unit = core.bakeHair(img([255, 255]), img([255, 0]), img([255, 50]), [[0, 255, 255, 255]], [[0, 0, 0, 0], [1, 128, 128, 128]], 0.33);
   check(mid.join() === "100,50,25" && core.hairGradientAt(stops, 2).join() === "200,100,50" && unit.color.data[0] === 128 && unit.color.data[4] === 0 && unit.alpha?.data[4] === 0 && unit.alpha?.data[0] === 255,
     `step 4: hairGradientAt mid ${mid}, beyond ${core.hairGradientAt(stops, 2)}; bakeHair ${unit.color.data[0]} and ${unit.color.data[4]}, alpha ${unit.alpha?.data[0]} and ${unit.alpha?.data[4]} (50 under the cutoff)`);
+  // The ID gradient does not color hair (the game, 2026-12-18): a red ID gradient leaves the color as it was.
+  const redId = core.bakeHair(img([255, 255]), img([255, 0]), img([255, 50]), [[0, 255, 0, 0], [1, 255, 0, 0]], [[0, 0, 0, 0], [1, 128, 128, 128]], 0.33);
+  check(Array.from(redId.color.data).join() === Array.from(unit.color.data).join(), `step 4: a red ID gradient changes nothing: ${Array.from(redId.color.data.slice(0, 3)).join(",")} as without it`);
 } catch (e) {
   check(false, e instanceof Error ? e.stack : String(e));
 } finally {

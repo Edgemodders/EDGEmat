@@ -401,23 +401,25 @@ export function hairGradientAt(stops: HairStop[], t: number): [number, number, n
 }
 
 /**
- * Hair strands' color and see-through (unverified against the game's shader): each texel's color is the ID
- * gradient at Strand_ID's red times the root-to-tip gradient at Strand_Gradient's red; its see-through
- * Strand_Alpha's red, cleared under `cutoff`. The maps are taken at the largest one's size. `alpha` is left
- * out when every pixel shows.
+ * Hair strands' color and see-through: each texel's color is the root-to-tip gradient at Strand_Gradient's
+ * red, over the whole lookup; its see-through Strand_Alpha's red, cleared under `cutoff`. Measured in the game
+ * 2026-12-18 (testing, "Hair check", sets 1 and 2): the ID gradient does not color hair (pieces whose ID
+ * gradient was red, green and blue over a white root-to-tip came out white), and the sample count does not
+ * shorten the gradient. `id` and `idStops` are kept for callers and no longer used. The maps are taken at the
+ * largest one's size. `alpha` is left out when every pixel shows.
  */
-export function bakeHair(id: Image | undefined, along: Image | undefined, alpha: Image | undefined, idStops: HairStop[], rootToTip: HairStop[], cutoff: number): { color: Image; alpha?: Image } {
-  const maps = [id, along, alpha].filter((m): m is Image => !!m);
+export function bakeHair(_id: Image | undefined, along: Image | undefined, alpha: Image | undefined, _idStops: HairStop[], rootToTip: HairStop[], cutoff: number): { color: Image; alpha?: Image } {
+  const maps = [along, alpha].filter((m): m is Image => !!m);
+  if (!maps.length) return { color: { width: 1, height: 1, data: new Uint8Array([255, 255, 255, 255]) } };
   const w = Math.max(...maps.map((m) => m.width)), h = Math.max(...maps.map((m) => m.height));
   const fit = (m: Image | undefined) => m && resize(m, w, h, false);
-  const [i0, g0, a0] = [fit(id), fit(along), fit(alpha)];
+  const [g0, a0] = [fit(along), fit(alpha)];
   const out = new Uint8Array(w * h * 4), a = new Uint8Array(w * h * 4);
   let clear = false;
   for (let p = 0; p < w * h; p++) {
     const i = p * 4;
-    const c1 = i0 ? hairGradientAt(idStops, i0.data[i] / 255) : [255, 255, 255];
     const c2 = g0 ? hairGradientAt(rootToTip, g0.data[i] / 255) : [255, 255, 255];
-    for (let k = 0; k < 3; k++) out[i + k] = Math.round((c1[k] * c2[k]) / 255);
+    for (let k = 0; k < 3; k++) out[i + k] = Math.round(c2[k]);
     out[i + 3] = 255;
     let v = a0 ? a0.data[i] : 255;
     if (v / 255 < cutoff) v = 0;
