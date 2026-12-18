@@ -401,8 +401,20 @@ export function hairGradientAt(stops: HairStop[], t: number): [number, number, n
 }
 
 /**
+ * Where along the strand the game reads a Strand_Gradient texel, from its value in the PNG REDbridge exports:
+ * through the sRGB curve. Fitted 2026-12-18 to the hair check in the game: read as the PNG's value, the root's
+ * quarter of a gradient would cover 29% of the strands that show, but the game showed it only as a thin edge
+ * at the base; through the curve it covers 1%, with the tip's half over most of the hair, as seen. Why (the
+ * texture is linear, isGamma 0; how the PNG is made) is unverified.
+ */
+export function strandPosition(v: number): number {
+  const x = Math.max(0, Math.min(1, v));
+  return x <= 0.0031308 ? x * 12.92 : 1.055 * Math.pow(x, 1 / 2.4) - 0.055;
+}
+
+/**
  * Hair strands' color and see-through: each texel's color is the root-to-tip gradient at Strand_Gradient's
- * red, over the whole lookup; its see-through Strand_Alpha's red, cleared under `cutoff`. Measured in the game
+ * red (read through strandPosition), over the whole lookup; its see-through Strand_Alpha's red, cleared under `cutoff`. Measured in the game
  * 2026-12-18 (testing, "Hair check", sets 1 and 2): the ID gradient does not color hair (pieces whose ID
  * gradient was red, green and blue over a white root-to-tip came out white), and the sample count does not
  * shorten the gradient. `id` and `idStops` are kept for callers and no longer used. The maps are taken at the
@@ -418,7 +430,7 @@ export function bakeHair(_id: Image | undefined, along: Image | undefined, alpha
   let clear = false;
   for (let p = 0; p < w * h; p++) {
     const i = p * 4;
-    const c2 = g0 ? hairGradientAt(rootToTip, g0.data[i] / 255) : [255, 255, 255];
+    const c2 = g0 ? hairGradientAt(rootToTip, strandPosition(g0.data[i] / 255)) : [255, 255, 255];
     for (let k = 0; k < 3; k++) out[i + k] = Math.round(c2[k]);
     out[i + 3] = 255;
     let v = a0 ? a0.data[i] : 255;
