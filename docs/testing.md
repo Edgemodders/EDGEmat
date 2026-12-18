@@ -1418,9 +1418,11 @@ Added 2026-12-09 (M5 step 4, [REDcode #48](https://github.com/Edgemodders/REDcod
 3. With `RenderOptions.basic` (pictures): no decal fields.
 4. `bakeDecal` on a half-clear picture: an `alphaMap`, 0 then 255; on a solid one: none.
 5. A decal from a picture (`meshDecal`, a red disc on see-through, 256 × 128) on the dumpster's sticker patch (`z_decals_e`) in a scratch project's copy of the mesh: `decal`, and an `alphaMap` with the disc's shape (about 65% clear). Added 2026-12-09, since DC3 ran on a game decal only.
+6. A gradient decal's edges (#29): an 8 × 8 grey with a diagonal edge and a red-then-green strip bake to 32 × 32, and the edge sits at more than 16 places down the rows (a smooth line; picked per texel it would sit at 8 at most). Added 2026-12-18. The grey is enlarged smoothly before the colors are picked (`DecalGrow` 4, at least the mask's size, at most 2048 a side), as the game picks per screen pixel.
 
 | Run | Result |
 |---|---|
+| 2026-12-18, Claude, dev PC, game 2.51, branch `next` | **Passed**, all 6 steps. Step 1: `z_decals_a` now 2048 × 1024 (was 512 × 256), `z_decals_f` 2048 × 2048. Step 6: the edge at 21 places. The "Dope" graffiti looked at: smooth outlines. A thin red line shows where blue meets the background, since the smoothed grey passes the strip's red between them; the game filters the grey too, so it likely shows the same (unverified) |
 | 2026-12-09, Claude, dev PC, game 2.5, with step 5 | **Passed**, all 5 steps. Step 5: 256 × 128, 66% clear |
 | 2026-12-09, Claude, dev PC, game 2.5 | **Passed**, all 4 steps. Step 1: `xdecal` 52% clear, `z_decals_a` 64%, `z_decals_f` 93%, `z_decals_e` 11% (the NOTICE sticker: solid, clear edges), `off` 100%. Looked at over a checkerboard: the "Dope" graffiti in its colors with its outline, the NOTICE sticker, the small text faint, the parallax decal's faint shapes. Smoke, the coat check and the unit tests pass |
 
