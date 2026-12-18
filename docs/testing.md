@@ -70,9 +70,9 @@ Last updated 2026-10-26.
 | [EDGEmat on Linux](#edgemat-on-linux) | By hand, on the Linux laptop | #27, after 0.4.0 (branch `next`), with EDGEkit #11 | | **Not run** (needs REDbridge's Linux artifact and a `linux-x64` VSIX from a build-only run on `next`; L1 to L6 the owner's) |
 | [Compose check](#compose-check) | From `npm run compose-check` | Compose a material (M4), after 0.4.0 (branch `next`) | 2026-12-18 | **Passed** (Claude, outside the game, all 5 steps). In the game: "Composed wear in the game" |
 | [Compose a Material on the Desk](#compose-a-material-on-the-desk) | By hand, Ctrl+F5, with REDcode main | Compose a material (M4), after 0.4.0 (branch `next`) | | **Not run** (CM1 to CM6 for EDGEweb's script) |
-| [Composed wear in the game](#composed-wear-in-the-game) | In the game, with REDnode | Compose a material: wear placed by flat masks | | **Not run** (project `EDGEmat_ComposeCheck` built and packed 2026-12-18; CW3 the owner's look) |
+| [Composed wear in the game](#composed-wear-in-the-game) | In the game, with REDnode | Compose a material: wear placed by flat masks | 2026-12-18 | **Passed** (CW3 the owner's yes; the dirt lighter in the game than in the bake, to measure) |
 | [New Color in the setup editor](#new-color-in-the-setup-editor) | By hand, Ctrl+F5, with REDcode main | New colors (M6), after 0.4.0 (branch `next`) | | **Not run** (NC1 to NC7 for EDGEweb's script) |
-| [New colors in the game](#new-colors-in-the-game) | In the game, with REDnode | New colors (M6): the hand check first | | **Not run** (project `EDGEmat_NewColorCheck` built and packed 2026-12-18; NG3 the owner's look) |
+| [New colors in the game](#new-colors-in-the-game) | In the game, with REDnode | New colors (M6): the hand check first | 2026-12-18 | **Passed** (NG3 the owner's yes: the game reads a mod's copied surface and its new color) |
 | [Hair check](#hair-check) | From `npm run hair-check`, then in the game | HV4's fix, before 0.4.0 | 2026-12-16 | **Built, not run in the game yet** (Claude: the files read back right, packed) |
 | [Skin view check](#skin-view-check) | From `npm run skin-view-check` | M5 step 4 (skin) | 2026-12-12 | **Passed** (Claude, outside the game, all 3 steps, with the multiply and senna between pale and dark) |
 | [Skin in the 3D view](#skin-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main | M5 step 4 (skin) | 2026-12-15 | **Passed**: SK1 to SK3 by EDGEweb's script (SK2 on its rerun after the senna fix, 093232b); SK4 the owner, beside Takemura in the game: "The skin tone matches, but it does look waxy in REDcode" (the waxy look is the game's soft light through skin, not drawn: M5 step 3) |
@@ -1391,6 +1391,7 @@ Added 2026-12-18 (design, "Compose a material", "Wear without painted masks", un
 
 | Run | Result |
 |---|---|
+| 2026-12-18, the owner and Claude, in the game (2.51; the same sitting as "New colors in the game") | **Passed.** CW2: both spawned, seen up close in shade. CW3, the owner: "Yes": beige paint with small orange-brown rust specks and scratches and brownish dirt smudges, the game's own dark grey beside it; so **a flat mask and a microblend place wear in the game**, with no painted mask. CW4 (Claude): the dirt reads lighter and softer than the bake's large dark-brown patches, more tan smudges, mostly along the top edge and one end: either the game lets less of the layer through at that mask value, or blends it more lightly. To measure (a ramp of mask values on one part) before trusting the coverage numbers |
 
 ### New Color in the setup editor
 
@@ -1422,6 +1423,7 @@ Added 2026-12-18 (design, "New colors": the hand check first). The question: doe
 
 | Run | Result |
 |---|---|
+| 2026-12-18, the owner and Claude, in the game (2.51; the archive deployed through EDGEdeck, the owner's yes; a save the owner chose, in sun) | **Passed.** NG2: both dumpsters spawned beside V (they stood side-on, so their ends faced V). NG3, the owner: "Yes": the project's dumpster beige, with its dirt and wear, beside the game's green one; so **the game reads a surface (`.mltemplate`) a mod brings, with a color its own copy lacks**. NG4: the beige reads creamy, a little paler than `#d8c8a0` in warm evening light; how the game reads presets (linear or not) is still unmeasured |
 
 ### Cover check
 
@@ -1454,6 +1456,7 @@ Added 2026-12-16, for HV4. A hair profile's gradients end early in the game for 
 
 | Run | Result |
 |---|---|
+| 2026-12-18, Claude with the owner, in the game (2.51, REDnode 0.101.1; a save the owner chose, skipped to noon by the owner; the seven looks spawned in a row, then 1 and 7 again for close-ups) | **Ran; EDGEmat's model contradicted, the rule not settled.** (1) Pieces 1 to 3 (root to tip at 127, 64 and 43 samples) look the same: red at the base, mostly blue, white strands among the blue, and **no green**, though 31% of the shown strands have a `Strand_Gradient` in the green quarter (the hairstyle's `hh_long01_grad01_r.xbm`, read the same day: 29%, 31%, 25%, 15% by quarter). So the sample count changed nothing here, against `hairGradientEnd`'s compression for 43 and 64. (2) Pieces 4 to 7 (colors by strand, the root to tip plain white) are plain white-silver, piece 7 too (its strand colors red and green only): **the ID gradient did not color the hair**, against EDGEmat's ID × root-to-tip. Yet Takemura's main hair (43 samples) came out near black on 2026-12-15, as the compression predicts, and his root-to-tip alone (204 to 102 to 28 over 0, 0.6, 1) would read mid grey. An `.hp` holds only its stops and `sampleCount` (no baked table, read the same day), so the difference lies elsewhere: unverified ideas are the stops' order (the game's files list them unsorted or descending; the check wrote them ascending), a stop's alpha (black_carbon's first ID stop has alpha 0), and two stops at nearly one place (the check's bands step at 0.249 and 0.251). Next: a second check that changes one of these at a time. `hairGradientEnd` stays as built until then; HV4 waits |
 | 2026-12-16, Claude, outside the game | The seven profiles and materials read back as written, all seven on the mesh; 15 files packed. Not in the game yet |
 
 ### Hair and eyes measured in the game
