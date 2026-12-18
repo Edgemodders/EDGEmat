@@ -1299,6 +1299,7 @@ Set-up: copy `E:\Modding\Cyberpunk 2077\Projects\EDGEmat_PropParts` to a scratch
 
 | Run | Result |
 |---|---|
+| 2026-12-17 night, EDGEweb by script, `edgemat-main-7f7a06d.vsix`, REDcode b68046b, REDbridge 0.24.0 | **PM6 and PM7 again, for the new wording: as written.** The Desk's menu: "In a color you pick. Then a click opens its setup."; Find's box: "No layers, so no setup to open. For a game surface or material, put the mesh on the Desk first.", with New Material Here alone |
 | 2026-12-16 night, EDGEweb by script, `edgemat-main-0f4fabf.vsix`, REDcode b68046b, REDbridge 0.24.0 | **All 7 as expected.** The original project untouched. Read oddly, changed since: PM7's box did not say why two rows were missing; a second line was cut off in a 600 px menu; **Back to the Model's Texture** had no second line. Left as they are: the project keeps the part's `.mi` and `.mlsetup` after Back to the Model's Texture (its setup's tab stays open too), and Escape does not stop the first search for the game's materials (under 15 s, once per game version) |
 
 ### Cover check
