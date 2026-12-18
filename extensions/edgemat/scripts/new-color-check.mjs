@@ -10,6 +10,9 @@
 // "New color check".
 //
 //   node scripts/new-color-check.mjs [--keep]   (--keep leaves the scratch project, printed at the end)
+//   node scripts/new-color-check.mjs --project <folder>
+//     the same into that project, for the game: the dumpster as a new mesh (edgemat\tests\newcolor\
+//     dumpster_beige.mesh, so no game file is replaced) on the beige setup, packed. Testing, "New colors in the game".
 
 import * as fs from "node:fs";
 import { createRequire } from "node:module";
@@ -20,6 +23,7 @@ import { PNG } from "pngjs";
 const require = createRequire(import.meta.url);
 const core = require("../dist/core.js");
 const keep = process.argv.includes("--keep");
+const projectArg = process.argv.includes("--project") ? path.resolve(process.argv[process.argv.indexOf("--project") + 1]) : undefined;
 
 const settings = core.vscodeUserSettings();
 const game = await core.resolveGame(settings, {}, true);
@@ -49,9 +53,19 @@ const dumpster = "base\\environment\\decoration\\garbage\\bins\\medium_dumpster\
 const setupPath = "base\\environment\\decoration\\garbage\\bins\\medium_dumpster\\textures\\ml_medium_dumpsters.mlsetup";
 const maskPath = "base\\environment\\decoration\\garbage\\bins\\medium_dumpster\\textures\\ml_medium_dumpsters_masksset_all.mlmask";
 const beige = core.parseColor("beige");
-const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "edgemat-newcolor-"));
+const scratch = projectArg ?? fs.mkdtempSync(path.join(os.tmpdir(), "edgemat-newcolor-"));
 const archive = path.join(scratch, "source", "archive");
 fs.mkdirSync(archive, { recursive: true });
+// For the game: a project file, and the dumpster at a path of its own.
+const mesh = projectArg ? "edgemat\\tests\\newcolor\\dumpster_beige.mesh" : dumpster;
+if (projectArg) {
+  const name = path.basename(projectArg);
+  for (const d of ["raw", "resources"]) fs.mkdirSync(path.join(projectArg, "source", d), { recursive: true });
+  const proj = path.join(projectArg, `${name}.cpmodproj`);
+  if (!fs.existsSync(proj)) fs.writeFileSync(proj, `<?xml version="1.0" encoding="utf-8"?>\r\n<CP77Mod xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">\r\n  <Name>${name}</Name>\r\n</CP77Mod>\r\n`);
+  fs.mkdirSync(path.dirname(path.join(archive, mesh)), { recursive: true });
+  await bridge.extract(dumpster, path.join(archive, mesh));
+}
 
 try {
   // 1. The math.
@@ -76,8 +90,8 @@ try {
   const o = await core.openSetup(bridge, lib, dir, { gamePath: setupPath }, maskPath);
   const before = o.setup.layers[0];
   const edit = core.applyLayerEdit(o.setup, 0, { material: made.surface, colorScale: made.name }, lib);
-  const target = "base\\environment\\decoration\\garbage\\bins\\medium_dumpster\\textures\\ml_medium_dumpsters_newcolor.mlsetup";
-  const saved = await core.saveToProject(bridge, { setup: edit.setup, archive, target, from: setupPath, meshes: [dumpster], suffix: "newcolor" });
+  const target = projectArg ? "edgemat\\tests\\newcolor\\dumpster_beige.mlsetup" : "base\\environment\\decoration\\garbage\\bins\\medium_dumpster\\textures\\ml_medium_dumpsters_newcolor.mlsetup";
+  const saved = await core.saveToProject(bridge, { setup: edit.setup, archive, target, from: setupPath, meshes: [mesh], suffix: "newcolor" });
   const reopened = await core.openSetup(bridge, lib, dir, { file: path.join(archive, target), gamePath: target }, maskPath);
   const l0 = reopened.info.layers[0], raw0 = reopened.setup.layers[0];
   const kept = ["roughLevelsOut", "roughLevelsIn", "metalLevelsOut", "metalLevelsIn", "normalStrength"].every((k) => raw0[k] === before[k]);
@@ -87,7 +101,7 @@ try {
   );
 
   // 4. The bake, where layer 0 shows alone.
-  const out = await core.renderMaterials(bridge, lib, dir, { mesh: path.join(archive, dumpster), materials: ["ml_medium_dumpsters_masksset_all"] }, () => {});
+  const out = await core.renderMaterials(bridge, lib, dir, { mesh: path.join(archive, mesh), materials: ["ml_medium_dumpsters_masksset_all"] }, () => {});
   const baked = out.ml_medium_dumpsters_masksset_all?.baseColor && PNG.sync.read(Buffer.from(out.ml_medium_dumpsters_masksset_all.baseColor));
   const masks = reopened.masks.files.map((f) => PNG.sync.read(fs.readFileSync(f)));
   const sum = [0, 0, 0];
@@ -105,19 +119,31 @@ try {
   const apart = core.colorDistance(mean, beige);
   check(!!baked && n > 1000 && apart < 0.08, `4 baked where layer 0 shows alone (${n} mask pixels): mean #${mean.map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join("")} against beige ${made.hex}, ${r3(apart)} apart (under 0.08)`);
 
-  // 5. Two copies merged.
-  const other = path.join(scratch, "other", "source", "archive");
-  fs.mkdirSync(other, { recursive: true });
-  const tanned = await core.addSurfaceColor(bridge, lib, dir, other, surface, "tan");
-  const changed = await core.mergeOwnSurface(bridge, tanned.file, made.file);
-  const merged = (await rowsOf(made.file)).map((x) => x.n.$value);
+  if (projectArg) {
+    const packed = path.join(projectArg, "packed", "archive", "pc", "mod");
+    fs.mkdirSync(packed, { recursive: true });
+    const p = await bridge.pack(archive, packed, path.basename(projectArg));
+    console.log(`     packed ${p.files} files into ${p.archive}`);
+  }
+
+  // 5. Two copies merged: "tan" from another place into a copy of the first, so the project is left as packed.
+  const other = fs.mkdtempSync(path.join(os.tmpdir(), "edgemat-newcolor-other-"));
+  const otherArchive = path.join(other, "source", "archive");
+  fs.mkdirSync(otherArchive, { recursive: true });
+  const tanned = await core.addSurfaceColor(bridge, lib, dir, otherArchive, surface, "tan");
+  const into = path.join(other, "first.mltemplate");
+  fs.copyFileSync(made.file, into);
+  const changed = await core.mergeOwnSurface(bridge, tanned.file, into);
+  const merged = (await rowsOf(into)).map((x) => x.n.$value);
   check(changed && merged.includes(made.name) && merged.includes(tanned.name) && merged.length === rows.length + 1, `5 merged: ${merged.length} colors, ${made.name} and ${tanned.name} both there`);
+  fs.rmSync(other, { recursive: true, force: true });
 } catch (e) {
   check(false, `stopped: ${e.stack ?? e}`);
 } finally {
   await bridge.stopAndWait?.().catch(() => undefined);
 }
-if (keep) console.log(`scratch project: ${scratch}`);
+if (projectArg) console.log(`project: ${projectArg}`);
+else if (keep) console.log(`scratch project: ${scratch}`);
 else fs.rmSync(scratch, { recursive: true, force: true });
 console.log(failed ? "FAIL" : "PASS");
 process.exit(failed ? 1 : 0);

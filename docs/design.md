@@ -323,6 +323,8 @@ Never over the game's own `.mltemplate`: that recolors every item using the surf
 
 **Check first, by hand:** one copied steel surface with one beige row, on one prop, packed and shown in the game. **Unverified:** that the game reads an `.mltemplate` from a mod's archive; how close the color bake's math picks the RGB. **Phase:** M6's first step (custom colors), able to start right after 0.4.0, since Compose needs it.
 
+**Built 2026-12-18 on branch `next`** (the owner: "Let's get it all built"; merged after 0.4.0): core `newColor.ts` (`addSurfaceColor`, `presetFor`: the color in linear light over twice the surface texture's mean, as the bake draws a layer; `mergeOwnSurface`; `readOwnTemplates`), a project's own surfaces in every lookup by path (`findTemplate`, `templatesByPath` in `library.ts`), a copy keeping the layer's finish and bumps, an EDGEmat color's swatch from the color picked (`shownColor`: its name carries it), the setup editor's **New Color...**, `mat_edit` `newColor`, and the Desk and Save to Project bringing copies along. The new color check passes outside the game; the hand check in the game ("New colors in the game") is built and waits for the game.
+
 ### Game materials on a new mesh
 
 EDGEfab's other route: pick a material from the game and put it on a new mesh.

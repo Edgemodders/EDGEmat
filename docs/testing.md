@@ -67,6 +67,8 @@ Last updated 2026-10-26.
 | [The menu on a plain part](#the-menu-on-a-plain-part) | By hand, Ctrl+F5, with REDcode, no game | Before 0.4.0 (owner's ask) | 2026-12-16 | **Passed, by script** (EDGEweb, on 0f4fabf: all 7 steps). Wording changed after it, from what read oddly: the Find menu says to put the mesh on the Desk first, and the rows' second lines are shorter |
 | [Cover check](#cover-check) | From `npm run cover-check` | #28, before 0.4.0 | 2026-12-16 | **Passed** (Claude, outside the game, all 3 steps). The Avenger's look: CC3 |
 | [New color check](#new-color-check) | From `npm run new-color-check` | New colors (M6), after 0.4.0 (branch `next`) | 2026-12-18 | **Passed** (Claude, outside the game, all 5 steps). In the game: "New colors in the game" |
+| [New Color in the setup editor](#new-color-in-the-setup-editor) | By hand, Ctrl+F5, with REDcode main | New colors (M6), after 0.4.0 (branch `next`) | | **Not run** (NC1 to NC7 for EDGEweb's script) |
+| [New colors in the game](#new-colors-in-the-game) | In the game, with REDnode | New colors (M6): the hand check first | | **Not run** (project `EDGEmat_NewColorCheck` built and packed 2026-12-18; NG3 the owner's look) |
 | [Hair check](#hair-check) | From `npm run hair-check`, then in the game | HV4's fix, before 0.4.0 | 2026-12-16 | **Built, not run in the game yet** (Claude: the files read back right, packed) |
 | [Skin view check](#skin-view-check) | From `npm run skin-view-check` | M5 step 4 (skin) | 2026-12-12 | **Passed** (Claude, outside the game, all 3 steps, with the multiply and senna between pale and dark) |
 | [Skin in the 3D view](#skin-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main | M5 step 4 (skin) | 2026-12-15 | **Passed**: SK1 to SK3 by EDGEweb's script (SK2 on its rerun after the senna fix, 093232b); SK4 the owner, beside Takemura in the game: "The skin tone matches, but it does look waxy in REDcode" (the waxy look is the game's soft light through skin, not drawn: M5 step 3) |
@@ -1323,6 +1325,37 @@ Added 2026-12-18 (design, "New colors"; M6's first step, on branch `next`): a co
 | Run | Result |
 |---|---|
 | 2026-12-18, Claude, dev PC, game 2.51, branch `next` | **Passed**, all 5 steps. Step 2: 905 colors (the game's 904), `edgemat_d8c8a0` = 0.688 0.586 0.349. Step 4: 44,950 mask pixels, mean #d8c8a0, 0 apart. Step 5: 906 colors. Smoke, unit tests, the live check and the MCP annotations check pass |
+
+### New Color in the setup editor
+
+Added 2026-12-18 (New colors, on branch `next`): **New Color...** beside a layer's color swatches. Start: Ctrl+F5 with **Run EDGEmat with REDcode main**, on `next`. For EDGEweb's script.
+
+| # | Do | Expect |
+|---|---|---|
+| NC1 | EDGEmat's activity bar icon › **Find** › the magnifier › type `medium_dumpster_a`, Enter. On the line `medium_dumpster_a.mesh`, its **+** (**Add to Desk**). On the **Desk**, under the dumpster, the look `appearance_4` › click its layered material `ml_medium_dumpsters_masksset_all` | The setup editor opens on the dumpster's 11 layers; layer 0 is "iron cast painted 01 300", very dark greyish green |
+| NC2 | Click layer 0 to open its details. In its color filter (**Filter: red, dark blue, grey...**), type `beige` | A note: "None is beige; the closest of this surface's colors first. New Color... adds beige to this surface; Change... picks a surface with more colors.", then greys. A **New Color...** button beside "904 colors on this surface" |
+| NC3 | Click **New Color...**. The box at the top shows `beige`: press Enter | A short progress note, then layer 0's color is a light muted yellow swatch (#d8c8a0), chosen; the map's large green areas turn beige; layer 0 still says "iron cast painted 01 300" with its finish and bumps as before, and no warning. **Output › EDGEmat**: "New color, layer 0: Copied into the project with the color edgemat_d8c8a0 ..." |
+| NC4 | On the Desk, the look `appearance_4` › its eye (**View in 3D**) | REDcode's 3D view: the dumpster's body beige, with its rust, scratches, black paint and graffiti as on the green one |
+| NC5 | Back in the setup editor: Ctrl+Z, then Ctrl+Y | Ctrl+Z: layer 0 green again, map and 3D view too. Ctrl+Y: beige again |
+| NC6 | Close the setup editor's tab › **Save**. On the Desk, the dumpster's **+** (**Add to Project**) › a scratch project (a new empty one) | The project gets the dumpster's setup under a new name, the dumpster mesh pointed at it, and `base\surfaces\materials\metal\iron_cast_painted\edgemat\iron_cast_painted_01_300.mltemplate` (in **Output › EDGEmat**, or right-click a project file › **Reveal in File Explorer** and look under `source\archive\base\surfaces\...`) |
+| NC7 | Afterwards: the Desk's dumpster line › **Remove**; delete the scratch project | |
+
+| Run | Result |
+|---|---|
+
+### New colors in the game
+
+Added 2026-12-18 (design, "New colors": the hand check first). The question: does the game read a surface (`.mltemplate`) from a mod's archive, with a color the game's own copy does not have? The project `E:\Modding\Cyberpunk 2077\Projects\EDGEmat_NewColorCheck` (made by `npm run new-color-check -- --project <folder>`) holds the dumpster at a path of its own, `edgemat\tests\newcolor\dumpster_beige.mesh`, on a setup whose layer 0 (its green paint) is the painted iron's copy with beige (`edgemat_d8c8a0`): nothing of the game's is replaced. Rebuild it with the same command after a change.
+
+| # | Do | Expect |
+|---|---|---|
+| NG1 | With the game closed: the project's archive (`packed\archive\pc\mod\EDGEmat_NewColorCheck.archive`) installed through EDGEdeck (the owner's yes first). Start the game, load a save in daylight | |
+| NG2 | Claude, through REDnode: `world_spawn` the mesh `edgemat\tests\newcolor\dumpster_beige.mesh` (look `appearance_4`) 2 m to V's left, and the game's `base\environment\decoration\garbage\bins\medium_dumpster\medium_dumpster_a.mesh` (look `appearance_4`) 2 m to V's right; `game_image` of both | Two dumpsters side by side |
+| NG3 | **Look** (the owner): the left dumpster | Yes or no: is its body beige (not white, not green), with the same rust, scratches, black paint and graffiti as the green one on the right? White would mean the game did not read the copied surface or its new color |
+| NG4 | Claude: the picture beside REDcode's 3D view of the project's `dumpster_beige.mesh` | The beige reads about the same in both (EDGEmat's bake picks the color's values; how the game reads presets, linear or not, is unverified) |
+
+| Run | Result |
+|---|---|
 
 ### Cover check
 
