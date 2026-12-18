@@ -3,7 +3,7 @@
   "displayName": "EDGEmat",
   "description": "The EDGE material editor for Cyberpunk 2077: find a garment's materials by its name, recolor its layers, make new materials from your words, and save them into your mod.",
   "publisher": "edgemodders",
-  "version": "0.3.4",
+  "version": "0.4.0",
   "license": "MIT",
   "preview": true,
   "galleryBanner": {
@@ -669,6 +669,10 @@
         },
         {
           "command": "edgemat.useGameMaterial",
+          "when": "false"
+        },
+        {
+          "command": "edgemat.tuneHair",
           "when": "false"
         },
         {

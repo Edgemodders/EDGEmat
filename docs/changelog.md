@@ -12,6 +12,21 @@ How to keep it (the same way as [REDnode's](https://edgemodders.github.io/REDnod
 
 ## Unreleased
 
+## 0.4.0 (2026-12-18)
+
+<!-- nexus
+New: View in 3D looks far more like the game: shine, bumps, glass, glow, car paint, decals, hair, skin and eyes
+New: Layered materials drawn live in View in 3D: edits in the setup editor show as you make them
+New: Game surfaces and game materials on a game mesh on the Desk, carried into a project by Add to Project
+New: The Project view lists your project's meshes, setups, materials and mask sets
+New: Layers on a prop's part as a new look, and decal materials for a mesh (for EDGEfab)
+New: A wiki button on each view and editor tab
+Changed: A click on a part with a plain texture opens a menu of what can go on it
+Changed: Open in EDGEmat in Game Assets shows only on meshes, setups and surfaces
+Fixed: A layer painted whole shows solid, and layer edges are smooth
+Needs: REDcode 0.10.19 or later for everything in View in 3D
+-->
+
 **New**
 
 - **Game materials on a game mesh on the Desk.** Right-click a material of a game mesh on the Desk (one you put there with **Open in EDGEmat** or Find's **+**): **Use a Game Surface...** and **Use a Game Material...** work there as on a project's mesh, in the Desk entry's own copy of the mesh, and **Back to the Game's Material** undoes one. A surface's files go in `<mesh folder>\edgemat\<mesh name>`, a folder the game does not have, so they never replace a game file. **+** (Add to Project) carries the changed mesh and those files into the project; if the project already has its own copy with other materials there, it asks to replace or keep it. The MCP server's `mat_apply` and `mat_parts` take `desk_id` in place of `project` (`mat_apply` `game: true` puts the game's material back), and `mat_desk list` shows each entry's changed materials.
@@ -25,7 +40,7 @@ How to keep it (the same way as [REDnode's](https://edgemodders.github.io/REDnod
 - **Decals in View in 3D.** Graffiti, stickers and signs on a mesh show as their shapes over the surface in REDcode's 3D view, in their colors, with the surface showing round them, instead of solid rectangles. Patches a look hides (on `chunk_invisible.mi`) are hidden. Needs REDcode with REDcode #48 (its next release); an older REDcode draws them as before.
 - **Decal materials for a mesh.** EDGEmat writes a mesh decal material into the project, for a decal patch on a prop: from any of the game's decals (graffiti, signs, stains and letters projected in the world get the matching mesh decal shader, with their textures and colors, and one letter or frame of an atlas), or from your own picture, a PNG with see-through (a sticker, a logo), imported as a texture. For EDGEfab's decals; the MCP server's new `mat_mesh_decal` makes one (EDGEmat #23). Road markings and effects have no mesh decal and are refused.
 - **Layers on a prop's part, as a new look.** A part of a prop can wear several game surfaces in layers, each cut by a mask (rust and dirt over paint), as a new appearance of the mesh, its other looks untouched: for EDGEfab's weathering, which makes the mask from the part's shape. The new look shows on the Desk and in REDcode's 3D view, and its setup opens in the setup editor. The MCP server's new `mat_layer_part` makes one; `mat_parts` lists what each look uses (EDGEmat #22).
-- **Hair in View in 3D.** Hair shows as strands in REDcode's 3D view, in its hair color from the game's hair profile, with gaps between the strands, instead of plain cards; the hair cap on the scalp shows too. The color comes from the profile's root-to-tip gradient alone, as test hair in the game showed (its per-strand colors do not tint the hair there).
+- **Hair in View in 3D.** Hair shows as strands in REDcode's 3D view, in its hair color from the game's hair profile, with gaps between the strands, instead of plain cards; the hair cap on the scalp shows too. The color comes from the profile's root-to-tip gradient alone, as test hair in the game showed (its per-strand colors do not tint the hair there). Dark hair still looks lighter and glossier in REDcode's view than in the game, and follows its Light setting: REDcode does not yet draw hair's own shading (REDcode #56, ongoing).
 - **Skin tones in View in 3D.** A head or body's skin-tone looks (pale to dark, and the NPC variants) each show their own tone in REDcode's 3D view, keeping the skin's detail; before, every tone was drawn as the pale texture. Skin looks a little waxy, since the game's soft light through it is not drawn.
 - **Eyes in View in 3D.** Eyes show their iris color (brown, green, blue... from the game's eye gradients) instead of the texture's grey-blue, and the wet shell over each eye no longer covers it in a plain color: it is a faint shadow at the corners. Lashes show as strands. The pupil and iris have the size the game gives them, so cyberware eyes such as Takemura's show their ring. The eye's wetness is not drawn.
 
