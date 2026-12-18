@@ -71,9 +71,9 @@ export interface MaterialUse {
    */
   cutout?: { threshold: number };
   /**
-   * Hair strands (hair.mt and its kin): Strand_ID picks each strand's color from the hair profile's ID
-   * gradient, Strand_Gradient (root 0 to tip 1) its color along the strand from the root-to-tip gradient,
-   * and Strand_Alpha its see-through, cut at AlphaCutoff. Flow is the strands' direction (for shine along
+   * Hair strands (hair.mt and its kin): Strand_Gradient (root 0 to tip 1) picks each texel's color from the
+   * hair profile's root-to-tip gradient, and Strand_Alpha its see-through, cut at AlphaCutoff. The ID gradient
+   * (by Strand_ID) is read but does not color hair in the game (testing, "Hair check", 2026-12-18). Flow is the strands' direction (for shine along
    * them). The profile (.hp) is the nearest HairProfile in the chain, else the template's. Each gradient is
    * its stops as [position 0 to 1, r, g, b] (0 to 255), sorted.
    */
@@ -281,15 +281,12 @@ export const isSkin = (base: string) => /^base\\materials\\skin(_blendable|_morp
 export const isHair = (base: string) => /^base\\materials\\hair(_blendable|_hideable)?\.mt$/i.test(base);
 
 /**
- * Where a hair profile's gradients end, as a share of the lookup. The game's files have a sampleCount of 127, 64
- * or 43. With 127 the colors measured in the game match the gradients over the whole lookup; with 43 (Takemura's
- * hair, black_salt_n_pepper, mr_hands_white) they come out far darker, as if the lookup ran out after 43 of 128
- * samples and stayed on the last color. With 64 it is not settled: purple and lilac look as drawn, Takemura's
- * temples as if it ran out at half. Measured 2026-12-15; scripts/hair-check.mjs is made to settle it.
+ * A hair profile's two gradients, sorted, over the whole lookup; empty when it cannot be read. The sample count
+ * does not shorten them: settled in the game 2026-12-18 (testing, "Hair check", set 2: four even stops at 43
+ * samples showed all four colors). Until then EDGEmat squeezed a profile of 43 samples into the first third of the
+ * lookup, which matched Takemura's dark hair for the wrong reason: the strands that show sit mostly in the upper
+ * part of the root-to-tip range, where his gradient is dark.
  */
-export const hairGradientEnd = (sampleCount: unknown): number => (typeof sampleCount === "number" && sampleCount > 1 && sampleCount < 64 ? sampleCount / 128 : 1);
-
-/** A hair profile's two gradients, sorted, ending where the game's lookup does; empty when it cannot be read. */
 async function hairProfile(read: Reader, profile: string | undefined): Promise<{ id: HairStop[]; rootToTip: HairStop[] }> {
   const stops = (list: Json[] | undefined): HairStop[] =>
     (list ?? [])
@@ -299,9 +296,7 @@ async function hairProfile(read: Reader, profile: string | undefined): Promise<{
   if (!profile) return { id: [], rootToTip: [] };
   try {
     const root = (await read.json(profile)).Data?.RootChunk;
-    const end = hairGradientEnd(root?.sampleCount);
-    const to = (list: HairStop[]) => list.map(([at, ...c]) => [at * end, ...c] as HairStop);
-    return { id: to(stops(root?.gradientEntriesID)), rootToTip: to(stops(root?.gradientEntriesRootToTip)) };
+    return { id: stops(root?.gradientEntriesID), rootToTip: stops(root?.gradientEntriesRootToTip) };
   } catch {
     return { id: [], rootToTip: [] };
   }
