@@ -12,6 +12,7 @@ import type { BridgeClient } from "./bridgeClient";
 import { applyMaterial, writeTexture, writeTexturedMaterial } from "./apply";
 import { namedMaterials } from "./find";
 import { blendNormals, makeSeamless, normalMap, readPng, repeat, resize, roughnessMap, squareCrop, tiling, writePng, type Image } from "./maps";
+import { onDisk } from "./project";
 
 export type Shine = "matte" | "satin" | "glossy";
 
@@ -185,7 +186,7 @@ export async function makeMaterial(bridge: BridgeClient, archive: string, m: New
   }
 
   // The image and the record, in source\raw: not packed, kept with the project.
-  const rawDir = path.join(path.resolve(archive, "..", "raw"), folder);
+  const rawDir = onDisk(path.resolve(archive, "..", "raw"), folder);
   fs.mkdirSync(rawDir, { recursive: true });
   const source = path.join(rawDir, `${slug}_source.png`), record = path.join(rawDir, `${slug}.edgemat.json`);
   fs.writeFileSync(source, m.image);

@@ -1,5 +1,5 @@
-# Builds EDGEmat: the extension's VSIX (Windows x64, since REDbridge is Windows only; it carries the MCP
-# server too, src/mcp.ts), the MCP server as one file, the Nexus Mods zip and the license notices. The
+# Builds EDGEmat: the extension's VSIX (Windows x64; it carries the MCP server too, src/mcp.ts; a linux-x64
+# one too, kept in the artifact only, EDGEmat #27), the MCP server as one file, the Nexus Mods zip and the license notices. The
 # same workflow as REDnode's release.yml, so every EDGE tool releases the same way.
 #
 #   Run workflow (Actions tab)                  builds the files and keeps them as the run's artifact,
@@ -75,6 +75,7 @@ jobs:
           {
             echo "VERSION=${version}"
             echo "VSIX=${GITHUB_WORKSPACE}/dist/edgemat-${version}.vsix"
+            echo "VSIX_LINUX=${GITHUB_WORKSPACE}/dist/edgemat-${version}-linux-x64.vsix"
             echo "MCP=${GITHUB_WORKSPACE}/dist/edgemat-mcp-${version}.cjs"
           } >> "$GITHUB_ENV"
 
@@ -132,6 +133,9 @@ jobs:
           cp packages/edgemat-mcp/dist/server.cjs "${MCP}"
           cd extensions/edgemat
           "${GITHUB_WORKSPACE}/node_modules/.bin/vsce" package --no-dependencies --target win32-x64 --out "${VSIX}"
+          # Linux (EDGEmat #27): the same files for linux-x64, kept in the run's artifact for the owner's Linux
+          # test (EDGEkit #11). Nothing publishes it: the steps below take ${VSIX} only, until the owner says so.
+          "${GITHUB_WORKSPACE}/node_modules/.bin/vsce" package --no-dependencies --target linux-x64 --out "${VSIX_LINUX}"
           cd "${GITHUB_WORKSPACE}"
           # The Nexus Mods file (nexus/README.md); it also writes dist/THIRD-PARTY-NOTICES.txt.
           node tools/release/nexus-zip.mjs

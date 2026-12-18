@@ -8,7 +8,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
-import { AnyMask, backToGame, backToModel, composeMaterial, deskPartFolder, describeSurface, dropPartFiles, gameMaterials, materialFit, parseColor, searchGameMaterials, useGameMaterial, useSurface, type BridgeClient, type ComposeLayer, type Desk, type GameMaterialList, type Library, type PartResult, type Template } from "./core";
+import { AnyMask, backToGame, backToModel, composeMaterial, deskPartFolder, describeSurface, dropPartFiles, gameMaterials, materialFit, onDisk, parseColor, searchGameMaterials, useGameMaterial, useSurface, type BridgeClient, type ComposeLayer, type Desk, type GameMaterialList, type Library, type PartResult, type Template } from "./core";
 import { FindView } from "./findView";
 
 export interface PartHost {
@@ -110,7 +110,7 @@ export function registerPartCommands(host: PartHost): vscode.Disposable[] {
     // Back to the game's material on the Desk is no change any more (the EDGEweb run of 2026-11-27 found it said so).
     const next = !part.onDesk ? "Pack the project to see it in the game." : changed ? "It changed on the Desk: + on the Desk line puts the mesh in a project." : "On this Desk entry it is as the game made it again.";
     // In a project, Reveal in REDcode shows the part's new .mi, else the mesh (#15).
-    const shown = [r.mi, part.mesh].map((f) => path.join(part.archive, f)).find((f) => fs.existsSync(f));
+    const shown = [r.mi, part.mesh].map((f) => onDisk(part.archive, f)).find((f) => fs.existsSync(f));
     const reveal = !part.onDesk && shown && host.canReveal?.() ? host.reveal : undefined;
     const pick = await vscode.window.showInformationMessage(`EDGEmat: ${part.material} now wears ${what}.${tile} ${next}`, ...(r.setup ? ["Open Setup"] : []), ...(reveal ? ["Reveal in REDcode"] : []));
     if (pick === "Reveal in REDcode" && reveal && shown) await reveal(shown);

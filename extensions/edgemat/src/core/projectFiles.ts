@@ -3,6 +3,7 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { asGamePath } from "./project";
 
 export type ProjectFileKind = "mesh" | "setup" | "material" | "mask";
 
@@ -48,7 +49,7 @@ export function projectMaterialFiles(archive: string, most = 5000): ProjectFile[
       if (e.isDirectory()) walk(p, depth + 1);
       else if (e.isFile()) {
         const kind = kindOf(e.name);
-        if (kind) out.push({ kind, file: p, rel: path.relative(archive, p) });
+        if (kind) out.push({ kind, file: p, rel: asGamePath(path.relative(archive, p)) });
       }
     }
   };

@@ -11,7 +11,7 @@ import { templatesFrom, type Library } from "./library";
 import { compositeSetup, CutVersion, loadMaskSet, maskSetsBeside, rankMaskSets, type MaskSet, type MaskSource } from "./masks";
 import { loadMicroblends, readMicroblend } from "./microblend";
 import { readOwnTemplates } from "./newColor";
-import { meshesUsing, projectArchive } from "./project";
+import { meshesUsing, onDisk, projectArchive } from "./project";
 import { describeSetup, parseSetup, type Setup, type SetupInfo } from "./setup";
 
 /** A setup's source. A file may carry the game path it stands for (a project copy, or one taken from a mod archive). */
@@ -74,7 +74,7 @@ async function maskChoicesFor(bridge: BridgeClient | undefined, source: SetupSou
   const named: string[] = [];
   if (bridge && gamePath && (archive || !beside.length)) {
     const uses = await meshesUsing(bridge, gamePath, archive, 20, !archive).catch(() => []);
-    for (const m of uses.flatMap((u) => u.masks ?? [])) named.push(archive && fs.existsSync(path.join(archive, m)) ? path.join(archive, m) : m);
+    for (const m of uses.flatMap((u) => u.masks ?? [])) named.push(archive && fs.existsSync(onDisk(archive, m)) ? onDisk(archive, m) : m);
   }
   const choices = [...new Set([...named, ...beside])];
   return { choices, named: new Set(named).size };
@@ -89,7 +89,7 @@ const asMaskSource = (choice: string): MaskSource => (/^[a-z]:\\|^\\\\|^\//i.tes
 export function inOwnArchive(source: SetupSource, mask: string): string {
   if (!("file" in source) || /^[a-z]:\\|^\\\\|^\//i.test(mask)) return mask;
   const archive = projectArchive(source.file);
-  const own = archive && path.join(archive, mask);
+  const own = archive && onDisk(archive, mask);
   return own && fs.existsSync(own) ? own : mask;
 }
 

@@ -67,6 +67,7 @@ Last updated 2026-10-26.
 | [The menu on a plain part](#the-menu-on-a-plain-part) | By hand, Ctrl+F5, with REDcode, no game | Before 0.4.0 (owner's ask) | 2026-12-16 | **Passed, by script** (EDGEweb, on 0f4fabf: all 7 steps). Wording changed after it, from what read oddly: the Find menu says to put the mesh on the Desk first, and the rows' second lines are shorter |
 | [Cover check](#cover-check) | From `npm run cover-check` | #28, before 0.4.0 | 2026-12-16 | **Passed** (Claude, outside the game, all 3 steps). The Avenger's look: CC3 |
 | [New color check](#new-color-check) | From `npm run new-color-check` | New colors (M6), after 0.4.0 (branch `next`) | 2026-12-18 | **Passed** (Claude, outside the game, all 5 steps). In the game: "New colors in the game" |
+| [EDGEmat on Linux](#edgemat-on-linux) | By hand, on the Linux laptop | #27, after 0.4.0 (branch `next`), with EDGEkit #11 | | **Not run** (needs REDbridge's Linux artifact and a `linux-x64` VSIX from a build-only run on `next`; L1 to L6 the owner's) |
 | [Compose check](#compose-check) | From `npm run compose-check` | Compose a material (M4), after 0.4.0 (branch `next`) | 2026-12-18 | **Passed** (Claude, outside the game, all 5 steps). In the game: "Composed wear in the game" |
 | [Compose a Material on the Desk](#compose-a-material-on-the-desk) | By hand, Ctrl+F5, with REDcode main | Compose a material (M4), after 0.4.0 (branch `next`) | | **Not run** (CM1 to CM6 for EDGEweb's script) |
 | [Composed wear in the game](#composed-wear-in-the-game) | In the game, with REDnode | Compose a material: wear placed by flat masks | | **Not run** (project `EDGEmat_ComposeCheck` built and packed 2026-12-18; CW3 the owner's look) |
@@ -1328,6 +1329,24 @@ Added 2026-12-18 (design, "New colors"; M6's first step, on branch `next`): a co
 | Run | Result |
 |---|---|
 | 2026-12-18, Claude, dev PC, game 2.51, branch `next` | **Passed**, all 5 steps. Step 2: 905 colors (the game's 904), `edgemat_d8c8a0` = 0.688 0.586 0.349. Step 4: 44,950 mask pixels, mean #d8c8a0, 0 apart. Step 5: 906 colors. Smoke, unit tests, the live check and the MCP annotations check pass |
+
+### EDGEmat on Linux
+
+Added 2026-12-18 ([#27](https://github.com/Edgemodders/EDGEmat/issues/27), for EDGEkit's Linux test, [EDGEkit #11](https://github.com/Edgemodders/EDGEkit/issues/11); on branch `next`). The first stage, as REDcode's ([REDcode #54](https://github.com/Edgemodders/REDcode/issues/54)): reading and editing game files through REDbridge on Linux. Built: REDbridge found as `REDbridge` (not `REDbridge.exe`), the game found in a Flatpak or native Steam library, game paths turned into real folders on disk (`onDisk`, `asGamePath`), and a `linux-x64` VSIX in the release workflow's artifact (never published until the owner says so). Not built (the second stage): files shared with REDnode inside the game's Proton prefix (Wardrobe Designer's data, the keys). Nothing here has run on Linux yet.
+
+Before: the owner's Linux laptop (Pop!_OS 22.04, Flatpak Steam, game 2.51 under Proton); VS Code; REDbridge's Linux build (the `REDbridge-zip-linux` artifact from a build-only run on REDbridge's `linux-native` branch), unpacked, with `chmod +x REDbridge`; EDGEmat's `edgemat-<version>-linux-x64.vsix` from a build-only run of EDGEmat's Release workflow on `next` (`gh workflow run release.yml --ref next`, its artifact **EDGEmat-build**).
+
+| # | Do | Expect |
+|---|---|---|
+| L1 | `code --install-extension edgemat-<version>-linux-x64.vsix`. In VS Code's settings, **EDGEmat: Bridge Path** = the folder holding `REDbridge` | The EDGEmat icon in the activity bar |
+| L2 | Open EDGEmat's side bar | **Output › EDGEmat** names the game folder it found (under `.var/app/com.valvesoftware.Steam/...` for Flatpak Steam) and starts REDbridge; **Game Materials** builds (386 surfaces, 131 microblends, as on Windows) |
+| L3 | **Find** › the magnifier › `medium_dumpster_a`, Enter; the mesh line's **+** (Add to Desk); on the Desk, `appearance_4` › `ml_medium_dumpsters_masksset_all` | The setup editor shows the dumpster's 11 layers and its map |
+| L4 | Layer 0's color: another swatch; then Ctrl+S | The map changes. The Desk entry's folder (`~/.cache/EDGEmat/desk/items/<id>/source/archive`) holds `base/environment/decoration/garbage/bins/medium_dumpster/textures/ml_medium_dumpsters.mlsetup` as real folders, not one file whose name has backslashes |
+| L5 | The Desk line's **+** (**Add to Project**) › a new empty project folder | The project's `source/archive` has the setup and the mesh in real folders |
+| L6 | **Reveal in File Explorer** on the project's setup (EDGEmat's **Project** view, right-click) | The system's file manager opens on that folder |
+
+| Run | Result |
+|---|---|
 
 ### Compose check
 

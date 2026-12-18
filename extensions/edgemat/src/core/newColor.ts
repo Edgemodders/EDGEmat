@@ -10,6 +10,7 @@ import { loadSurfaceTextures, surfaceMeanLinear } from "./bake";
 import type { BridgeClient } from "./bridgeClient";
 import { parseColor, type Rgb } from "./colors";
 import { addOwnTemplate, isOwnTemplate, parseTemplate, type Library, type Template } from "./library";
+import { onDisk } from "./project";
 
 const toLinear = (v: number) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
 const hex2 = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, "0");
@@ -33,7 +34,7 @@ export function ownSurfacePath(surface: string): string {
 export async function readOwnTemplates(bridge: BridgeClient, archive: string, surfaces: string[]): Promise<Template[]> {
   const read: Template[] = [];
   for (const s of new Set(surfaces.filter((x) => /\.mltemplate$/i.test(x)))) {
-    const file = path.join(archive, s);
+    const file = onDisk(archive, s);
     if (!fs.existsSync(file)) continue;
     try {
       const r = await bridge.fileToJson(file);
@@ -94,7 +95,7 @@ export async function addSurfaceColor(bridge: BridgeClient, lib: Library | undef
   const target = rgb.map((c) => Math.max(0, Math.min(1, c))) as Rgb;
   const hex = `#${target.map(hex2).join("")}`;
   const copy = ownSurfacePath(surface);
-  const file = path.join(archive, copy);
+  const file = onDisk(archive, copy);
   const fromProject = fs.existsSync(file);
   // The game's surface the copy stands for.
   const gameSurface = copy.replace(/\\edgemat\\([^\\]+)$/i, "\\$1");

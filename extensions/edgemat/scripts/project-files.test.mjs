@@ -37,13 +37,14 @@ test("lists meshes, setups, materials and mask sets, and nothing else", () => {
   assert.deepEqual(
     files.map((f) => [f.kind, f.rel]),
     [
-      ["mesh", path.join("mod", "items", "jacket.mesh")],
-      ["mask", path.join("mod", "items", "jacket.mlmask")],
-      ["setup", path.join("mod", "items", "jacket.mlsetup")],
-      ["material", path.join("mod", "items", "materials", "jacket_red.mi")],
+      // Game paths, with backslashes on every system (#27).
+      ["mesh", "mod\\items\\jacket.mesh"],
+      ["mask", "mod\\items\\jacket.mlmask"],
+      ["setup", "mod\\items\\jacket.mlsetup"],
+      ["material", "mod\\items\\materials\\jacket_red.mi"],
     ],
   );
-  assert.ok(files.every((f) => f.file === path.join(archive, f.rel)));
+  assert.ok(files.every((f) => f.file === path.join(archive, ...f.rel.split("\\"))));
   fs.rmSync(dir, { recursive: true, force: true });
 });
 

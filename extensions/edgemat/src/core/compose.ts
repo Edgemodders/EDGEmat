@@ -17,6 +17,7 @@ import { microblendCover } from "./masks";
 import { loadMicroblends, readMicroblend, type MicroblendMask } from "./microblend";
 import { addSurfaceColor, CloseColor } from "./newColor";
 import { layerPart, oneLayer, partFolder, slug, type LayerPartResult, type PartLayer } from "./parts";
+import { onDisk } from "./project";
 import { describeSurface, nearestColors } from "./surface";
 
 export interface ComposeLayer extends PartLayer {
@@ -184,7 +185,7 @@ export async function composeMaterial(bridge: BridgeClient, lib: Library, dir: s
   // The mask set: one flat PNG per layer in source\raw, listed in a .masklist, imported as the .mlmask.
   const name = `${slug(req.part)}__${slug(req.appearance)}`;
   const mask = `${folder}\\${name}.mlmask`;
-  const rawFolder = path.join(raw, folder);
+  const rawFolder = onDisk(raw, folder);
   const layerDir = path.join(rawFolder, `${name}_layers`);
   fs.rmSync(layerDir, { recursive: true, force: true });
   fs.mkdirSync(layerDir, { recursive: true });
@@ -201,9 +202,9 @@ export async function composeMaterial(bridge: BridgeClient, lib: Library, dir: s
   const list = path.join(rawFolder, `${name}.masklist`);
   fs.writeFileSync(list, names.join("\n"));
   await bridge.importFile(list, raw, archive, false);
-  if (!fs.existsSync(path.join(archive, mask))) throw new Error(`REDbridge did not make the mask set ${mask} from ${list}.`);
+  if (!fs.existsSync(onDisk(archive, mask))) throw new Error(`REDbridge did not make the mask set ${mask} from ${list}.`);
 
   const r = await layerPart(bridge, lib, archive, { mesh: req.mesh, part: req.part, appearance: req.appearance, from: req.from, base: resolved[0], layers: resolved.slice(1), mask }, folder);
-  const copies = resolved.map((l) => l.surface).filter((s) => /\\edgemat\\[^\\]+\.mltemplate$/i.test(s) && fs.existsSync(path.join(archive, s)));
+  const copies = resolved.map((l) => l.surface).filter((s) => /\\edgemat\\[^\\]+\.mltemplate$/i.test(s) && fs.existsSync(onDisk(archive, s)));
   return { ...r, written: [...new Set([mask, ...r.written, ...copies])], mask, layerList, notes: [...notes, ...r.notes] };
 }

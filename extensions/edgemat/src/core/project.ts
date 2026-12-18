@@ -38,9 +38,16 @@ export function projectAt(p: string): Project | undefined {
 
 /** The source\archive folder of the project a file sits in, whose copies win over the game's. */
 export function projectArchive(file: string): string | undefined {
-  const m = file.replace(/\//g, "\\").match(/^(.*\\source\\archive)\\/i);
-  return m ? m[1] : undefined;
+  // Found on either slash, returned with the file's own (on Linux a path keeps its /; #27).
+  const m = file.match(/^(.*[\\/]source[\\/]archive)[\\/]/i);
+  return m ? (process.platform === "win32" ? m[1].replace(/\//g, "\\") : m[1]) : undefined;
 }
+
+/** A game path, or several pieces of one, under a folder on disk: on Windows the same as path.join, on Linux the backslashes become folders. */
+export const onDisk = (root: string, ...gamePaths: string[]): string => path.join(root, ...gamePaths.flatMap((p) => p.split(/[\\/]+/)));
+
+/** A path relative to a source\archive or raw folder as a game path, with backslashes. */
+export const asGamePath = (rel: string): string => rel.split(/[\\/]+/).join("\\");
 
 /** A short word from a project's name for new file names: lower case, letters, digits and underscores. */
 export function suffixFor(name: string): string {
@@ -59,7 +66,7 @@ const same = (a: unknown, b: string) => typeof a === "string" && a.toLowerCase()
 
 /** A mesh, or an .mi, as JSON: the project's copy first, else the game's. */
 export async function readJson(bridge: BridgeClient, archive: string | undefined, gamePath: string): Promise<{ json: Json; fromProject: boolean }> {
-  const local = archive ? path.join(archive, gamePath) : undefined;
+  const local = archive ? onDisk(archive, gamePath) : undefined;
   const fromProject = !!local && fs.existsSync(local);
   const r = fromProject ? await bridge.fileToJson(local!) : await bridge.toJson(gamePath);
   if (!r.json) throw new Error(`REDbridge returned no JSON for ${gamePath}.`);
@@ -151,7 +158,7 @@ export async function meshesUsing(bridge: BridgeClient, setup: string, archive?:
         const full = path.join(d, f.name);
         if (f.isDirectory()) walk(full);
         else if (/\.mesh$/i.test(f.name)) {
-          const mesh = path.relative(archive, full);
+          const mesh = asGamePath(path.relative(archive, full));
           meshes.set(mesh.toLowerCase(), { mesh, inProject: true });
         }
       }
@@ -210,7 +217,7 @@ export interface SaveResult {
 }
 
 export async function writeJson(bridge: BridgeClient, archive: string, gamePath: string, json: Json): Promise<void> {
-  const out = path.join(archive, gamePath);
+  const out = onDisk(archive, gamePath);
   fs.mkdirSync(path.dirname(out), { recursive: true });
   await bridge.fromJson(out, { json: JSON.stringify(json) });
 }
@@ -225,8 +232,8 @@ export async function saveToProject(bridge: BridgeClient, req: SaveRequest): Pro
   result.written.push(target);
   // Surfaces copied with a new color (New colors) the setup uses: brought over, or said missing (the game would draw those layers white).
   for (const s of new Set(req.setup.layers.map((l) => l.material).filter(isOwnSurfacePath))) {
-    const there = path.join(req.archive, s);
-    const from = req.surfacesFrom && !same(req.surfacesFrom, req.archive) ? path.join(req.surfacesFrom, s) : undefined;
+    const there = onDisk(req.archive, s);
+    const from = req.surfacesFrom && !same(req.surfacesFrom, req.archive) ? onDisk(req.surfacesFrom, s) : undefined;
     if (from && fs.existsSync(from)) {
       if (await mergeOwnSurface(bridge, from, there)) result.written.push(s);
     } else if (!fs.existsSync(there)) {

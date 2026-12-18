@@ -9,7 +9,6 @@
 // with glTF's conventions, green up, so green is turned over before sending (viewerNormal).
 
 import * as fs from "node:fs";
-import * as path from "node:path";
 import { bakeCoat, bakeColor, bakeNormal, bakeShine, isFlatNormal } from "./bake";
 import type { BridgeClient } from "./bridgeClient";
 import { Desk } from "./desk";
@@ -19,7 +18,7 @@ import { liveMaterial, type LiveMaterial } from "./live";
 import { readPng, resize, writePng, type Image } from "./maps";
 import type { Library } from "./library";
 import { openSetup, type OpenedSetup, type SetupSource } from "./openSetup";
-import { projectArchive } from "./project";
+import { onDisk, projectArchive } from "./project";
 
 /** The shape REDcode's viewer takes (REDcode `src/edgemat.ts`): PBR maps in the mesh's UV space, as PNG bytes. */
 export interface RenderedMaterial {
@@ -96,7 +95,7 @@ export async function renderMaterials(bridge: BridgeClient, lib: Library | undef
   const uses = req.materials?.length
     ? await namedMaterials(bridge, req.mesh, req.materials, [root, back])
     : (await meshMaterials(bridge, req.mesh, req.appearance ?? "default", [root, back]))[0]?.materials ?? [];
-  const local = (p: string) => [root, back].map((r) => (r ? path.join(r, p) : "")).find((f) => f && fs.existsSync(f));
+  const local = (p: string) => [root, back].map((r) => (r ? onDisk(r, p) : "")).find((f) => f && fs.existsSync(f));
   const out: Record<string, RenderedMaterial> = {};
   for (const use of uses) {
     try {

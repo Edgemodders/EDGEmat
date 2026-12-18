@@ -10,7 +10,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import {
-  addSurfaceColor, addToInventory, applyLayerEdit, Desk, deskLabel, describeSurface, findTemplate, gamePathInProject, parseColor, inOwnArchive, isGameFile, itemsWearing, loadMicroblends, meshesToPoint, meshesUsing, newPathFor, openSetup, projectArchive, readMicroblend, sameSetup, saveToProject, setupToJson, suffixFor, withSetup,
+  addSurfaceColor, addToInventory, applyLayerEdit, Desk, deskLabel, describeSurface, findTemplate, gamePathInProject, parseColor, inOwnArchive, isGameFile, itemsWearing, loadMicroblends, meshesToPoint, meshesUsing, newPathFor, onDisk, openSetup, projectArchive, readMicroblend, sameSetup, saveToProject, setupToJson, suffixFor, withSetup,
   type BridgeClient, type LayerPatch, type Library, type MeshSearch, type OpenedSetup, type Project, type Setup, type SetupSource, type WornBy,
 } from "./core";
 import type { SetupPageData, SurfaceChoices } from "./webview/setup";
@@ -59,7 +59,7 @@ export class GameFiles implements vscode.FileSystemProvider {
   async readFile(uri: vscode.Uri): Promise<Uint8Array> {
     const bridge = await this.bridge();
     if (!bridge) throw vscode.FileSystemError.Unavailable("REDbridge is not available.");
-    const out = path.join(this.cacheDir(), "files", gamePathOfUri(uri)!);
+    const out = onDisk(this.cacheDir(), "files", gamePathOfUri(uri)!);
     fs.mkdirSync(path.dirname(out), { recursive: true });
     await bridge.extract(gamePathOfUri(uri)!, out);
     return fs.readFileSync(out);
@@ -149,7 +149,7 @@ export interface SetupEditorHost {
 
 /** Where a save goes: the Desk's copy, the file itself (a project's own file), or into a project through Save to Project. */
 function saveInPlace(doc: SetupDocument, desk: Desk): { file: string; json: boolean; desk?: boolean } | undefined {
-  if (doc.deskId && doc.gamePath && desk.get(doc.deskId)) return { file: path.join(desk.archiveOf({ id: doc.deskId }), doc.gamePath), json: false, desk: true };
+  if (doc.deskId && doc.gamePath && desk.get(doc.deskId)) return { file: onDisk(desk.archiveOf({ id: doc.deskId }), doc.gamePath), json: false, desk: true };
   if (doc.uri.scheme !== "file" || !("file" in doc.source) || fromMods.has(doc.source.file.toLowerCase())) return undefined;
   const file = doc.source.file;
   if (/\.json$/i.test(file)) return /[\\/]source[\\/]raw[\\/]/i.test(file) ? { file, json: true } : undefined;
@@ -616,7 +616,7 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
     const meshWord = result.meshes.length ? ` and ${result.meshes.length} mesh${result.meshes.length === 1 ? "" : "es"} pointed at it` : "";
     doc.notice = `Saved into ${project.name} as ${target}${meshWord}.`;
     this.refresh(doc);
-    void this.afterSave(project, path.join(project.archive, target), `Saved into ${project.name}: the setup${meshWord}.`);
+    void this.afterSave(project, onDisk(project.archive, target), `Saved into ${project.name}: the setup${meshWord}.`);
     return true;
   }
 
@@ -884,12 +884,12 @@ export async function openSetupCommand(host: SetupEditorHost): Promise<void> {
   const chosen = await vscode.window.showQuickPick(setups.map((n) => ({ label: n.split("\\").pop()!.replace(/\.mlsetup$/i, ""), detail: n })), { title: `${setups.length} setups in ${mod.name}`, matchOnDetail: true });
   if (!chosen?.detail) return;
   const root = path.join(host.cacheDir(), "mods", mod.name.replace(/[^\w.-]+/g, "_"));
-  const out = path.join(root, chosen.detail);
+  const out = onDisk(root, chosen.detail);
   fs.mkdirSync(path.dirname(out), { recursive: true });
   // The mod's own mask sets beside the setup come along, so the editor finds them beside it on disk.
   const folder = chosen.detail.slice(0, chosen.detail.lastIndexOf("\\") + 1).toLowerCase();
   const masks = mod.items.map((i) => i.name).filter((n) => /\.mlmask$/i.test(n) && n.toLowerCase().startsWith(folder) && !n.slice(folder.length).includes("\\"));
-  const r = await bridge.extractFromMod(file, [{ path: chosen.detail, outFile: out }, ...masks.map((m) => ({ path: m, outFile: path.join(root, m) }))]);
+  const r = await bridge.extractFromMod(file, [{ path: chosen.detail, outFile: out }, ...masks.map((m) => ({ path: m, outFile: onDisk(root, m) }))]);
   if (!r.extracted) {
     void vscode.window.showErrorMessage(`EDGEmat: Could not read ${chosen.detail} from ${mod.name}.`);
     return;

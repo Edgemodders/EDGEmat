@@ -14,7 +14,7 @@ import { itemMaterials, namedMaterials, type ItemEntry, type ItemLook } from "./
 import type { Library } from "./library";
 import { makeMaterial, materialSlug, type MadeBy, type Shine } from "./material";
 import { openSetup, readSetup, type SetupSource } from "./openSetup";
-import { newPathFor, saveToProject } from "./project";
+import { newPathFor, onDisk, saveToProject } from "./project";
 
 /** One shown layer of a look's material, in plain words, as the planner gets it. */
 export interface LookLayer {
@@ -121,7 +121,7 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** Where a restyled copy of a project file is, and whether it is there. */
 function inProject(archive: string | undefined, gamePath: string): string | undefined {
-  const file = archive ? path.join(archive, gamePath) : undefined;
+  const file = archive ? onDisk(archive, gamePath) : undefined;
   return file && fs.existsSync(file) ? file : undefined;
 }
 
@@ -198,7 +198,7 @@ async function patternsIn(bridge: BridgeClient, archive: string | undefined, mes
 /** How a pattern was made, from the record makeMaterial keeps beside it in source\raw. */
 function patternRecord(archive: string, mi: string): LookMaterial["wears"] {
   const folder = path.win32.dirname(mi);
-  const file = path.join(path.resolve(archive, "..", "raw"), folder, `${path.win32.basename(folder)}.edgemat.json`);
+  const file = onDisk(path.resolve(archive, "..", "raw"), folder, `${path.win32.basename(folder)}.edgemat.json`);
   try {
     const r = JSON.parse(fs.readFileSync(file, "utf8")) as { words?: string; repeat?: number; shine?: string };
     return { words: r.words, repeat: r.repeat, shine: r.shine };
@@ -210,7 +210,7 @@ function patternRecord(archive: string, mi: string): LookMaterial["wears"] {
 /** The picture a pattern was made from and how, from source\raw beside it; undefined when it is gone. */
 function patternSource(archive: string, mi: string): { png: Buffer; made: MadeBy } | undefined {
   const folder = path.win32.dirname(mi);
-  const dir = path.join(path.resolve(archive, "..", "raw"), folder), slug = path.win32.basename(folder);
+  const dir = onDisk(path.resolve(archive, "..", "raw"), folder), slug = path.win32.basename(folder);
   try {
     const png = fs.readFileSync(path.join(dir, `${slug}_source.png`));
     const r = JSON.parse(fs.readFileSync(path.join(dir, `${slug}.edgemat.json`), "utf8")) as MadeBy;
@@ -280,7 +280,7 @@ function dropPattern(archive: string, look: Look, material: LookMaterial, keep?:
   material.wears = undefined;
   if (!old || (keep && same(old, keep))) return undefined;
   if (look.materials.some((m) => m !== material && m.pattern && same(path.win32.dirname(m.pattern), old))) return undefined;
-  fs.rmSync(path.join(archive, old), { recursive: true, force: true });
+  fs.rmSync(onDisk(archive, old), { recursive: true, force: true });
   return old;
 }
 
@@ -315,7 +315,7 @@ export async function applyPatterns(bridge: BridgeClient, look: Look, patterns: 
       const r = await makeMaterial(bridge, archive, { name, image: png, repeat, bumps: 0, shine, made }, material.uses);
       // The same folder as the pattern it wore: the old repeat's files go, so they are not packed.
       if (material.pattern && same(path.win32.dirname(material.pattern), r.folder)) {
-        const dir = path.join(archive, r.folder);
+        const dir = onDisk(archive, r.folder);
         for (const f of fs.readdirSync(dir)) if (!r.written.some((w) => same(w, `${r.folder}\\${f}`))) fs.rmSync(path.join(dir, f), { force: true });
       }
       if (kept) {

@@ -7,7 +7,7 @@ import * as path from "node:path";
 import { PNG } from "pngjs";
 import type { BridgeClient } from "./bridgeClient";
 import { jsonValue } from "./library";
-import { localMaterial, readJson, writeJson } from "./project";
+import { localMaterial, onDisk, readJson, writeJson } from "./project";
 
 type Json = Record<string, any>;
 
@@ -38,8 +38,8 @@ const ref = (p: string) => ({ DepotPath: { $type: "ResourcePath", $storage: "str
 export async function writeTexture(bridge: BridgeClient, archive: string, gamePath: string, png: Buffer, kind: TextureKind): Promise<string[]> {
   if (!/\.xbm$/i.test(gamePath)) throw new Error(`A texture's game path ends in .xbm: ${gamePath}`);
   const raw = path.resolve(archive, "..", "raw");
-  const pngFile = path.join(raw, gamePath.replace(/\.xbm$/i, ".png"));
-  const xbm = path.join(archive, gamePath);
+  const pngFile = onDisk(raw, gamePath.replace(/\.xbm$/i, ".png"));
+  const xbm = onDisk(archive, gamePath);
   fs.mkdirSync(path.dirname(pngFile), { recursive: true });
   fs.mkdirSync(path.dirname(xbm), { recursive: true });
   fs.writeFileSync(pngFile, png);

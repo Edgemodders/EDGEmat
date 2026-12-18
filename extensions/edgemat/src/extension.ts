@@ -6,7 +6,7 @@ import * as vscode from "vscode";
 import type { EDGEmatApi, MaterialsChange } from "./api";
 import * as path from "node:path";
 import * as fs from "node:fs";
-import { addToInventory, backToModel, BridgeClient, buildLibrary, defaultCacheDir, Desk, deskLabel, deskProjectName, findGames, findTemplate, gamePathInProject, isCurrent, isFilePath, isGameFolder, layerPart, loadLibrary, meshDecal, partsOf, projectAt, liveUniforms, materialsFromModel, renderMaterials, resolveBridge, resolveGame, suffixFor, useGameMaterial, useSurface, type DeskConflict, type GameChoice, type Library, type OpenedSetup, type Project } from "./core";
+import { addToInventory, backToModel, BridgeClient, buildLibrary, defaultCacheDir, Desk, deskLabel, deskProjectName, findGames, findTemplate, gamePathInProject, isCurrent, isFilePath, isGameFolder, layerPart, loadLibrary, meshDecal, onDisk, partsOf, projectAt, liveUniforms, materialsFromModel, renderMaterials, resolveBridge, resolveGame, suffixFor, useGameMaterial, useSurface, type DeskConflict, type GameChoice, type Library, type OpenedSetup, type Project } from "./core";
 import { registerPartCommands } from "./partCommands";
 import { DeskView } from "./deskView";
 import { ProjectView } from "./projectView";
@@ -836,13 +836,13 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
       const message = `EDGEmat: Added ${what} to ${project.name}: ${done}.${kept}${r.notes.length ? ` Details in the EDGEmat log.` : ""}`;
       if (opens) {
         const mesh = entries.find((e) => e.kind === "mesh" && r.added.includes(e.id)) ?? entries.find((e) => r.added.includes(e.id));
-        await openProject(context, project, mesh && path.join(project.archive, mesh.path), message);
+        await openProject(context, project, mesh && onDisk(project.archive, mesh.path), message);
         return;
       }
       // Reveal in REDcode (#15): the first mesh that went in, else the first setup or file, in REDcode's Project view.
       const firstMesh = entries.find((e) => e.kind === "mesh" && r.added.includes(e.id) && !r.kept.includes(e.id));
       const shown = firstMesh?.path ?? r.setups[0]?.to ?? r.written[0];
-      const revealable = shown && fs.existsSync(path.join(project.archive, shown)) ? path.join(project.archive, shown) : undefined;
+      const revealable = shown && fs.existsSync(onDisk(project.archive, shown)) ? onDisk(project.archive, shown) : undefined;
       const choice = await vscode.window.showInformationMessage(
         message,
         ...(revealable && redcode()?.revealInProject ? ["Reveal in REDcode"] : []),

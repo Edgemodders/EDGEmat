@@ -11,7 +11,7 @@ import { PNG } from "pngjs";
 import type { BridgeClient } from "./bridgeClient";
 import { writeTexture } from "./apply";
 import { jsonValue } from "./library";
-import { readJson, writeJson } from "./project";
+import { onDisk, readJson, writeJson } from "./project";
 
 type Json = Record<string, any>;
 
@@ -164,7 +164,7 @@ export async function materialChain(bridge: BridgeClient, archive: string | unde
 
 /** A texture's size in pixels, from the project's copy or the game's. */
 export async function textureSize(bridge: BridgeClient, archive: string | undefined, xbm: string): Promise<{ width: number; height: number } | undefined> {
-  const local = archive ? path.join(archive, xbm) : undefined;
+  const local = archive ? onDisk(archive, xbm) : undefined;
   let doc: string | undefined;
   try {
     doc = (await bridge.openDocument(local && fs.existsSync(local) ? { file: local } : { path: xbm })).doc;

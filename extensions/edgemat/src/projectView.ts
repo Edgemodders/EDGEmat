@@ -101,7 +101,7 @@ export class ProjectView implements vscode.TreeDataProvider<Node> {
     const item = new vscode.TreeItem(path.basename(f.file), vscode.TreeItemCollapsibleState.None);
     item.id = `file:${f.file.toLowerCase()}`;
     item.resourceUri = vscode.Uri.file(f.file);
-    item.description = path.dirname(f.rel) === "." ? "" : path.dirname(f.rel);
+    item.description = path.win32.dirname(f.rel) === "." ? "" : path.win32.dirname(f.rel);
     item.iconPath = new vscode.ThemeIcon(Icons[f.kind]);
     item.contextValue = `edgemat.projectFile ${f.kind}`;
     const uri = vscode.Uri.file(f.file);

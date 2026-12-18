@@ -3,7 +3,7 @@
 
 export { BridgeClient, type BridgeOptions } from "./bridgeClient";
 export { findGames, isGameFolder } from "./gameFinder";
-export { defaultCacheDir, resolveBridge, resolveGame, vscodeUserSettings, type BridgeChoice, type GameChoice, type OtherTools, type SettingsReader } from "./config";
+export { BridgeExeName, defaultCacheDir, resolveBridge, resolveGame, vscodeUserSettings, type BridgeChoice, type GameChoice, type OtherTools, type SettingsReader } from "./config";
 export {
   addOwnTemplate, buildLibrary, byCategory, findTemplate, gameKey, isCurrent, isOwnTemplate, jsonValue, libraryFile, loadLibrary, parseTemplate, searchMicroblends, searchTemplates, templatesByPath, templatesFrom, thumbnailFile,
   LibraryVersion, PresetKinds, type Library, type Microblend, type Progress, type Template,
@@ -18,7 +18,7 @@ export { describeSetup, layerDefault, parseSetup, LayerFields, PathFields, type 
 export {
   applyLayerEdit, patchFromWords, presetNames, sameSetup, setupToJson, templateOf, DefaultMicroblend, PresetWhat, type EditResult, type LayerPatch, type LayerWords,
 } from "./edit";
-export { isGameFile, meshesToPoint, meshesUsing, meshUses, newPathFor, projectArchive, projectAt, saveToProject, suffixFor, type MeshSearch, type MeshUse, type Project, type SaveRequest, type SaveResult } from "./project";
+export { asGamePath, isGameFile, meshesToPoint, meshesUsing, meshUses, newPathFor, onDisk, projectArchive, projectAt, saveToProject, suffixFor, type MeshSearch, type MeshUse, type Project, type SaveRequest, type SaveResult } from "./project";
 export { blockSide, compositeSetup, coverage, CutSoftness, loadMaskSet, microblendCover, smoothBlocks, maskSetsBeside, rankMaskSets, MaskSize, PickSize, type Composite, type MaskSet, type MaskSource } from "./masks";
 export { loadMicroblends, readMicroblend, type MicroblendMask } from "./microblend";
 export { bakeColor, bakeNormal, bakeShine, BakeSize, isFlatNormal, loadSurfaceTextures } from "./bake";

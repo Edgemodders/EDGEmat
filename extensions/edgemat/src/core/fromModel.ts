@@ -20,7 +20,7 @@ import { imageOf, readGlb, type Glb } from "./glb";
 import { jsonValue } from "./library";
 import { readPng, writePng, type Image } from "./maps";
 import { imageAsPng, materialSlug } from "./material";
-import { readJson } from "./project";
+import { onDisk, readJson } from "./project";
 
 /**
  * Glow's brightness, measured in the game (2026-11-05; design, "How glow works in the game"): at EmissiveEV 0 or
@@ -306,7 +306,7 @@ export async function materialsFromModel(bridge: BridgeClient, req: FromModelReq
     const keepSlots = new Set(Object.entries(req.keep ?? {}).find(([k]) => k.toLowerCase() === p.name.toLowerCase())?.[1] ?? []);
     const keptTex = (slot: TextureSlot, suffix: string, s: Source, keyPart: string): string | undefined => {
       const gamePath = `${base}_${suffix}.xbm`;
-      if (!keepSlots.has(slot) || !fs.existsSync(path.join(req.project.archive, gamePath))) return undefined;
+      if (!keepSlots.has(slot) || !fs.existsSync(onDisk(req.project.archive, gamePath))) return undefined;
       if (!textures.has(`${s.key}:${keyPart}`)) textures.set(`${s.key}:${keyPart}`, gamePath);
       mine.push(gamePath);
       keptHere.push(gamePath);
@@ -387,7 +387,7 @@ export async function materialsFromModel(bridge: BridgeClient, req: FromModelReq
   }
   if (out.some((m) => m.textures.some((t) => /_n01\.xbm$/i.test(t)))) notes.push(`normal maps written ${flipGreen ? "with green flipped to the game's green down" : "as given, without flipping green (the game reads green down)"}`);
 
-  const record = path.join(req.project.raw, folder, `${stem}.from_model.json`);
+  const record = onDisk(req.project.raw, folder, `${stem}.from_model.json`);
   fs.mkdirSync(path.dirname(record), { recursive: true });
   fs.writeFileSync(
     record,

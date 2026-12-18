@@ -13,7 +13,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { createMessageConnection, StreamMessageReader, StreamMessageWriter, type MessageConnection } from "vscode-jsonrpc/node";
-import { resolveBridge, type SettingsReader } from "./config";
+import { BridgeExeName, resolveBridge, type SettingsReader } from "./config";
 import type { KeyService } from "./keys";
 
 /** keys.get's answer: the key (null when unset or unreadable here) and where it came from. */
@@ -151,7 +151,7 @@ export function installedRedcodeDirs(extensionsDir = path.join(os.homedir(), ".v
 export function keysBridgeExe(settings: SettingsReader, redcodeDirs: string[] = installedRedcodeDirs()): { exe: string; dotnetRoot?: string } | undefined {
   const choice = resolveBridge(settings);
   if (choice) return { exe: choice.exe, dotnetRoot: choice.dotnetRoot };
-  const bundled = redcodeDirs.map((d) => path.join(d, "bridge", "REDbridge.exe")).find(isFile);
+  const bundled = redcodeDirs.map((d) => path.join(d, "bridge", BridgeExeName)).find(isFile);
   const dotnetRoot = settings("edgemat.dotnetRoot") ?? settings("redcode.dotnetRoot");
   return bundled ? { exe: bundled, dotnetRoot } : undefined;
 }

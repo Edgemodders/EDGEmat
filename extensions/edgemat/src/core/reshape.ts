@@ -18,6 +18,7 @@ import { editImage, type ServiceId } from "./imageServices";
 import type { Library } from "./library";
 import { readPng, resize, writePng, type Image } from "./maps";
 import { imageAsPng, materialSlug } from "./material";
+import { onDisk } from "./project";
 import { renderMaterials } from "./render";
 import { bendOnto, carryOnto, coveredTriangles, tuckUnder, uvIslands } from "./transfer";
 import { Tripo } from "./tripo";
@@ -373,7 +374,7 @@ export async function reshapeViews(bridge: BridgeClient, lib: Library | undefine
   const parts: (DrawPart & { mesh: string })[] = [];
   const out: ReshapeMesh[] = [];
   for (const m of meshes) {
-    const meshFile = path.join(project.archive, m.mesh);
+    const meshFile = onDisk(project.archive, m.mesh);
     // The project's copy shows a restyled look; one this module fitted is not the garment's own shape or
     // materials, so the game's is drawn instead.
     const fitted = readFitted(work).includes(m.mesh.toLowerCase());
@@ -386,7 +387,7 @@ export async function reshapeViews(bridge: BridgeClient, lib: Library | undefine
     const glb = path.join(work, path.basename(m.mesh).replace(/\.mesh$/i, ".original.glb"));
     if (!fs.existsSync(glb)) {
       // A mesh not in the project, or one this module fitted: the game's own, exported through a scratch copy.
-      const source = local ? meshFile : path.join(work, "export", m.mesh);
+      const source = local ? meshFile : onDisk(work, "export", m.mesh);
       if (source !== meshFile) {
         fs.mkdirSync(path.dirname(source), { recursive: true });
         await bridge.extract(m.mesh, source);
@@ -396,7 +397,7 @@ export async function reshapeViews(bridge: BridgeClient, lib: Library | undefine
       const exported = await bridge.exportFile(source, root, raw, { meshMaterials: false });
       const rel = exported.written.find((f) => /\.glb$/i.test(f));
       if (!exported.ok || !rel) throw new Error(`WolvenKit's export of ${path.basename(m.mesh)} wrote no .glb`);
-      fs.copyFileSync(path.join(raw, rel), glb);
+      fs.copyFileSync(onDisk(raw, rel), glb);
     }
     const g = readGlb(fs.readFileSync(glb));
     const bones: string[] = (g.json.skins?.[0]?.joints ?? []).map((j: number) => g.json.nodes[j].name);
@@ -979,12 +980,12 @@ export async function reshapeFit(bridge: BridgeClient, v: ReshapeViews, change: 
     glbBytes = gameGlb(orig, placed, boneIndex);
     fs.writeFileSync(sheet, writePng(grid(cams.map((c) => draw(placed, c.cam, center, scale, size, Backgrounds[v.background ?? "white"])))));
   }
-  const meshFile = path.join(project.archive, target.mesh);
+  const meshFile = onDisk(project.archive, target.mesh);
   if (!fs.existsSync(meshFile)) {
     fs.mkdirSync(path.dirname(meshFile), { recursive: true });
     await bridge.extract(target.mesh, meshFile);
   }
-  const glbOut = path.join(project.raw, target.mesh.replace(/\.mesh$/i, ".glb"));
+  const glbOut = onDisk(project.raw, target.mesh.replace(/\.mesh$/i, ".glb"));
   fs.mkdirSync(path.dirname(glbOut), { recursive: true });
   fs.writeFileSync(glbOut, glbBytes);
   const imported = await bridge.importFile(glbOut, project.raw, project.archive, true);

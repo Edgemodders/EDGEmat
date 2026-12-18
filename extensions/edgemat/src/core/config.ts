@@ -48,7 +48,13 @@ export interface BridgeChoice {
   dotnetRoot?: string;
 }
 
-/** REDbridge.exe: EDGEmat's setting, then REDcode's, then REDbridge on PATH. A folder means REDbridge.exe inside it. */
+/**
+ * REDbridge's executable's file name: REDbridge.exe on Windows, REDbridge on Linux (REDbridge's linux-x64 zip
+ * holds it at its root; REDbridge's linux-native branch, EDGEmat #27).
+ */
+export const BridgeExeName = process.platform === "win32" ? "REDbridge.exe" : "REDbridge";
+
+/** REDbridge's executable: EDGEmat's setting, then REDcode's, then REDbridge on PATH. A folder means the executable inside it. */
 export function resolveBridge(settings: SettingsReader): BridgeChoice | undefined {
   const dotnetRoot = nonEmpty(settings("edgemat.dotnetRoot")) ?? nonEmpty(settings("redcode.dotnetRoot"));
   for (const [value, from] of [
@@ -56,10 +62,10 @@ export function resolveBridge(settings: SettingsReader): BridgeChoice | undefine
     [nonEmpty(settings("redcode.bridgePath")), "REDcode setting"],
   ] as const) {
     if (!value) continue;
-    const exe = fs.existsSync(value) && fs.statSync(value).isDirectory() ? path.join(value, "REDbridge.exe") : value;
+    const exe = fs.existsSync(value) && fs.statSync(value).isDirectory() ? path.join(value, BridgeExeName) : value;
     if (fs.existsSync(exe)) return { exe, from, dotnetRoot };
   }
-  const onPath = (process.env.PATH ?? "").split(path.delimiter).map((d) => path.join(d, "REDbridge.exe")).find((f) => fs.existsSync(f));
+  const onPath = (process.env.PATH ?? "").split(path.delimiter).map((d) => path.join(d, BridgeExeName)).find((f) => fs.existsSync(f));
   return onPath ? { exe: onPath, from: "PATH", dotnetRoot } : undefined;
 }
 

@@ -15,7 +15,7 @@ import { isFilePath } from "./find";
 import { isOwnSurfacePath, mergeOwnSurface } from "./newColor";
 import { readSetup } from "./openSetup";
 import { deskPartFolder, materialOf } from "./parts";
-import { meshUses, newPathFor, projectArchive, readJson, saveToProject, type Project } from "./project";
+import { asGamePath, meshUses, newPathFor, onDisk, projectArchive, readJson, saveToProject, type Project } from "./project";
 import type { Setup } from "./setup";
 
 export interface DeskEntry {
@@ -75,9 +75,9 @@ const sameDir = (a?: string, b?: string) => (a ? path.resolve(a).toLowerCase() :
 /** A game path as it is; a file in a project's source\archive as its game path and that folder. */
 function where(p: string): { path: string; root?: string } {
   if (!isFilePath(p)) return { path: p.trim().replace(/\//g, "\\") };
-  const file = p.replace(/\//g, "\\");
+  const file = process.platform === "win32" ? p.replace(/\//g, "\\") : p;
   const root = projectArchive(file);
-  return root ? { path: path.relative(root, file), root } : { path: file };
+  return root ? { path: asGamePath(path.relative(root, file)), root } : { path: file };
 }
 
 /** The entry's file name, with its name or variation: "l1_012_pwa_pants__jeans_tight.mesh, variation 2". */
@@ -239,14 +239,14 @@ export class Desk {
   /** The entry's edited copy of a setup, by its game path, when there is one. */
   copyOf(e: Pick<DeskEntry, "id">, gamePath: string): string | undefined {
     if (isFilePath(gamePath)) return undefined;
-    const f = path.join(this.archiveOf(e), gamePath);
+    const f = onDisk(this.archiveOf(e), gamePath);
     return fs.existsSync(f) ? f : undefined;
   }
 
   /** The game paths of the setups edited on an entry (a game mesh's part setups are its parts, not edits). */
   edited(e: Pick<DeskEntry, "id">): string[] {
     const full = this.get(e.id);
-    const parts = full?.kind === "mesh" && !full.root ? path.join(this.archiveOf(e), deskPartFolder(full.path)).toLowerCase() + path.sep : undefined;
+    const parts = full?.kind === "mesh" && !full.root ? onDisk(this.archiveOf(e), deskPartFolder(full.path)).toLowerCase() + path.sep : undefined;
     return this.files(e, (f) => /\.mlsetup$/i.test(f) && !(parts && f.toLowerCase().startsWith(parts)));
   }
 
@@ -259,10 +259,10 @@ export class Desk {
       for (const f of fs.readdirSync(d, { withFileTypes: true })) {
         const full = path.join(d, f.name);
         if (f.isDirectory()) walk(full);
-        else if (keep(full)) out.push(path.relative(archive, full));
+        else if (keep(full)) out.push(asGamePath(path.relative(archive, full)));
       }
     };
-    walk(from ? path.join(archive, from) : archive);
+    walk(from ? onDisk(archive, from) : archive);
     return out;
   }
 
@@ -298,7 +298,7 @@ export class Desk {
 
   /** Saves an edited setup in an entry's folder at its game path. */
   async saveSetup(bridge: BridgeClient, e: Pick<DeskEntry, "id">, gamePath: string, setup: Setup): Promise<string> {
-    const out = path.join(this.archiveOf(e), gamePath);
+    const out = onDisk(this.archiveOf(e), gamePath);
     fs.mkdirSync(path.dirname(out), { recursive: true });
     await bridge.fromJson(out, { json: JSON.stringify(setupToJson(setup)) });
     return out;
@@ -310,9 +310,9 @@ export class Desk {
    * and the project's meshes keep their own look.
    */
   async meshFile(bridge: BridgeClient, e: DeskEntry): Promise<string> {
-    const f = path.join(this.archiveOf(e), e.path);
+    const f = onDisk(this.archiveOf(e), e.path);
     fs.mkdirSync(path.dirname(f), { recursive: true });
-    if (e.root) fs.copyFileSync(path.join(e.root, e.path), f);
+    if (e.root) fs.copyFileSync(onDisk(e.root, e.path), f);
     else if (!fs.existsSync(f)) await bridge.extract(e.path, f);
     return f;
   }
@@ -323,8 +323,8 @@ export class Desk {
    */
   recopy(archive: string, mesh: string): void {
     for (const e of this.entries().filter((x) => x.kind === "mesh" && x.root && sameDir(x.root, archive) && same(x.path, mesh))) {
-      const f = path.join(this.archiveOf(e), e.path);
-      if (fs.existsSync(f)) fs.copyFileSync(path.join(e.root!, e.path), f);
+      const f = onDisk(this.archiveOf(e), e.path);
+      if (fs.existsSync(f)) fs.copyFileSync(onDisk(e.root!, e.path), f);
     }
   }
 
@@ -359,7 +359,7 @@ export class Desk {
     const out: DeskEdit[] = [];
     for (const entry of entries) {
       for (const gamePath of this.edited(entry)) {
-        const setup = await readSetup(bridge, { file: path.join(this.archiveOf(entry), gamePath), gamePath });
+        const setup = await readSetup(bridge, { file: onDisk(this.archiveOf(entry), gamePath), gamePath });
         if (entry.kind === "setup") {
           out.push({ entry, gamePath, setup, target: gamePath });
           continue;
@@ -383,7 +383,7 @@ export class Desk {
     const entries = this.chosen(ids).filter((e) => e.kind === "mesh" && !isFilePath(e.path) && !sameDir(e.root, project.archive));
     const edits = await this.edits(bridge, entries, suffix);
     for (const e of entries) {
-      if (!fs.existsSync(path.join(project.archive, e.path))) continue;
+      if (!fs.existsSync(onDisk(project.archive, e.path))) continue;
       const setups: string[] = [];
       const parts: string[] = [];
       if (!e.root && e.parts?.length) {
@@ -425,7 +425,7 @@ export class Desk {
     const twice = this.duplicates(opts.ids);
     if (twice.length) throw new Error(`One variation of each file can go into a project: ${twice.map((g) => g.map(deskLabel).join(" or ")).join("; ")}.`);
     const result: DeskResult = { written: [], setups: [], added: [], kept: [], notes: [] };
-    const into = (gamePath: string) => path.join(project.archive, gamePath);
+    const into = (gamePath: string) => onDisk(project.archive, gamePath);
     const conflicts = await this.conflicts(bridge, project, suffix, opts.ids);
     const conflicted = new Set(conflicts.map((c) => c.entry));
     if (!opts.replace) {
@@ -445,14 +445,14 @@ export class Desk {
       const ownProject = sameDir(e.root, project.archive);
       const replace = opts.replace && conflicted.has(e.id);
       // A game mesh whose parts changed on the Desk comes over as the entry's copy, with the files written for its parts.
-      const changed = !e.root && e.parts?.length ? path.join(this.archiveOf(e), e.path) : undefined;
+      const changed = !e.root && e.parts?.length ? onDisk(this.archiveOf(e), e.path) : undefined;
       if (changed && !fs.existsSync(changed)) {
         result.notes.push(`${deskLabel(e)}: its changed copy is missing, so the game's mesh goes in without the parts' changes.`);
       }
       const copy = changed && fs.existsSync(changed) ? changed : undefined;
       if (!ownProject && (replace || !fs.existsSync(into(e.path)))) {
         fs.mkdirSync(path.dirname(into(e.path)), { recursive: true });
-        if (e.root) fs.copyFileSync(path.join(e.root, e.path), into(e.path));
+        if (e.root) fs.copyFileSync(onDisk(e.root, e.path), into(e.path));
         else if (copy) fs.copyFileSync(copy, into(e.path));
         else if (replace) await bridge.extract(e.path, into(e.path));
         // A game mesh not yet in the project is extracted below, unless the pointing writes it.
@@ -464,7 +464,7 @@ export class Desk {
       if (copy) {
         for (const f of this.partFiles(e)) {
           fs.mkdirSync(path.dirname(into(f)), { recursive: true });
-          fs.copyFileSync(path.join(this.archiveOf(e), f), into(f));
+          fs.copyFileSync(onDisk(this.archiveOf(e), f), into(f));
           if (!result.written.includes(f)) result.written.push(f);
         }
       }
@@ -498,7 +498,7 @@ export class Desk {
     for (const e of entries.filter((x) => !result.kept.includes(x.id))) {
       for (const f of this.files(e, (full) => isOwnSurfacePath(full))) {
         try {
-          if (await mergeOwnSurface(bridge, path.join(this.archiveOf(e), f), into(f)) && !result.written.includes(f)) result.written.push(f);
+          if (await mergeOwnSurface(bridge, onDisk(this.archiveOf(e), f), into(f)) && !result.written.includes(f)) result.written.push(f);
         } catch (err) {
           result.notes.push(`${f}: ${err instanceof Error ? err.message : String(err)}`);
         }
