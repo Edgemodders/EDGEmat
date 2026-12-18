@@ -74,7 +74,8 @@ try {
     return Math.round(sum / n);
   };
   const [main, sides] = strands.map((u) => (out[u.name]?.alphaMap ? strandMean(out[u.name]) : 255));
-  check(main < sides - 10 && main > 90 && sides < 180, `step 1: the main hair's strands ${main}, darker than the sides' ${sides} (both from the root-to-tip gradient alone)`);
+  // Since 2026-12-18 the strand position is read through the sRGB curve (strandPosition): both darker than read raw (129, 148).
+  check(main < sides - 10 && main < 110 && sides < 130, `step 1: the main hair's strands ${main}, darker than the sides' ${sides} (the root-to-tip gradient alone, the strand position through the sRGB curve)`);
   const cap = uses.find((u) => u.name === "hair_cap");
   check(!!cap?.decal && /mesh_decal_gradientmap_recolor\.mt$/i.test(cap.base) && !!out.hair_cap?.alphaMap,
     `step 1: hair_cap: base ${cap?.base || "none"}, decal ${!!cap?.decal}, alphaMap ${out.hair_cap?.alphaMap ? "yes" : "none"}`);
