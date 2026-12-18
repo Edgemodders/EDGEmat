@@ -56,6 +56,7 @@ How to keep it (the same way as [REDnode's](https://edgemodders.github.io/REDnod
 **Fixed**
 
 - Recolored graffiti in View in 3D has smooth edges up close, as in the game, not steps along the texture's pixels (#29).
+- Layered materials drawn live in View in 3D show every layer on the parts of a mesh whose texture repeats, as in the game. Before, those parts showed only the base layer: two of a dumpster's three brass hinges, and its scratches and rust there, were plain paint (#29).
 - A layer painted over a whole area is solid in View in 3D and on the setup editor's map. Before, a microblend with black specks cut holes in it, such as pale spots on a car's dark fender ([#28](https://github.com/Edgemodders/EDGEmat/issues/28)).
 - Find and View in 3D read a material a mesh keeps inside itself (its own embedded `.mi`, listed only in `preloadExternalMaterials`), as hair caps do; before, it showed with no shader and was not drawn.
 - A material that sets a glow's strength and color but no glow mask no longer glows over the whole part in View in 3D, when its shader's own mask is black (as `metal_base.remt`'s is): parked cars in REDcode's sector view were drawn glowing white. Materials whose shader has no glow mask at all, such as neon signs, still glow.

@@ -75,6 +75,10 @@ let failed = 0;
  * maps `r`, into the folder `name` under `out`. Prints the result; false when it failed.
  */
 async function drawAndCompare(name, live, r, uniforms) {
+  // Every image repeats past the UV square, as the game's do (#29: clamped masks lost every layer but the base
+  // where a mesh's UVs run past 1, on half the dumpster). The flat square below cannot show it, so it is checked here.
+  const clamped = [...Object.entries(live.arrays), ...Object.entries(live.textures ?? {})].filter(([, a]) => !a.repeat).map(([k]) => k);
+  if (clamped.length) { console.log(`  ${name}: FAIL, not repeated past the UV square: ${clamped.join(", ")}`); return false; }
   const sizes = Object.entries(live.arrays).map(([k, a]) => `${k.replace("edgemat", "")} ${a.layers.length}`).join(", ");
   const bytes = Object.values(live.arrays).reduce((s, a) => s + a.layers.reduce((t, l) => t + l.length, 0), 0) + Object.values(live.textures ?? {}).reduce((s, t) => s + t.png.length, 0);
   const page = path.join(out, name);

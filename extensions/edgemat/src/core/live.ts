@@ -258,7 +258,7 @@ export function liveMaterial(o: OpenedSetup, lib: Library | undefined, dir: stri
   const read = (f: string) => new Uint8Array(fs.readFileSync(f));
   const arrays: LiveMaterial["arrays"] = {};
   for (const [name, a] of Object.entries(p.arrays)) arrays[name] = { layers: a.files.map(read), colour: a.colour, repeat: a.repeat };
-  const textures = p.global ? { edgematGlobal: { png: read(p.global), colour: false, repeat: false } } : undefined;
+  const textures = p.global ? { edgematGlobal: { png: read(p.global), colour: false, repeat: true } } : undefined;
   return { material: { version: LiveVersion, glsl: p.glsl, arrays, textures, uniforms: p.uniforms }, shape: p.shape };
 }
 
@@ -279,7 +279,9 @@ function plan(o: OpenedSetup, lib: Library | undefined, dir: string, global?: st
   const arrays: Record<string, { files: string[]; colour: boolean; repeat: boolean }> = {};
   const moved = {} as Record<keyof Gathered["arrays"], number[]>;
   const spec: [keyof Gathered["arrays"], string, boolean, boolean][] = [
-    ["masks", "edgematMasks", false, false],
+    // Masks repeat past the UV square as the game's do: half the dumpster's UVs run past 1, and clamped they
+    // read the mask's edge, so every layer but the base vanished there (#29, its hinges).
+    ["masks", "edgematMasks", false, true],
     ["color", "edgematColor", true, true],
     ["rough", "edgematRough", false, true],
     ["metal", "edgematMetal", false, true],
