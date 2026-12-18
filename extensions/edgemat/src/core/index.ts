@@ -5,12 +5,12 @@ export { BridgeClient, type BridgeOptions } from "./bridgeClient";
 export { findGames, isGameFolder } from "./gameFinder";
 export { defaultCacheDir, resolveBridge, resolveGame, vscodeUserSettings, type BridgeChoice, type GameChoice, type OtherTools, type SettingsReader } from "./config";
 export {
-  buildLibrary, byCategory, gameKey, isCurrent, jsonValue, libraryFile, loadLibrary, searchMicroblends, searchTemplates, templatesFrom, thumbnailFile,
+  addOwnTemplate, buildLibrary, byCategory, findTemplate, gameKey, isCurrent, isOwnTemplate, jsonValue, libraryFile, loadLibrary, parseTemplate, searchMicroblends, searchTemplates, templatesByPath, templatesFrom, thumbnailFile,
   LibraryVersion, PresetKinds, type Library, type Microblend, type Progress, type Template,
 } from "./library";
 export { colorDistance, fromLab, isBright, parseColor, plainColorName, swatchHex, toLab, toLch, type Lab, type Rgb } from "./colors";
 export {
-  describeSurface, findSurface, flatTextureValue, nearestColors, plainBumps, plainContrast, plainMetal, plainRoughness,
+  describeSurface, findSurface, flatTextureValue, nearestColors, shownColor, plainBumps, plainContrast, plainMetal, plainRoughness,
   type ColorInfo, type PresetInfo, type SurfaceInfo, type TextureInfo,
 } from "./surface";
 export { imageFile, textureImage, wholeTexture } from "./images";
@@ -24,6 +24,7 @@ export { loadMicroblends, readMicroblend, type MicroblendMask } from "./microble
 export { bakeColor, bakeNormal, bakeShine, BakeSize, isFlatNormal, loadSurfaceTextures } from "./bake";
 export { projectMaterialFiles, ProjectFileKinds, type ProjectFile, type ProjectFileKind } from "./projectFiles";
 export { gamePathInProject, inOwnArchive, openSetup, readSetup, withSetup, type OpenedSetup, type SetupSource } from "./openSetup";
+export { addSurfaceColor, CloseColor, isOwnSurfacePath, mergeOwnSurface, ownSurfacePath, presetFor, readOwnTemplates, type NewColorResult } from "./newColor";
 export { addToInventory, hairGradientEnd, IrisSizeAdd, isEye, isEyeShadow, isFilePath, isHair, isIrisGradient, isSkin, itemMaterials, itemsWearing, loadItems, meshMaterials, namedMaterials, searchItems, type HairStop, type ItemEntry, type ItemLook, type ItemMaterials, type MaterialUse, type MeshLook, type WornBy } from "./find";
 export { Desk, deskLabel, deskProjectName, type DeskConflict, type DeskEntry, type DeskResult } from "./desk";
 export { bakeDecal, bakeHair, cutoutMap, eyeShadowAlpha, hairGradientAt, irisColor, skinTone, glowColor, glowIntensity, renderMaterials, viewerGlow, ViewerGlowMost, viewerNormal, zoomIris, type RenderedMaterial, type RenderOptions, type RenderRequest } from "./render";

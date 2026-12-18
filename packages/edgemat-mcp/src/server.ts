@@ -18,7 +18,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { z } from "zod";
 import {
-  addToInventory, applyLayerEdit, BridgeClient, buildLibrary, defaultCacheDir, Desk, deskLabel, describeSurface, findSurface, gamePathInProject, isGameFile, itemMaterials, itemsWearing, loadItems, meshesToPoint, meshesUsing, meshMaterials, newPathFor, openSetup, patchFromWords, projectAt,
+  addSurfaceColor, CloseColor, findTemplate, addToInventory, applyLayerEdit, BridgeClient, buildLibrary, defaultCacheDir, Desk, deskLabel, describeSurface, findSurface, gamePathInProject, isGameFile, itemMaterials, itemsWearing, loadItems, meshesToPoint, meshesUsing, meshMaterials, newPathFor, openSetup, patchFromWords, projectAt,
   saveToProject, searchItems, isCurrent, isGameFolder, loadLibrary, loadMicroblends, nearestColors, parseColor, plainColorName, resolveBridge, resolveGame, searchMicroblends, searchTemplates, suffixFor, vscodeUserSettings, withSetup,
   applyMaterial, materialsFromModel, applyPatterns, applyRecipe, describeLook, RestyleBrief, generateTexture, envKey, imageAsPng, keysBridgeExe, KeysBridge, McpKeyCaller, type KeyService, makeMaterial, materialSlug, texturePrompt, Services,
   bridgeOver, loadReshape, readPng, reshapeBack, reshapeChange, reshapeFit, reshapeModel, reshapeViews, resize, Tripo, writePng,
@@ -287,6 +287,12 @@ const LayerEditSchema = z.object({
   layer: z.number().int().min(0).describe("The layer's index, as mat_describe lists it (0 is the base)"),
   surface: z.string().optional().describe("A new surface: a game path, a template name, or words that fit one surface. Its presets reset to the new surface's defaults unless given too"),
   color: z.string().optional().describe("A color preset name, or a color as words ('dark red'), #rrggbb or 'r g b': the surface's closest preset is used, and how close it is comes back in notes"),
+  newColor: z
+    .boolean()
+    .optional()
+    .describe(
+      "With color: when the surface has nothing close (notes say 'clearly different'), copy the surface into the project (or the Desk entry) with this exact color added, and point the layer at the copy, keeping its grain, finish and wear. Needs project or save 'desk'; not with preview",
+    ),
   roughness: z.string().optional().describe("A roughness preset name, or words from its plain description ('glossy', 'matte')"),
   roughnessContrast: z.string().optional(),
   metal: z.string().optional().describe("A metal preset name, or words ('not metal', 'fully metal')"),
@@ -337,7 +343,32 @@ server.registerTool(
       let edited = o.setup;
       const notes: string[] = [];
       for (const e of edits) {
-        const { layer, ...words } = e;
+        const { layer, newColor, ...words } = e;
+        if (newColor && words.color !== undefined) {
+          // New colors: the layer's surface (or the one asked for) copied with the exact color, when it has nothing close.
+          if (preview) return failure(new Error("newColor writes a copy of the surface into the project or the Desk: run it without preview."));
+          const archive =
+            save === "desk" ? (source.gamePath ? desk.archiveOf(entry ?? desk.open("setup", source.gamePath).entry) : undefined)
+            : project ? projectAt(project)?.archive : undefined;
+          if (!archive) return failure(new Error("newColor needs somewhere to write the surface's copy: pass project, or save 'desk' for a setup with a game path."));
+          const surface = words.surface !== undefined ? patchFromWords(edited, layer, { surface: words.surface }, lib).patch.material : edited.layers[layer]?.material;
+          const t = surface ? findTemplate(lib, surface) : undefined;
+          const target = parseColor(words.color);
+          const info = t && describeSurface(t);
+          const exact = info?.colors.find((c) => c.name.toLowerCase() === words.color!.trim().toLowerCase());
+          const near = info && target && !exact ? nearestColors(info, target, 1)[0] : undefined;
+          if (t && target && !exact && (!near || near.distance > CloseColor)) {
+            const made = await addSurfaceColor(b, lib, cacheDir, archive, t.path, words.color);
+            notes.push(...made.notes.map((n) => `Layer ${layer}: ${n}`));
+            const r = applyLayerEdit(edited, layer, { material: made.surface, colorScale: made.name }, lib);
+            edited = r.setup;
+            notes.push(...r.notes.map((n) => `Layer ${layer}: ${n}`));
+            delete words.color;
+            delete words.surface;
+          } else if (near) {
+            notes.push(`Layer ${layer}: ${t!.title} has ${near.plain} (${near.name}) close enough to "${words.color}" (distance ${near.distance}), so no new color was made.`);
+          }
+        }
         const w = patchFromWords(edited, layer, words, lib);
         const r = applyLayerEdit(edited, layer, w.patch, lib);
         edited = r.setup;

@@ -11,7 +11,7 @@ import { applyMaterial, restoreMaterial } from "./apply";
 import type { BridgeClient } from "./bridgeClient";
 import { applyLayerEdit, DefaultMicroblend, patchFromWords, setupToJson, type LayerWords } from "./edit";
 import { namedMaterials } from "./find";
-import { gameKey, jsonValue, type Library, type Template } from "./library";
+import { findTemplate, gameKey, jsonValue, type Library, type Template } from "./library";
 import { localMaterial, readJson, writeJson } from "./project";
 import { layerDefault, LayerFields, parseSetup, type Setup, type SetupLayer } from "./setup";
 import { primitives, readGlb } from "./glb";
@@ -161,8 +161,8 @@ async function wearOf(bridge: BridgeClient, lib: Library | undefined, archive: s
       try {
         const s = parseSetup((await readJson(bridge, archive, setup)).json);
         const l = s.layers[0];
-        const titleOf = (p: string) => lib?.templates.find((x) => lower(x.path) === lower(p))?.title ?? stemWords(p);
-        const t = lib?.templates.find((x) => lower(x.path) === lower(l.material));
+        const titleOf = (p: string) => findTemplate(lib, p)?.title ?? stemWords(p);
+        const t = findTemplate(lib, l.material);
         const c = t ? describeSurface(t).colors.find((x) => x.name === l.colorScale) : undefined;
         const plain = `${titleOf(l.material)}${c ? `, ${c.plain}` : ""}`;
         if (s.layers.length > 1) {
@@ -257,7 +257,7 @@ export async function useSurface(bridge: BridgeClient, lib: Library, archive: st
   notes.push(...said.map((n) => n.replace(/^Layer 0: /, "")));
   const edit = applyLayerEdit(setup, 0, patch, lib);
   setup = edit.setup;
-  const t = lib.templates.find((x) => lower(x.path) === lower(setup.layers[0].material));
+  const t = findTemplate(lib, setup.layers[0].material);
   // Without a color named: the surface's own default (applyLayerEdit set it).
   let tile = choice.tile;
   if (tile === undefined) {

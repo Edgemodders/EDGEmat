@@ -6,7 +6,7 @@ import * as vscode from "vscode";
 import type { EDGEmatApi, MaterialsChange } from "./api";
 import * as path from "node:path";
 import * as fs from "node:fs";
-import { addToInventory, backToModel, BridgeClient, buildLibrary, defaultCacheDir, Desk, deskLabel, deskProjectName, findGames, gamePathInProject, isCurrent, isFilePath, isGameFolder, layerPart, loadLibrary, meshDecal, partsOf, projectAt, liveUniforms, materialsFromModel, renderMaterials, resolveBridge, resolveGame, suffixFor, useGameMaterial, useSurface, type DeskConflict, type GameChoice, type Library, type OpenedSetup, type Project } from "./core";
+import { addToInventory, backToModel, BridgeClient, buildLibrary, defaultCacheDir, Desk, deskLabel, deskProjectName, findGames, findTemplate, gamePathInProject, isCurrent, isFilePath, isGameFolder, layerPart, loadLibrary, meshDecal, partsOf, projectAt, liveUniforms, materialsFromModel, renderMaterials, resolveBridge, resolveGame, suffixFor, useGameMaterial, useSurface, type DeskConflict, type GameChoice, type Library, type OpenedSetup, type Project } from "./core";
 import { registerPartCommands } from "./partCommands";
 import { DeskView } from "./deskView";
 import { ProjectView } from "./projectView";
@@ -501,7 +501,7 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
     library,
     log,
     openSurface: (p) => {
-      const template = library()?.templates.find((t) => t.path.toLowerCase() === p.toLowerCase());
+      const template = findTemplate(library(), p);
       if (template) void pages.show({ kind: "surface", template });
       else void vscode.window.showInformationMessage(`EDGEmat: ${p} is not in Game Materials: a custom or missing surface.`);
     },

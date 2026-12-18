@@ -10,6 +10,7 @@ import type { BridgeClient } from "./bridgeClient";
 import { templatesFrom, type Library } from "./library";
 import { compositeSetup, CutVersion, loadMaskSet, maskSetsBeside, rankMaskSets, type MaskSet, type MaskSource } from "./masks";
 import { loadMicroblends, readMicroblend } from "./microblend";
+import { readOwnTemplates } from "./newColor";
 import { meshesUsing, projectArchive } from "./project";
 import { describeSetup, parseSetup, type Setup, type SetupInfo } from "./setup";
 
@@ -98,6 +99,9 @@ export function inOwnArchive(source: SetupSource, mask: string): string {
  */
 export async function openSetup(bridge: BridgeClient | undefined, lib: Library | undefined, dir: string, source: SetupSource, mask?: string): Promise<OpenedSetup> {
   const setup = await readSetup(bridge, source);
+  // Surfaces the project has its own copy of (New colors): read first, so their colors are known.
+  const archive = "file" in source ? projectArchive(source.file) : undefined;
+  if (archive && bridge) await readOwnTemplates(bridge, archive, setup.layers.map((l) => l.material));
   // Without the library (edgemat-core on its own): the templates this setup's layers use, read from the game.
   const templates = !lib && bridge ? await templatesFrom(bridge, setup.layers.map((l) => l.material)) : undefined;
   lib ??= templates;

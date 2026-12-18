@@ -17,7 +17,7 @@
 
 import * as fs from "node:fs";
 import { isFlatNormal, levelPreset, normalStrength, surfaceTextureFile, Uncovered } from "./bake";
-import type { Library, Template } from "./library";
+import { templatesByPath, type Library, type Template } from "./library";
 import { CutSoftness } from "./masks";
 import { microblendLive, readMicroblend } from "./microblend";
 import type { OpenedSetup } from "./openSetup";
@@ -103,7 +103,7 @@ function gather(o: OpenedSetup, lib: Library | undefined, dir: string): Gathered
   const { masks, setup, info } = o;
   if (!masks) return undefined;
   lib ??= o.templates;
-  const byPath = new Map((lib?.templates ?? []).map((t) => [t.path.toLowerCase(), t]));
+  const byPath = templatesByPath(lib);
   const arrays = { masks: new ArrayOf(), color: new ArrayOf(), rough: new ArrayOf(), metal: new ArrayOf(), normal: new ArrayOf(), micro: new ArrayOf() };
   const surface = (into: ArrayOf, texture: string | undefined) => {
     if (!texture) return -1;

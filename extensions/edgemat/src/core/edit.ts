@@ -3,7 +3,7 @@
 // the setup written as WolvenKit JSON in the current shape, keeping every field it does not edit.
 
 import { parseColor } from "./colors";
-import { PresetKinds, searchMicroblends, type Library, type PresetKind, type Template } from "./library";
+import { findTemplate, PresetKinds, searchMicroblends, type Library, type PresetKind, type Template } from "./library";
 import { LayerFields, PathFields, type Setup, type SetupLayer } from "./setup";
 import { describeSurface, findSurface, nearestColors, type PresetInfo } from "./surface";
 
@@ -46,8 +46,7 @@ export const DefaultMicroblend = "base\\surfaces\\microblends\\default.xbm";
 const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 
 export function templateOf(lib: Library | undefined, p: string): Template | undefined {
-  const k = p.toLowerCase();
-  return lib?.templates.find((t) => t.path.toLowerCase() === k);
+  return findTemplate(lib, p);
 }
 
 export function presetNames(t: Template, kind: PresetKind): string[] {
@@ -82,7 +81,9 @@ export function applyLayerEdit(setup: Setup, index: number, patch: LayerPatch, l
     }
   }
 
-  if (patch.material !== undefined && layer.material.toLowerCase() !== was.material.toLowerCase()) {
+  // A surface and its copy with new colors (New colors, `...\edgemat\<file>`) are the same surface: the presets stay.
+  const surfaceKey = (p: string) => p.replace(/\//g, "\\").replace(/\\edgemat\\([^\\]+)$/i, "\\$1").toLowerCase();
+  if (patch.material !== undefined && surfaceKey(layer.material) !== surfaceKey(was.material)) {
     if (!/\.mltemplate$/i.test(layer.material)) throw new Error(`A surface is an .mltemplate file, not ${layer.material || "nothing"}.`);
     const t = templateOf(lib, layer.material);
     if (lib && !t) notes.push(`${layer.material} is not in Game Materials (a custom or missing surface), so the layer's presets were kept.`);

@@ -146,6 +146,34 @@ export function parseTemplate(gamePath: string, json: Json): Template {
   };
 }
 
+/**
+ * Surfaces read from a project, not the game: a game surface copied with a color added (design, "New
+ * colors"). By lower-case game path. openSetup adds those a setup uses; addSurfaceColor adds the one it
+ * writes. Per process: two projects with a copy at the same path share the entry the last one read.
+ */
+const ownTemplates = new Map<string, Template>();
+
+/** A surface from a project, so lookups by path (findTemplate, templatesByPath) find it. */
+export function addOwnTemplate(t: Template): void {
+  ownTemplates.set(t.path.toLowerCase(), t);
+}
+
+/** Whether a surface at this game path was read from a project. */
+export const isOwnTemplate = (p: string) => ownTemplates.has(p.toLowerCase());
+
+/** The surface at a game path: a project's own first, then the game's in the library. */
+export function findTemplate(lib: Library | undefined, p: string): Template | undefined {
+  const k = p.toLowerCase();
+  return ownTemplates.get(k) ?? lib?.templates.find((t) => t.path.toLowerCase() === k);
+}
+
+/** Every surface by lower-case game path: the library's, with the projects' own over them. */
+export function templatesByPath(lib: Library | undefined): Map<string, Template> {
+  const m = new Map<string, Template>((lib?.templates ?? []).map((t) => [t.path.toLowerCase(), t]));
+  for (const [k, t] of ownTemplates) m.set(k, t);
+  return m;
+}
+
 const templatesRead = new Map<string, Promise<Template | undefined>>();
 
 /**

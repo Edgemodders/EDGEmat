@@ -66,6 +66,7 @@ Last updated 2026-10-26.
 | [Hair in the 3D view](#hair-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main (4ffac3e or later) | M5 step 4 (hair) | 2026-12-10 (scripted) | **Partly run** (EDGEweb by script on 5642c8f): HV1 to HV3 as expected (strands with gaps, the cap a decal); the scalp covered the hair from the front and below, fixed on REDcode's side (#50, its main 37e5956). HV2 again on REDcode 37e5956 as expected (hair all round; harder strand edges from the cut). **HV4 failed** (owner, 2026-12-15: all grey, near black in the game), fixed the same day (`hairGradientEnd`) for the main hair; the temples' grey still runs too far back (EDGEweb, 2026-12-15 night). Left: the [hair check](#hair-check) in the game, its fix, then HV4 again |
 | [The menu on a plain part](#the-menu-on-a-plain-part) | By hand, Ctrl+F5, with REDcode, no game | Before 0.4.0 (owner's ask) | 2026-12-16 | **Passed, by script** (EDGEweb, on 0f4fabf: all 7 steps). Wording changed after it, from what read oddly: the Find menu says to put the mesh on the Desk first, and the rows' second lines are shorter |
 | [Cover check](#cover-check) | From `npm run cover-check` | #28, before 0.4.0 | 2026-12-16 | **Passed** (Claude, outside the game, all 3 steps). The Avenger's look: CC3 |
+| [New color check](#new-color-check) | From `npm run new-color-check` | New colors (M6), after 0.4.0 (branch `next`) | 2026-12-18 | **Passed** (Claude, outside the game, all 5 steps). In the game: "New colors in the game" |
 | [Hair check](#hair-check) | From `npm run hair-check`, then in the game | HV4's fix, before 0.4.0 | 2026-12-16 | **Built, not run in the game yet** (Claude: the files read back right, packed) |
 | [Skin view check](#skin-view-check) | From `npm run skin-view-check` | M5 step 4 (skin) | 2026-12-12 | **Passed** (Claude, outside the game, all 3 steps, with the multiply and senna between pale and dark) |
 | [Skin in the 3D view](#skin-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main | M5 step 4 (skin) | 2026-12-15 | **Passed**: SK1 to SK3 by EDGEweb's script (SK2 on its rerun after the senna fix, 093232b); SK4 the owner, beside Takemura in the game: "The skin tone matches, but it does look waxy in REDcode" (the waxy look is the game's soft light through skin, not drawn: M5 step 3) |
@@ -1308,6 +1309,20 @@ Set-up: copy `E:\Modding\Cyberpunk 2077\Projects\EDGEmat_PropParts` to a scratch
 |---|---|
 | 2026-12-17 night, EDGEweb by script, `edgemat-main-7f7a06d.vsix`, REDcode b68046b, REDbridge 0.24.0 | **PM6 and PM7 again, for the new wording: as written.** The Desk's menu: "In a color you pick. Then a click opens its setup."; Find's box: "No layers, so no setup to open. For a game surface or material, put the mesh on the Desk first.", with New Material Here alone |
 | 2026-12-16 night, EDGEweb by script, `edgemat-main-0f4fabf.vsix`, REDcode b68046b, REDbridge 0.24.0 | **All 7 as expected.** The original project untouched. Read oddly, changed since: PM7's box did not say why two rows were missing; a second line was cut off in a 600 px menu; **Back to the Model's Texture** had no second line. Left as they are: the project keeps the part's `.mi` and `.mlsetup` after Back to the Model's Texture (its setup's tab stays open too), and Escape does not stop the first search for the game's materials (under 15 s, once per game version) |
+
+### New color check
+
+Added 2026-12-18 (design, "New colors"; M6's first step, on branch `next`): a color no surface has, as one more row in a copy of the surface. `npm run build` in `extensions\edgemat`, then `npm run new-color-check` (`--keep` leaves its scratch project and prints where).
+
+1. `presetFor`: mid grey on a mid-grey surface gives 0.214 (mid grey in linear light over 2 × 0.5); white on a very dark surface is not reached and is clamped to 2.
+2. `addSurfaceColor` on the dumpster's painted iron (`iron_cast_painted_01_300.mltemplate`, nearest to beige a grey at 0.163) with "beige": the copy at `...\iron_cast_painted\edgemat\iron_cast_painted_01_300.mltemplate` holds the game's colors and one more, `edgemat_d8c8a0`; asked again, nothing is written.
+3. The dumpster's setup with layer 0 (its green paint) on the copy and the new color, saved into the scratch project with the mesh pointed at it, opened again: the color is known (no "draws it white" warning), named from the picked color, and layer 0's finish and bumps are as before.
+4. View in 3D's bake of that mesh: where layer 0 shows alone, the mean color is within 0.08 of the beige picked.
+5. A second copy (another project, "tan") merged into the first (`mergeOwnSurface`, as adding the Desk to a project does): both colors there.
+
+| Run | Result |
+|---|---|
+| 2026-12-18, Claude, dev PC, game 2.51, branch `next` | **Passed**, all 5 steps. Step 2: 905 colors (the game's 904), `edgemat_d8c8a0` = 0.688 0.586 0.349. Step 4: 44,950 mask pixels, mean #d8c8a0, 0 apart. Step 5: 906 colors. Smoke, unit tests, the live check and the MCP annotations check pass |
 
 ### Cover check
 

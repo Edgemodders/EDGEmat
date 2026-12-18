@@ -804,6 +804,7 @@
     "hair-view-check": "node scripts/hair-view-check.mjs",
     "skin-view-check": "node scripts/skin-view-check.mjs",
     "eye-view-check": "node scripts/eye-view-check.mjs",
+    "new-color-check": "node scripts/new-color-check.mjs",
     "check:wiki": "node scripts/wiki-check.mjs"
   },
   "dependencies": {

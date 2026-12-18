@@ -9,6 +9,7 @@ import * as path from "node:path";
 import type { BridgeClient } from "./bridgeClient";
 import { setupToJson } from "./edit";
 import { jsonValue } from "./library";
+import { isOwnSurfacePath, mergeOwnSurface } from "./newColor";
 import type { Setup } from "./setup";
 
 type Json = Record<string, any>;
@@ -196,6 +197,8 @@ export interface SaveRequest {
   meshes?: string[];
   /** For a copy of an .mi that names the setup: ...\x.mi becomes ...\x_<suffix>.mi beside the new setup. */
   suffix?: string;
+  /** The source\archive folder the setup was edited in (a Desk entry's, another project's): surface copies with new colors there come along. */
+  surfacesFrom?: string;
 }
 
 export interface SaveResult {
@@ -220,6 +223,16 @@ export async function saveToProject(bridge: BridgeClient, req: SaveRequest): Pro
   const result: SaveResult = { written: [], meshes: [], notes: [] };
   await writeJson(bridge, req.archive, target, setupToJson(req.setup));
   result.written.push(target);
+  // Surfaces copied with a new color (New colors) the setup uses: brought over, or said missing (the game would draw those layers white).
+  for (const s of new Set(req.setup.layers.map((l) => l.material).filter(isOwnSurfacePath))) {
+    const there = path.join(req.archive, s);
+    const from = req.surfacesFrom && !same(req.surfacesFrom, req.archive) ? path.join(req.surfacesFrom, s) : undefined;
+    if (from && fs.existsSync(from)) {
+      if (await mergeOwnSurface(bridge, from, there)) result.written.push(s);
+    } else if (!fs.existsSync(there)) {
+      result.notes.push(`${s}, a surface with a new color, is not in the project, so the game draws its layers white: add the color again in this project.`);
+    }
+  }
 
   const from = req.from;
   if (!from || same(from, target) || !req.meshes?.length) return result;

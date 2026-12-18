@@ -10,7 +10,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import {
-  addToInventory, applyLayerEdit, Desk, deskLabel, describeSurface, gamePathInProject, inOwnArchive, isGameFile, itemsWearing, loadMicroblends, meshesToPoint, meshesUsing, newPathFor, openSetup, projectArchive, readMicroblend, sameSetup, saveToProject, setupToJson, suffixFor, withSetup,
+  addToInventory, applyLayerEdit, Desk, deskLabel, describeSurface, findTemplate, gamePathInProject, inOwnArchive, isGameFile, itemsWearing, loadMicroblends, meshesToPoint, meshesUsing, newPathFor, openSetup, projectArchive, readMicroblend, sameSetup, saveToProject, setupToJson, suffixFor, withSetup,
   type BridgeClient, type LayerPatch, type Library, type MeshSearch, type OpenedSetup, type Project, type Setup, type SetupSource, type WornBy,
 } from "./core";
 import type { SetupPageData, SurfaceChoices } from "./webview/setup";
@@ -599,7 +599,7 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
     }
 
     const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `EDGEmat: saving into ${project.name}` }, () =>
-      saveToProject(bridge, { setup: doc.setup!, archive: project.archive, target, from: gamePath, meshes, suffix }),
+      saveToProject(bridge, { setup: doc.setup!, archive: project.archive, target, from: gamePath, meshes, suffix, surfacesFrom: this.surfacesArchive(doc) }),
     );
     doc.saved = doc.setup;
     doc.savedTo = target;
@@ -656,6 +656,12 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
     return pick?.detail;
   }
 
+  /** The source\archive folder a document's own files live in: its Desk entry's, or its project's. Surfaces with new colors are written there. */
+  private surfacesArchive(doc: SetupDocument): string | undefined {
+    if (doc.deskId && this.host.desk.get(doc.deskId)) return this.host.desk.archiveOf({ id: doc.deskId });
+    return "file" in doc.source ? projectArchive(doc.source.file) : undefined;
+  }
+
   private title(doc: SetupDocument): string {
     return path.basename(doc.uri.path).replace(/\.mlsetup(\.json)?$/i, "");
   }
@@ -695,7 +701,7 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
     // Each surface in use, with the presets a layer can pick from it.
     const surfaces: Record<string, SurfaceChoices> = {};
     for (const l of o.info.layers) {
-      const t = l.surface.found ? lib?.templates.find((x) => x.path.toLowerCase() === l.surface.path.toLowerCase()) : undefined;
+      const t = l.surface.found ? findTemplate(lib, l.surface.path) : undefined;
       if (!t || surfaces[l.surface.path]) continue;
       const s = describeSurface(t);
       const presets = (list: typeof s.roughness) => list.map((p) => ({ name: p.name, plain: p.plain, raw: p.raw, isDefault: p.isDefault }));
