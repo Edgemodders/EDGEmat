@@ -126,25 +126,12 @@ From 0.3.0, the first preview (0.2.0 was never released). `.github/workflows/rel
 
    | Change | EDGEweb pages |
    |---|---|
-   | Game materials on a game mesh on the Desk: Use a Game Surface, Use a Game Material, Back to the Game's Material; Add to Project carries the changed mesh | `desk.md`, `settings.md` (the new command), `assistants.md` (`mat_apply`/`mat_parts` `desk_id`) |
-   | The Project view (after the Desk): the open project's meshes, setups, materials and mask sets; a click opens each in EDGEmat; Reveal in File Explorer and Copy Path on every row | `index.md` (the side bar's views), `desk.md`, a new page or section for the view; the shared Project view rows if EDGEweb keeps one |
-   | Mesh decal materials (#23, for EDGEfab's decals): from a game decal or a PNG with see-through; MCP `mat_mesh_decal` | `assistants.md` (`mat_mesh_decal`), the page on game materials on a prop's parts (a line on decals and EDGEfab) |
-   | Connect Claude Code finds `claude` outside the Windows PATH | `assistants.md`, `troubleshooting.md` |
-   | Messages start with EDGEmat: and offer Reveal in REDcode (#15) | `desk.md` |
-   | Shine in View in 3D: roughness and metal with the colors, the setup editor's unsaved edits included (needs REDcode 0.10.15 or later) | `view-in-3d.md`, `setup-editor.md` |
-   | View in 3D opens on the look clicked, with a REDcode that has `openMesh` (REDcode #38); older REDcodes keep the status-bar hint | `view-in-3d.md`, `desk.md` |
-   | Bumps in View in 3D: folds, seams and a fabric's weave as relief (each layer's Bumps preset over the garment's folds; a textured material's own normal map) | `view-in-3d.md`, `setup-editor.md` |
-   | Layer edges smooth in View in 3D and on the setup map (masks stored small); Remove on the Desk asks about unsaved setups and closes their tabs | `view-in-3d.md`, `setup-editor.md`, `desk.md` |
-   | Open in EDGEmat shows in Game Assets only on a mesh, setup or surface (REDcode 0.10.5 or later) | `desk.md`, `troubleshooting.md` |
-   | The color filter shows the closest colors when none is named so (a road has greys only); `gray` finds `grey` (#20) | `setup-editor.md`, `troubleshooting.md` |
-   | Glass and glow in View in 3D (REDcode 0.10.18 or later): glowing parts glow and stay lit in the dark, glass is see-through; repeated Roughness labels show their range | `view-in-3d.md`, `setup-editor.md` |
-   | Layered materials drawn live in View in 3D (a REDcode with #43): sharp up close, and number edits in the setup editor show as you make them; neon signs glow in their own color | `view-in-3d.md`, `setup-editor.md` |
-   | Connect an Assistant's **Reveal the server file** is **Reveal in File Explorer** (#21; the screenshot's alt text too) | `assistants.md` |
-   | Layers on a prop's part as a new look (#22, EDGEfab's weathering): the look on the Desk, View in 3D, the setup editor; `mat_layer_part`, `mat_parts`' appearances | `desk.md`, `assistants.md` |
-   | Car paint's clear coat, decals as their shapes, hair as strands and skin tones in View in 3D (REDcode #46, #48, #50 with REDcode's next release) | `view-in-3d.md` ("What you see") |
-   | `layerPart` `keep` (#25): a game prop's layered part keeps its own layers under the new ones; `mat_layer_part` `keep` | `assistants.md`, `desk.md` (a prop's parts) |
-   | The MCP tools carry annotations (#24): Codex runs reads without asking | `assistants.md` |
-   | A book button on each view and editor tab opens its wiki page; **EDGEmat: Open the Wiki** (#26). The Project view's button opens the front page until the wiki has a Project view section | `settings.md` (commands, buttons), a Project view section somewhere (then `src/wikiPages.ts` and `npm run check:wiki`) |
+   | New colors: **New Color...** beside a layer's swatches, `mat_edit` `newColor`; the surface copied into the project or Desk entry (`<surface folder>\edgemat\`), carried by Add to Project and Save to Project | `setup-editor.md`, `assistants.md` (`mat_edit`), `desk.md` (Add to Project carries the copies) |
+   | Compose a Material: on a part on the Desk (right-click, or a plain part's click menu), a base and layers with coverage words, wear placed by microblends; `mat_compose` | `desk.md` (a prop's parts), `assistants.md` (`mat_compose`), perhaps a tutorial ("a weathered beige frame") |
+   | #29: recolored graffiti with smooth edges; live drawing shows every layer where a mesh's texture repeats (hinges, rust) | `view-in-3d.md` ("What you see", "Not yet") |
+   | Linux, first stage (#27; only if the next release ships a Linux build, the owner's word) | `install.md`, `troubleshooting.md` |
+   | The Project view's book button opens `desk.html#the-project-view` (since 2026-12-19) | `settings.md` (its line "Project opens EDGEmat's front page for now") |
+   | Screenshots out of date since 0.4.0's wiki (EDGEweb's report): `edgemat/index-overview.png` and `install-first-start.png` (no Project view), `assistants-connect.png` (Reveal the server file), `view-in-3d-sneakers.png` and `view-in-3d-jacket.png` (no shine or bumps; also on `platform.html`) | the owner's or EDGEweb's screenshot run |
 
 **When a release run stops partway** (0.3.2, 2026-11-13: the VS Code Marketplace step failed on an expired `VSCE_PAT`, so npm never ran): do not run Release again, which stops at "already released". Fix the cause (renew the token in the organisation's secrets), then **Actions** › **Finish a release** › **Run workflow** with the version and what is missing (`gh workflow run finish-release.yml --ref main -f version=<version> -f marketplace=true -f npm=true`). It works from the tag: the Marketplace gets the GitHub release's VSIX, and npm the MCP server and the core built from the tag, skipping a package already at that version. `VSCE_PAT` is an Azure DevOps personal access token with the **Marketplace › Manage** scope for **All accessible organizations**; they expire, at most a year after they are made.
 

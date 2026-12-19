@@ -4,12 +4,12 @@
 
 /**
  * Each view's wiki page, by the end of its view id (`edgemat.<view>`); each has a command `edgemat.wiki.<view>` in
- * package.json, shown on that view's title bar. The Project view has no page yet (the wiki follows releases, and
- * it ships in 0.4.0): EDGEmat's front page until it has one.
+ * package.json, shown on that view's title bar. The Project view's section is on the Desk's page (since the wiki
+ * followed 0.4.0, as EDGEhack and EDGEwave keep theirs).
  */
 export const WikiPages: Record<string, string> = {
   desk: "edgemat/desk.html",
-  project: "edgemat/index.html",
+  project: "edgemat/desk.html#the-project-view",
   library: "edgemat/game-materials.html",
   find: "edgemat/find.html",
 };
