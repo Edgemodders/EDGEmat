@@ -25,7 +25,7 @@ export { bakeColor, bakeNormal, bakeShine, BakeSize, isFlatNormal, loadSurfaceTe
 export { projectMaterialFiles, ProjectFileKinds, type ProjectFile, type ProjectFileKind } from "./projectFiles";
 export { gamePathInProject, inOwnArchive, openSetup, readSetup, withSetup, type OpenedSetup, type SetupSource } from "./openSetup";
 export { composeMaterial, coverageShare, coveredShare, maskForShare, type ComposeLayer, type ComposeRequest, type ComposeResult, type ComposedLayer } from "./compose";
-export { addSurfaceColor, CloseColor, isOwnSurfacePath, mergeOwnSurface, ownSurfacePath, presetFor, readOwnTemplates, type NewColorResult } from "./newColor";
+export { addSurfaceColor, CloseColor, colorOrNew, isOwnSurfacePath, mergeOwnSurface, ownSurfacePath, presetFor, readOwnTemplates, type NewColorResult } from "./newColor";
 export { addToInventory, IrisSizeAdd, isEye, isEyeShadow, isFilePath, isHair, isIrisGradient, isSkin, itemMaterials, itemsWearing, loadItems, meshMaterials, namedMaterials, searchItems, type HairStop, type ItemEntry, type ItemLook, type ItemMaterials, type MaterialUse, type MeshLook, type WornBy } from "./find";
 export { Desk, deskLabel, deskProjectName, type DeskConflict, type DeskEntry, type DeskResult } from "./desk";
 export { bakeDecal, bakeHair, strandPosition, hairTuning, setHairTuning, cutoutMap, eyeShadowAlpha, hairGradientAt, irisColor, skinTone, glowColor, glowIntensity, renderMaterials, viewerGlow, ViewerGlowMost, viewerNormal, zoomIris, type RenderedMaterial, type RenderOptions, type RenderRequest } from "./render";
@@ -45,7 +45,7 @@ export {
   type ReshapeChange, type ReshapeFit, type ReshapeMesh, type ReshapeModel, type ReshapeViews, type ViewName,
 } from "./reshape";
 export {
-  AnyMask, backToGame, backToModel, deskPartFolder, dropPartFiles, gameMaterials, layeredEntryName, layeredMaterialJson, layerPart, materialOf, loadGameMaterials, materialFit, MostLayers, partFolder, partsOf, propRecord, searchGameMaterials, useGameMaterial, useSurface, SurfaceRepeat,
+  AnyMask, backToGame, backToModel, deskPartFolder, dropPartFiles, gameMaterials, layeredEntryName, layeredFileName, layeredMaterialJson, layerPart, materialOf, loadGameMaterials, materialFit, MostLayers, partFolder, partsOf, propRecord, searchGameMaterials, useGameMaterial, useSurface, SurfaceRepeat,
   type GameMaterial, type GameMaterialList, type LayerPartRequest, type LayerPartResult, type MaterialFit, type Part, type PartLayer, type PartResult, type PartWear, type PropRecord, type SurfaceChoice,
 } from "./parts";
 export { atlasFrame, decalMaterialJson, isMeshDecalShader, materialChain, MeshDecal, meshDecal, meshDecalFor, MeshDecalShaders, textureSize, type MeshDecalRequest, type MeshDecalResult } from "./decal";

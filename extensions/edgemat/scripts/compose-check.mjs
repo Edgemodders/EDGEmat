@@ -6,7 +6,9 @@
 // .mlmask is made, each layer's cut lets through about the share asked, the beige copy is written. 3. The setup
 // opens with that mask, and each upper layer's share of the part is about what was asked (less where the
 // layers above take it). 4. View in 3D's bake of the new appearance: warm and light where the base shows, not
-// flat. 5. A partial coverage with no microblend is refused with a plain message.
+// flat. 5. A partial coverage with no microblend is refused with a plain message. Without --project: 6. the same
+// recipe on the part itself (onPart), twice, adds no look and no entry. 7. useSurface with newColor puts the exact
+// color on a copy of the surface, and takes the composed mask away. 8. A name and onPart together, or neither: refused.
 // Run `npm run build` first. Steps: docs/testing.md, "Compose check".
 //
 //   node scripts/compose-check.mjs [--project <folder>]   (--project: into that project, packed, for the game)
@@ -113,6 +115,32 @@ try {
     fs.mkdirSync(packed, { recursive: true });
     const p = await bridge.pack(archive, packed, path.basename(projectArg));
     console.log(`     packed ${p.files} files into ${p.archive}`);
+  } else {
+    // 6. On the part itself (onPart), twice: the part's own entry, no look and no entry added, the mask beside it.
+    const meshRoot = async () => JSON.parse((await bridge.fileToJson(path.join(archive, mesh))).json).Data.RootChunk;
+    const counts = (m) => `${m.appearances.length} looks, ${m.materialEntries.length} entries`;
+    const before = counts(await meshRoot());
+    const { appearance: _, ...recipe } = req;
+    await core.composeMaterial(bridge, lib, dir, archive, raw, { ...recipe, onPart: true });
+    const on = await core.composeMaterial(bridge, lib, dir, archive, raw, { ...recipe, onPart: true });
+    const part = async () => (await core.partsOf(bridge, lib, archive, mesh)).parts.find((p) => p.name === body);
+    const worn = await part();
+    const exists = (f) => fs.existsSync(path.join(archive, f));
+    check(on.materialEntry === body && on.appearance === undefined && counts(await meshRoot()) === before && worn.wears.kind === "layers" && worn.wears.layers.length === 2 && worn.wears.mask === on.mask && exists(on.mask),
+      `6 on the part itself, twice: ${body} wears ${worn.wears.plain}; ${counts(await meshRoot())} (${before} before); mask ${path.win32.basename(on.mask)}`);
+
+    // 7. A surface in a color it lacks (useSurface's newColor): the exact color on a copy, the composed mask gone.
+    const iron = req.base.surface;
+    const made = await core.useSurface(bridge, lib, archive, mesh, body, { surface: iron, color: "beige", newColor: true }, undefined, dir);
+    const own = await part();
+    const closest = await core.useSurface(bridge, lib, archive, mesh, body, { surface: iron, color: "beige" }, undefined, dir);
+    check(own.wears.kind === "surface" && own.wears.color === "edgemat_d8c8a0" && made.written.includes(core.ownSurfacePath(iron)) && !exists(on.mask) && closest.color !== "edgemat_d8c8a0" && closest.surface.path === iron,
+      `7 ${path.win32.basename(iron, ".mltemplate")} in beige: newColor wears ${own.wears.color}, without it ${closest.color}; the composed mask ${exists(on.mask) ? "left behind!" : "gone"}`);
+
+    // 8. Refused before any file is written: neither a name nor onPart, or both.
+    const said = async (more) => core.composeMaterial(bridge, lib, dir, archive, raw, { ...recipe, ...more }).then(() => "accepted!", (e) => e.message);
+    const [none, both] = [await said({}), await said({ onPart: true, appearance: "x" })];
+    check(/Name the new appearance/.test(none) && /not both/.test(both), `8 refused: "${none}"; "${both.slice(0, 60)}..."`);
   }
 } catch (e) {
   check(false, `stopped: ${e.stack ?? e}`);

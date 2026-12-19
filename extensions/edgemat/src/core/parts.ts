@@ -9,9 +9,11 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { applyMaterial, restoreMaterial } from "./apply";
 import type { BridgeClient } from "./bridgeClient";
+import { defaultCacheDir } from "./config";
 import { applyLayerEdit, DefaultMicroblend, patchFromWords, setupToJson, type LayerWords } from "./edit";
 import { namedMaterials } from "./find";
 import { findTemplate, gameKey, jsonValue, type Library, type Template } from "./library";
+import { colorOrNew } from "./newColor";
 import { asGamePath, localMaterial, onDisk, readJson, writeJson } from "./project";
 import { layerDefault, LayerFields, parseSetup, type Setup, type SetupLayer } from "./setup";
 import { primitives, readGlb } from "./glb";
@@ -189,6 +191,11 @@ export interface SurfaceChoice {
   surface: string;
   /** A color preset's name, or words ("dark red", #rrggbb): the surface's closest. Default: the surface's own. */
   color?: string;
+  /**
+   * With a color the surface has nothing close to: add it to a copy of the surface in the project (New colors),
+   * instead of taking the closest. Default false. A composed or layered part (compose.ts) has its own choice.
+   */
+  newColor?: boolean;
   /** How many times the surface repeats across the part's UV square. Default: from the part's size (SurfaceRepeat). */
   tile?: number;
   roughness?: string;
@@ -247,12 +254,21 @@ export function layeredMaterialJson(setup: string, mask: string = AnyMask): Json
  * A game surface on one part: a one-layer setup and its .mi, written to `<mesh folder>\materials\<part>`
  * (the same files each time, so a part has one), and the part's entry pointed at the .mi. The setup is an
  * ordinary one: the setup editor opens it for the color, tiling and the rest. `folder`: where the files go
- * (deskPartFolder for a game mesh on the Desk).
+ * (deskPartFolder for a game mesh on the Desk). `dir`: EDGEmat's cache, for a new color's surface texture.
  */
-export async function useSurface(bridge: BridgeClient, lib: Library, archive: string, mesh: string, material: string, choice: SurfaceChoice, folder = partFolder(mesh)): Promise<PartResult> {
+export async function useSurface(bridge: BridgeClient, lib: Library, archive: string, mesh: string, material: string, choice: SurfaceChoice, folder = partFolder(mesh), dir = defaultCacheDir()): Promise<PartResult> {
   const notes: string[] = [];
   const words: LayerWords = { surface: choice.surface, color: choice.color, roughness: choice.roughness, metal: choice.metal, bumps: choice.bumps, microblend: choice.microblend };
   let setup = oneLayer();
+  let copy: string | undefined;
+  if (choice.newColor && choice.color) {
+    const surface = patchFromWords(setup, 0, { surface: choice.surface }, lib).patch.material ?? choice.surface;
+    const c = await colorOrNew(bridge, lib, dir, archive, surface, choice.color);
+    words.surface = c.surface;
+    words.color = c.color;
+    copy = c.added?.surface;
+    notes.push(...c.notes);
+  }
   const { patch, notes: said } = patchFromWords(setup, 0, words, lib);
   notes.push(...said.map((n) => n.replace(/^Layer 0: /, "")));
   const edit = applyLayerEdit(setup, 0, patch, lib);
@@ -270,7 +286,9 @@ export async function useSurface(bridge: BridgeClient, lib: Library, archive: st
   const setupPath = `${base}.mlsetup`, mi = `${base}.mi`;
   await writeJson(bridge, archive, setupPath, setupToJson(setup));
   await writeJson(bridge, archive, mi, layeredMaterialJson(setupPath));
-  const written = [setupPath, mi];
+  // A composed material the part wore before (composeMaterial's onPart) left its mask here: nothing names it now.
+  fs.rmSync(onDisk(archive, `${base}.mlmask`), { force: true });
+  const written = [setupPath, mi, ...(copy ? [copy] : [])];
   for (const f of await applyMaterial(bridge, archive, mesh, material, mi)) if (!written.includes(f)) written.push(f);
   return { written, mi, setup: setupPath, surface: t, color: setup.layers[0].colorScale, tile, notes };
 }
@@ -325,8 +343,14 @@ export interface LayerPartRequest {
   part: string;
   /** The appearance to copy. Default: the mesh's first. */
   from?: string;
-  /** The new appearance's name. Calling again with the same name replaces it. */
-  appearance: string;
+  /** The new appearance's name. Calling again with the same name replaces it. Not with onPart. */
+  appearance?: string;
+  /**
+   * The layers on the part's own entry, in every appearance that uses it, in place of a new appearance: what
+   * useSurface does with one surface (EDGEfab's game material on a part). Again replaces it. Not with `keep`:
+   * a second call would stack the layers on the first's.
+   */
+  onPart?: boolean;
   /** Layer 0, under everything. Default: the game surface the part wears now (useSurface's one-layer setup). */
   base?: PartLayer;
   /** Layer 1 and up, in the mask's order: layers[i] shows where the mask's layer i + 1 is white. */
@@ -348,9 +372,10 @@ export interface LayerPartResult {
   written: string[];
   setup: string;
   mi: string;
-  /** The new material entry, used only by the new appearance. */
+  /** The new material entry, used only by the new appearance; with onPart, the part's own. */
   materialEntry: string;
-  appearance: string;
+  /** The new appearance; left out with onPart. */
+  appearance?: string;
   /** With keep: how many of the part's own layers were kept (N), and the mask set they came with. */
   kept?: number;
   keptMask?: string;
@@ -363,6 +388,9 @@ export const MostLayers = 20;
 /** The material entry layerPart makes for a part's appearance. */
 export const layeredEntryName = (part: string, appearance: string) => `${part}_${slug(appearance)}`;
 
+/** The name of layerPart's files, without an ending: one per appearance, or the part's own (onPart, as useSurface's). */
+export const layeredFileName = (part: string, appearance?: string) => (appearance ? `${slug(part)}__${slug(appearance)}` : slug(part));
+
 const cname = (s: string) => ({ $type: "CName", $storage: "string", $value: s });
 const appearanceName = (a: Json) => String(jsonValue((a.Data ?? a).name) ?? "");
 
@@ -372,11 +400,16 @@ const appearanceName = (a: Json) => String(jsonValue((a.Data ?? a).name) ?? "");
  * material entry pointing at the .mi; and an appearance copied from `from` with the part's submeshes on the
  * new entry. Every other appearance and entry stays as it was. The same appearance name again replaces it.
  * A layer's tiling defaults to the base's, so every layer has the same scale on the part.
+ *
+ * With `onPart` the layers go on the part's own entry instead, in every appearance that uses it: the setup and
+ * .mi at `folder\<part>`, where useSurface puts a one-layer one, so a part has one material at a time.
  */
 export async function layerPart(bridge: BridgeClient, lib: Library, archive: string, req: LayerPartRequest, folder = partFolder(req.mesh)): Promise<LayerPartResult> {
   const { mesh, part } = req;
-  const appearance = req.appearance?.trim();
-  if (!appearance) throw new Error("Name the new appearance.");
+  const appearance = req.appearance?.trim() ?? "";
+  if (req.onPart && (appearance || req.from)) throw new Error("Give onPart or a new appearance, not both: onPart changes the part in every appearance that uses it.");
+  if (req.onPart && req.keep) throw new Error("keep needs a new appearance: on the part itself, a second call would stack its layers on the first's.");
+  if (!req.onPart && !appearance) throw new Error("Name the new appearance, or pass onPart to change the part itself.");
   if (!req.layers?.length) throw new Error("Give at least one layer over the base.");
   if (req.keep && req.base) throw new Error("Give keep or base, not both: keep keeps the part's own layers under the new ones, base starts from one surface.");
   if (!req.keep && req.layers.length + 1 > MostLayers) throw new Error(`A setup takes at most ${MostLayers} layers; this asks for ${req.layers.length + 1}.`);
@@ -401,7 +434,7 @@ export async function layerPart(bridge: BridgeClient, lib: Library, archive: str
   if (!from) throw new Error(req.from ? `${mesh} has no appearance ${req.from}. It has: ${apps.map(appearanceName).join(", ")}.` : `${mesh} has no appearance to copy.`);
   if (appearanceName(from).toLowerCase() === appearance.toLowerCase()) throw new Error(`The new appearance needs a name of its own: ${appearance} is the one it is copied from.`);
   const chunks: Json[] = (from.Data ?? from).chunkMaterials ?? [];
-  if (!chunks.some((c) => String(jsonValue(c)).toLowerCase() === part.toLowerCase())) throw new Error(`${appearanceName(from)} does not use ${part} on any submesh.`);
+  if (!req.onPart && !chunks.some((c) => String(jsonValue(c)).toLowerCase() === part.toLowerCase())) throw new Error(`${appearanceName(from)} does not use ${part} on any submesh.`);
 
   // Layer 0: the base named, else the surface the part wears now.
   let setup: Setup;
@@ -446,10 +479,14 @@ export async function layerPart(bridge: BridgeClient, lib: Library, archive: str
     put(first + i, { ...l, tile: l.tile ?? baseTile });
   }
 
-  const base = `${folder}\\${slug(part)}__${slug(appearance)}`;
+  const base = `${folder}\\${layeredFileName(part, req.onPart ? undefined : appearance)}`;
   const setupPath = `${base}.mlsetup`, mi = `${base}.mi`;
   await writeJson(bridge, archive, setupPath, setupToJson(setup));
   await writeJson(bridge, archive, mi, layeredMaterialJson(setupPath, mask));
+  if (req.onPart) {
+    const written = [...new Set([setupPath, mi, ...(await applyMaterial(bridge, archive, mesh, part, mi))])];
+    return { written, setup: setupPath, mi, materialEntry: part, notes };
+  }
 
   // The new entry: an external material, so the mesh's local material buffer is left as it is.
   const entryName = layeredEntryName(part, appearance);
@@ -570,12 +607,12 @@ export async function backToGame(bridge: BridgeClient, archive: string, mesh: st
 }
 
 /**
- * Deletes the surface files EDGEmat wrote for a material in `folder` (its setup and .mi), when the material
+ * Deletes the surface files EDGEmat wrote for a material in `folder` (its setup, .mi and mask), when the material
  * no longer wears them (a game material or the game's own went on). Answers the game paths deleted.
  */
 export function dropPartFiles(archive: string, material: string, folder: string): string[] {
   const out: string[] = [];
-  for (const ext of [".mi", ".mlsetup"]) {
+  for (const ext of [".mi", ".mlsetup", ".mlmask"]) {
     const rel = `${folder}\\${slug(material)}${ext}`;
     const f = onDisk(archive, rel);
     if (fs.existsSync(f)) {

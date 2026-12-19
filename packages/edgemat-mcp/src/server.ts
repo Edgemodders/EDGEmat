@@ -812,7 +812,8 @@ server.registerTool(
       targets: z.array(TargetSchema).min(1),
       mi: z.string().optional(),
       surface: z.string().optional().describe("A game surface: its path, name or words ('car paint metallic', 'concrete')"),
-      color: z.string().optional().describe("With surface: a color preset name or words ('dark red', #rrggbb); default the surface's own"),
+      color: z.string().optional().describe("With surface: a color preset name or words ('dark red', #rrggbb), the surface's closest preset; default the surface's own"),
+      newColor: z.boolean().optional().describe("With color: when the surface has nothing close, add this exact color to a copy of the surface (in the project or Desk entry) instead of taking the closest"),
       tile: z.number().min(0.01).max(1000).optional().describe("With surface: repeats across the UV square"),
       roughness: z.string().optional(),
       metal: z.string().optional(),
@@ -823,7 +824,7 @@ server.registerTool(
       force: z.boolean().default(false).describe("With mi: use a game material even when it does not suit any shape"),
     },
   },
-  async ({ project, desk_id, targets, mi, surface, color, tile, roughness, metal, bumps, microblend, model, game, force }) => {
+  async ({ project, desk_id, targets, mi, surface, color, newColor, tile, roughness, metal, bumps, microblend, model, game, force }) => {
     try {
       const chosen = [mi !== undefined, surface !== undefined, !!model, !!game].filter(Boolean).length;
       if (chosen !== 1) throw new Error("Give one of mi, surface, model: true or game: true.");
@@ -842,7 +843,7 @@ server.registerTool(
       };
       for (const t of targets) {
         if (surface !== undefined) {
-          const r = await useSurface(b, await library(), p.archive, t.mesh, t.material, { surface, color, tile, roughness, metal, bumps, microblend }, onDesk ? deskPartFolder(t.mesh) : undefined);
+          const r = await useSurface(b, await library(), p.archive, t.mesh, t.material, { surface, color, newColor, tile, roughness, metal, bumps, microblend }, onDesk ? deskPartFolder(t.mesh) : undefined, cacheDir);
           add(r.written);
           done.push({ ...t, surface: r.surface?.path, color: r.color, tile: r.tile, setup: r.setup, mi: r.mi, notes: r.notes.length ? r.notes : undefined });
         } else if (model) {
@@ -942,8 +943,8 @@ server.registerTool(
   {
     annotations: Annotations.local,
     description:
-      "Composes a whole layered material for a prop's part from a recipe, as a new appearance (design, 'Compose a material'): a base surface and color, then layers of wear, rust, dirt or paint, each with a coverage in words. " +
-      "No painted mask is needed: each layer's mask is one flat value for the whole part, chosen so its microblend lets through the share asked ('light wear' about 15%, 'patches' 30%), as the game cuts a layer where its mask and microblend add up past 1 (measured on clothing; on a composed prop unverified in the game). A partial layer therefore needs a microblend. " +
+      "Composes a whole layered material for a prop's part from a recipe, as a new appearance, or on the part itself with onPart: true (every appearance that uses the part wears it; again replaces it; mat_apply puts something else back on): a base surface and color, then layers of wear, rust, dirt or paint, each with a coverage in words. " +
+      "No painted mask is needed: each layer's mask is one flat value for the whole part, chosen so its microblend lets through the share asked ('light wear' about 15%, 'patches' 30%), as the game cuts a layer where its mask and microblend add up past 1 (seen on a composed prop in the game; dirt came out lighter there than in View in 3D). A partial layer therefore needs a microblend. " +
       "A color no surface has close (beige on painted metal) is added to a copy of the surface in the project (New colors), unless newColors is false. " +
       "Plan the recipe from the words or a picture: game surfaces first (mat_templates; mat_colors for a surface's colors), wear as a surface plus a microblend (mat_microblends), and say where the result falls short. " +
       "Writes the masks (.mlmask, through the project's source\\raw), the setup, its .mi, a material entry and the appearance copied from `from`; mat_layer_part's rules apply. desk_id in place of project: a game mesh on the Desk. " +
@@ -953,28 +954,29 @@ server.registerTool(
       desk_id: z.string().optional().describe("A game mesh's Desk entry (mat_desk list), in place of project"),
       mesh: z.string().describe("The mesh's game path"),
       part: z.string().describe("The material entry the part uses now (mat_parts)"),
-      appearance: z.string().describe("The new appearance's name, such as crate_beige_weathered"),
+      appearance: z.string().optional().describe("The new appearance's name, such as crate_beige_weathered; or onPart"),
+      onPart: z.boolean().optional().describe("Compose on the part itself, in place of a new appearance"),
       from: z.string().optional().describe("The appearance to copy; default the mesh's first"),
       base: PartLayerSchema.describe("Layer 0, over the whole part: a surface and its color"),
       layers: z.array(ComposeLayerSchema).min(1).max(19).describe("The layers over the base, bottom first"),
       newColors: z.boolean().optional().describe("Add a color no surface has close to a copy of the surface; default true"),
     },
   },
-  async ({ project, desk_id, mesh, part, appearance, from, base, layers, newColors }) => {
+  async ({ project, desk_id, mesh, part, appearance, onPart, from, base, layers, newColors }) => {
     try {
       const b = await getBridge();
       const p = await partPlace(project, desk_id, b);
       if (p.entry && p.entry.path.toLowerCase() !== mesh.toLowerCase()) throw new Error(`Desk entry ${p.entry.id} is ${p.entry.path}, not ${mesh}.`);
       const raw = path.join(path.dirname(p.archive), "raw");
-      const r = await composeMaterial(b, await library(), cacheDir, p.archive, raw, { mesh, part, appearance, from, base, layers, newColors }, p.entry ? deskPartFolder(mesh) : undefined);
+      const r = await composeMaterial(b, await library(), cacheDir, p.archive, raw, { mesh, part, appearance, onPart, from, base, layers, newColors }, p.entry ? deskPartFolder(mesh) : undefined);
       if (p.entry) desk.markPart(p.entry.id, r.materialEntry, true);
       return text({
         saved: { ...(p.entry ? { desk: p.entry.id } : {}), where: p.where, appearance: r.appearance, materialEntry: r.materialEntry, setup: r.setup, mi: r.mi, mask: r.mask, files: r.written },
         layers: r.layerList.map((l) => ({ layer: l.index, surface: l.surface, color: l.color, asked: `${Math.round(l.asked * 100)}%`, covers: `${Math.round(l.covers * 100)}%`, microblend: l.microblend })),
         notes: r.notes.length ? r.notes : undefined,
         next: p.entry
-          ? "It changed on the Desk only: mat_desk to_project with this id puts the changed mesh and its files in a project. View in 3D shows the new appearance."
-          : "View it in REDcode's 3D view on the new appearance; adjust a layer with mat_edit on the setup. Pack the project and install it (REDcode: Pack and Play) to see it in the game.",
+          ? "It changed on the Desk only: mat_desk to_project with this id puts the changed mesh and its files in a project. View in 3D shows it."
+          : "View it in REDcode's 3D view (on the new appearance, when one was made); adjust a layer with mat_edit on the setup. Pack the project and install it (REDcode: Pack and Play) to see it in the game.",
       });
     } catch (e) {
       return failure(e);

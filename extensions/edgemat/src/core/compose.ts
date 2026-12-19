@@ -10,15 +10,13 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { PNG } from "pngjs";
 import type { BridgeClient } from "./bridgeClient";
-import { parseColor } from "./colors";
 import { DefaultMicroblend, patchFromWords } from "./edit";
-import { findTemplate, searchMicroblends, type Library } from "./library";
+import { searchMicroblends, type Library } from "./library";
 import { microblendCover } from "./masks";
 import { loadMicroblends, readMicroblend, type MicroblendMask } from "./microblend";
-import { addSurfaceColor, CloseColor } from "./newColor";
-import { layerPart, oneLayer, partFolder, slug, type LayerPartResult, type PartLayer } from "./parts";
+import { colorOrNew } from "./newColor";
+import { layeredFileName, layerPart, oneLayer, partFolder, type LayerPartResult, type PartLayer } from "./parts";
 import { onDisk } from "./project";
-import { describeSurface, nearestColors } from "./surface";
 
 export interface ComposeLayer extends PartLayer {
   /**
@@ -34,8 +32,10 @@ export interface ComposeRequest {
   mesh: string;
   /** The material entry the part uses now (partsOf names them). */
   part: string;
-  /** The new appearance's name; the same name again replaces it. */
-  appearance: string;
+  /** The new appearance's name; the same name again replaces it. Not with onPart. */
+  appearance?: string;
+  /** Compose on the part itself, in every appearance that uses it, in place of a new appearance (layerPart's onPart). */
+  onPart?: boolean;
   /** The appearance to copy. Default: the mesh's first. */
   from?: string;
   /** Layer 0, over the whole part. */
@@ -128,13 +128,16 @@ function microblendPath(lib: Library | undefined, q: string | undefined): string
 }
 
 /**
- * Composes a part's material from a recipe, as a new appearance: colors no surface has made first (New
+ * Composes a part's material from a recipe, as a new appearance (or on the part itself, `onPart`): colors no surface has made first (New
  * colors), a flat mask per layer written as an .mlmask beside the setup (through `raw`, the project's
  * source\raw folder), then layerPart.
  */
 export async function composeMaterial(bridge: BridgeClient, lib: Library, dir: string, archive: string, raw: string, req: ComposeRequest, folder = partFolder(req.mesh)): Promise<ComposeResult> {
   if (!req.base?.surface) throw new Error("Give the base: the surface under everything.");
   if (!req.layers?.length) throw new Error("Give at least one layer over the base (for one surface alone, use mat_apply's surface).");
+  // Before any file is written; layerPart refuses the same.
+  if (!req.onPart && !req.appearance?.trim()) throw new Error("Name the new appearance, or pass onPart to change the part itself.");
+  if (req.onPart && (req.appearance?.trim() || req.from)) throw new Error("Give onPart or a new appearance, not both: onPart changes the part in every appearance that uses it.");
   const notes: string[] = [];
   const newColors = req.newColors !== false;
   const all: (PartLayer & { coverage?: string | number })[] = [req.base, ...req.layers];
@@ -143,21 +146,11 @@ export async function composeMaterial(bridge: BridgeClient, lib: Library, dir: s
   const resolved: (PartLayer & { coverage?: string | number })[] = [];
   for (const [i, l] of all.entries()) {
     const surface = patchFromWords(oneLayer(), 0, { surface: l.surface }, lib).patch.material ?? l.surface;
-    let out = { ...l, surface };
-    const t = findTemplate(lib, surface);
-    const target = l.color ? parseColor(l.color) : undefined;
-    if (newColors && t && target && l.color) {
-      const info = describeSurface(t);
-      const named = info.colors.some((c) => c.name.toLowerCase() === l.color!.trim().toLowerCase());
-      const near = named ? undefined : nearestColors(info, target, 1)[0];
-      if (!named && (!near || near.distance > CloseColor)) {
-        const made = await addSurfaceColor(bridge, lib, dir, archive, surface, l.color);
-        out = { ...out, surface: made.surface, color: made.name };
-        notes.push(`Layer ${i}: ${t.title} has nothing close to ${l.color}${near ? ` (nearest ${near.plain}, ${near.distance} apart)` : ""}, so the color was added to a copy of it: ${made.surface}.`);
-        if (!made.reached) notes.push(`Layer ${i}: ${t.title} is too dark to reach ${l.color} in full.`);
-      }
-    }
-    resolved.push(out);
+    if (newColors && l.color) {
+      const c = await colorOrNew(bridge, lib, dir, archive, surface, l.color);
+      notes.push(...c.notes.map((n) => `Layer ${i}: ${n}`));
+      resolved.push({ ...l, surface: c.surface, color: c.color });
+    } else resolved.push({ ...l, surface });
   }
 
   // The flat mask values: layer 0 whole; each layer above at the value its microblend lets the share through.
@@ -183,7 +176,7 @@ export async function composeMaterial(bridge: BridgeClient, lib: Library, dir: s
   }
 
   // The mask set: one flat PNG per layer in source\raw, listed in a .masklist, imported as the .mlmask.
-  const name = `${slug(req.part)}__${slug(req.appearance)}`;
+  const name = layeredFileName(req.part, req.onPart ? undefined : req.appearance);
   const mask = `${folder}\\${name}.mlmask`;
   const rawFolder = onDisk(raw, folder);
   const layerDir = path.join(rawFolder, `${name}_layers`);
@@ -204,7 +197,7 @@ export async function composeMaterial(bridge: BridgeClient, lib: Library, dir: s
   await bridge.importFile(list, raw, archive, false);
   if (!fs.existsSync(onDisk(archive, mask))) throw new Error(`REDbridge did not make the mask set ${mask} from ${list}.`);
 
-  const r = await layerPart(bridge, lib, archive, { mesh: req.mesh, part: req.part, appearance: req.appearance, from: req.from, base: resolved[0], layers: resolved.slice(1), mask }, folder);
+  const r = await layerPart(bridge, lib, archive, { mesh: req.mesh, part: req.part, appearance: req.appearance, onPart: req.onPart, from: req.from, base: resolved[0], layers: resolved.slice(1), mask }, folder);
   const copies = resolved.map((l) => l.surface).filter((s) => /\\edgemat\\[^\\]+\.mltemplate$/i.test(s) && fs.existsSync(onDisk(archive, s)));
   return { ...r, written: [...new Set([mask, ...r.written, ...copies])], mask, layerList, notes: [...notes, ...r.notes] };
 }

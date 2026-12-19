@@ -126,8 +126,8 @@ From 0.3.0, the first preview (0.2.0 was never released). `.github/workflows/rel
 
    | Change | EDGEweb pages |
    |---|---|
-   | New colors: **New Color...** beside a layer's swatches, `mat_edit` `newColor`; the surface copied into the project or Desk entry (`<surface folder>\edgemat\`), carried by Add to Project and Save to Project | `setup-editor.md`, `assistants.md` (`mat_edit`), `desk.md` (Add to Project carries the copies) |
-   | Compose a Material: on a part on the Desk (right-click, or a plain part's click menu), a base and layers with coverage words, wear placed by microblends; `mat_compose` | `desk.md` (a prop's parts), `assistants.md` (`mat_compose`), perhaps a tutorial ("a weathered beige frame") |
+   | New colors: **New Color...** beside a layer's swatches and in **Use a Game Surface...**, `mat_edit` and `mat_apply` `newColor`; the surface copied into the project or Desk entry (`<surface folder>\edgemat\`), carried by Add to Project and Save to Project | `setup-editor.md`, `assistants.md` (`mat_edit`), `desk.md` (Add to Project carries the copies) |
+   | Compose a Material: on a part on the Desk (right-click, or a plain part's click menu), a base and layers with coverage words, wear placed by microblends, on the part itself or as a new look; `mat_compose` | `desk.md` (a prop's parts), `assistants.md` (`mat_compose`), perhaps a tutorial ("a weathered beige frame") |
    | #29: recolored graffiti with smooth edges; live drawing shows every layer where a mesh's texture repeats (hinges, rust) | `view-in-3d.md` ("What you see", "Not yet") |
    | Linux, first stage (#27; only if the next release ships a Linux build, the owner's word) | `install.md`, `troubleshooting.md` |
    | The Project view's book button opens `desk.html#the-project-view` (since 2026-12-19) | `settings.md` (its line "Project opens EDGEmat's front page for now") |
