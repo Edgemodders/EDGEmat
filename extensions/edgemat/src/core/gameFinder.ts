@@ -1,4 +1,5 @@
-// Copied from REDcode (MIT), extensions/redcode/src/gameFinder.ts at commit 9f54c80, unchanged below this header.
+// Copied from REDcode (MIT), extensions/redcode/src/gameFinder.ts at commit 9f54c80. One change since: Steam's
+// libraries on Linux (native and Flatpak Steam; EDGEmat #27), which REDcode plans on its own Linux branch (REDcode #54).
 // EDGEmat keeps a copy until the EDGE tools share it as a package (design, "Open questions").
 
 // Finds Cyberpunk 2077 installs on this machine, for a first run with redcode.gamePath empty: Steam
@@ -8,6 +9,7 @@
 
 import { execFile } from "node:child_process";
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
 
 /** A folder is the game when it has bin\x64\Cyberpunk2077.exe. */
@@ -29,7 +31,14 @@ export async function findGames(): Promise<FoundGame[]> {
     const full = path.resolve(dir);
     if (!found.some((f) => f.path.toLowerCase() === full.toLowerCase())) found.push({ path: full, source });
   };
-  if (process.platform !== "win32") return found;
+  if (process.platform !== "win32") {
+    // Linux: the game under Proton, in a Steam library. Flatpak Steam first (the owner's laptop: Pop!_OS, Flatpak
+    // Steam), then a native Steam's two usual homes. Unverified on a Linux machine.
+    const home = os.homedir();
+    const steams = [path.join(home, ".var", "app", "com.valvesoftware.Steam", ".local", "share", "Steam"), path.join(home, ".local", "share", "Steam"), path.join(home, ".steam", "steam")];
+    for (const steam of steams.filter((s) => fs.existsSync(s))) for (const library of steamLibraries(steam)) add(path.join(library, "steamapps", "common", "Cyberpunk 2077"), "Steam");
+    return found;
+  }
 
   // Steam: the install from the registry, then each library it lists.
   const steam = (await regValue("HKCU\\Software\\Valve\\Steam", "SteamPath")) ?? (await regValue("HKLM\\SOFTWARE\\WOW6432Node\\Valve\\Steam", "InstallPath"));

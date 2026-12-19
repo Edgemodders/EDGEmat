@@ -336,7 +336,7 @@ function render(d: Extract<SetupPageData, { kind: "setup" }>): void {
         const target = parseColor(text);
         if (target) {
           const closest = s.colors.map((c) => ({ c, d: colorDistance(c.rgb, target) })).sort((a, b) => a.d - b.d).slice(0, 24).map((x) => x.c);
-          grid.replaceChildren(el("div", { class: "note" }, `None is ${text}; the closest of this surface's colors first. Use Change... for a surface with more colors.`), ...closest.map(swatch));
+          grid.replaceChildren(el("div", { class: "note" }, `None is ${text}; the closest of this surface's colors first. New Color... adds ${text} to this surface; Change... picks a surface with more colors.`), ...closest.map(swatch));
           return;
         }
         const kinds = [...new Set(s.colors.map((c) => c.plain))];
@@ -345,7 +345,8 @@ function render(d: Extract<SetupPageData, { kind: "setup" }>): void {
       };
       filter.oninput = () => { state.colorFilter = filter.value; save(); paint(); };
       paint();
-      colorPick = el("div", { class: "colorpick" }, filter, el("span", { class: "note" }, ` ${s.colors.length} colors on this surface`), grid);
+      const newColor = button("New Color...", () => vscode.postMessage({ type: "newColor", index: i, text: filter.value.trim() }), "small", "A color this surface does not offer: EDGEmat adds it to a copy of the surface in your project or Desk entry, keeping its grain, finish and wear");
+      colorPick = el("div", { class: "colorpick" }, filter, el("span", { class: "note" }, ` ${s.colors.length} colors on this surface `), newColor, grid);
     }
 
     return el("div", { class: "details" },

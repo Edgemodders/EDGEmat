@@ -9,6 +9,7 @@ import * as path from "node:path";
 import { PNG } from "pngjs";
 import type { BridgeClient } from "./bridgeClient";
 import type { MicroblendMask } from "./microblend";
+import { onDisk } from "./project";
 import { writeThumbnail } from "./thumbnail";
 
 export const MaskSize = 512;
@@ -83,7 +84,7 @@ export async function loadMaskSet(bridge: BridgeClient, dir: string, source: Mas
     const files: string[] = [];
     for (const { w, i } of pngs) {
       const f = `${i}.png`;
-      writeThumbnail(path.isAbsolute(w) ? w : path.join(raw, w), path.join(out, f), MaskSize, "relief", "none");
+      writeThumbnail(path.isAbsolute(w) ? w : onDisk(raw, w), path.join(out, f), MaskSize, "relief", "none");
       smoothBlocks(path.join(out, f));
       files.push(f);
     }

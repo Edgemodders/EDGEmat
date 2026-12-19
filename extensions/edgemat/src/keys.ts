@@ -224,7 +224,7 @@ export class Keys {
     }
     if (!own.length) return;
     const exe = keysBridgeExe(this.settings, [vscode.extensions.getExtension(REDcodeId)?.extensionPath].filter((d): d is string => !!d));
-    if (!exe) return this.log("Keys: the keys in EDGEmat's secret storage stay there: REDbridge.exe was not found");
+    if (!exe) return this.log("Keys: the keys in EDGEmat's secret storage stay there: REDbridge was not found");
     const bridge = new KeysBridge(exe);
     const moved: string[] = [];
     const kept: string[] = [];

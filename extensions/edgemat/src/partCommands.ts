@@ -8,7 +8,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
-import { AnyMask, backToGame, backToModel, deskPartFolder, describeSurface, dropPartFiles, gameMaterials, materialFit, searchGameMaterials, useGameMaterial, useSurface, type BridgeClient, type Desk, type GameMaterialList, type Library, type PartResult, type Template } from "./core";
+import { AnyMask, backToGame, backToModel, composeMaterial, deskPartFolder, describeSurface, dropPartFiles, gameMaterials, materialFit, onDisk, parseColor, searchGameMaterials, useGameMaterial, useSurface, type BridgeClient, type ComposeLayer, type Desk, type GameMaterialList, type Library, type PartResult, type Template } from "./core";
 import { FindView } from "./findView";
 
 export interface PartHost {
@@ -110,7 +110,7 @@ export function registerPartCommands(host: PartHost): vscode.Disposable[] {
     // Back to the game's material on the Desk is no change any more (the EDGEweb run of 2026-11-27 found it said so).
     const next = !part.onDesk ? "Pack the project to see it in the game." : changed ? "It changed on the Desk: + on the Desk line puts the mesh in a project." : "On this Desk entry it is as the game made it again.";
     // In a project, Reveal in REDcode shows the part's new .mi, else the mesh (#15).
-    const shown = [r.mi, part.mesh].map((f) => path.join(part.archive, f)).find((f) => fs.existsSync(f));
+    const shown = [r.mi, part.mesh].map((f) => onDisk(part.archive, f)).find((f) => fs.existsSync(f));
     const reveal = !part.onDesk && shown && host.canReveal?.() ? host.reveal : undefined;
     const pick = await vscode.window.showInformationMessage(`EDGEmat: ${part.material} now wears ${what}.${tile} ${next}`, ...(r.setup ? ["Open Setup"] : []), ...(reveal ? ["Reveal in REDcode"] : []));
     if (pick === "Reveal in REDcode" && reveal && shown) await reveal(shown);
@@ -204,6 +204,109 @@ export function registerPartCommands(host: PartHost): vscode.Disposable[] {
     }
   }
 
+  /**
+   * Compose a Material...: a whole layered material for the part, as a new look, from plain pickers (the core's
+   * composeMaterial; mat_compose for assistants). A base surface and color (a color it lacks made with New
+   * colors), then layers, each a surface, a color, a coverage and, short of all, a microblend that places it.
+   */
+  async function composeHere(node: unknown): Promise<void> {
+    const got = await ready(node);
+    if (!got) return;
+    const lib = host.library();
+    if (!lib) return void vscode.window.showInformationMessage("EDGEmat: Game Materials is still being built from your game. Try again in a moment.");
+    const { part, bridge } = got;
+    const appearance = (await vscode.window.showInputBox({
+      title: `Compose a Material on ${part.material}: the new look's name`,
+      prompt: "The material goes on a new look of the mesh; the others stay as they are.",
+      value: "composed",
+      validateInput: (v) => (/^[a-z0-9_]+$/i.test(v.trim()) ? undefined : "Letters, digits and _ only."),
+    }))?.trim();
+    if (!appearance) return;
+    type SurfaceItem = vscode.QuickPickItem & { template: Template };
+    const surfaces: SurfaceItem[] = [...lib.templates]
+      .sort((a, b) => a.category.localeCompare(b.category) || a.title.localeCompare(b.title))
+      .map((t) => ({ label: t.title, description: `${t.category}${t.group && t.group !== t.category ? ` › ${t.group}` : ""}`, detail: t.path, template: t }));
+    const pickSurface = (title: string, placeHolder: string) => vscode.window.showQuickPick(surfaces, { title, placeHolder, matchOnDescription: true, matchOnDetail: true });
+    /** A color: the surface's own, one of its presets, or a new one (words, #rrggbb). Undefined when cancelled. */
+    const pickColor = async (t: Template, title: string): Promise<{ color?: string; label: string } | undefined> => {
+      type ColorItem = vscode.QuickPickItem & { name?: string; make?: boolean };
+      const info = describeSurface(t);
+      const items: ColorItem[] = [
+        { label: "$(add) New Color...", detail: "A color the surface does not offer: added to a copy of it", make: true },
+        ...info.colors.map((c) => ({ label: c.plain, description: `${c.name}${c.isDefault ? " · the surface's own" : ""}`, name: c.name })).sort((a, b) => Number(b.description.includes("own")) - Number(a.description.includes("own"))),
+      ];
+      const c = await vscode.window.showQuickPick(items, { title, placeHolder: "Search its colors: red, dark grey, gold... or New Color...", matchOnDescription: true });
+      if (!c) return undefined;
+      if (!c.make) return { color: c.name, label: c.label };
+      const typed = (await vscode.window.showInputBox({ title, prompt: "As you want it to look: words (beige), #rrggbb, or r g b from 0 to 255", validateInput: (v) => (parseColor(v) ? undefined : "Not a color EDGEmat reads: try beige, #d8c8a0 or 216 200 160.") }))?.trim();
+      return typed ? { color: typed, label: typed } : undefined;
+    };
+
+    const base = await pickSurface(`Compose ${appearance}: the base, over the whole part`, "Search the game's surfaces: painted metal, concrete, plastic...");
+    if (!base) return;
+    const baseColor = await pickColor(base.template, `${base.template.title}: its color`);
+    if (!baseColor) return;
+    const layers: ComposeLayer[] = [];
+    const said: string[] = [`${base.template.title}, ${baseColor.label}`];
+    const coverages: (vscode.QuickPickItem & { value: string })[] = [
+      { label: "All", detail: "The whole part", value: "all" },
+      { label: "Most", detail: "About 70%", value: "most" },
+      { label: "Half", value: "half" },
+      { label: "Patches", detail: "About 30%", value: "patches" },
+      { label: "Light wear", detail: "About 15%", value: "light wear" },
+      { label: "Scratches", detail: "About 8%", value: "scratches" },
+      { label: "Specks", detail: "About 4%", value: "specks" },
+    ];
+    // Microblends that fit a coverage word come first.
+    const hints: Record<string, RegExp> = { scratches: /scratch|flake/i, "light wear": /wear|chip|edge|scratch/i, patches: /dirt|stain|wear|rust|grime/i, half: /dirt|stain|wear|concrete/i, most: /dirt|stain|wear|concrete/i, specks: /dust|speck|fine|filth/i };
+    for (;;) {
+      const next = await vscode.window.showQuickPick(
+        [
+          { label: "$(add) Add a layer over it...", detail: "Rust, dirt, dust, paint, worn metal...", add: true },
+          ...(layers.length ? [{ label: `$(check) Compose it (${layers.length + 1} layers)`, detail: said.join(" · "), add: false }] : []),
+        ],
+        { title: `Compose ${appearance}: ${said.join(" · ")}`, placeHolder: layers.length ? "Another layer, or compose" : "At least one layer over the base" },
+      );
+      if (!next) return;
+      if (!next.add) break;
+      const s = await pickSurface(`Layer ${layers.length + 1}: its surface`, "Search: rust, dirt, dust, paint, scratched metal...");
+      if (!s) continue;
+      const color = await pickColor(s.template, `${s.template.title}: its color`);
+      if (!color) continue;
+      const cov = await vscode.window.showQuickPick(coverages, { title: `Layer ${layers.length + 1}, ${s.template.title}: how much it covers` });
+      if (!cov) continue;
+      let microblend: string | undefined;
+      if (cov.value !== "all") {
+        const hint = hints[cov.value];
+        const mbs = [...lib.microblends].sort((a, b) => Number(hint?.test(b.name) ?? 0) - Number(hint?.test(a.name) ?? 0) || a.name.localeCompare(b.name));
+        const mb = await vscode.window.showQuickPick(
+          mbs.map((m) => ({ label: m.name.replace(/_/g, " "), description: hint?.test(m.name) ? "fits" : undefined, detail: m.path })),
+          { title: `Layer ${layers.length + 1}: where it shows`, placeHolder: "A microblend places the layer: scratches, chips, dirt stains, dust...", matchOnDetail: true },
+        );
+        if (!mb) continue;
+        microblend = mb.detail;
+      }
+      layers.push({ surface: s.template.path, color: color.color, coverage: cov.value, microblend });
+      said.push(`${s.template.title}${color.color ? `, ${color.label}` : ""}, ${cov.label.toLowerCase()}`);
+    }
+    try {
+      const raw = path.join(path.dirname(part.archive), "raw");
+      const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `EDGEmat: composing ${appearance} on ${part.material}...` }, () =>
+        composeMaterial(bridge, lib, host.cacheDir(), part.archive, raw, { mesh: part.mesh, part: part.material, appearance, from: part.look, base: { surface: base.template.path, color: baseColor.color }, layers }, part.onDesk ? deskPartFolder(part.mesh) : undefined),
+      );
+      for (const n of r.notes) host.log(`  ${n}`);
+      for (const l of r.layerList) host.log(`  layer ${l.index}: ${path.win32.basename(l.surface, ".mltemplate")}${l.color ? ` ${l.color}` : ""}, covers ${Math.round(l.covers * 100)}% (asked ${Math.round(l.asked * 100)}%, mask ${l.mask})`);
+      host.log(`${part.material} on ${file(part.mesh)}${part.onDesk ? " (on the Desk)" : ""}: composed as the look ${r.appearance}; wrote ${r.written.join(", ")}`);
+      if (part.onDesk && part.desk) host.desk.markPart(part.desk, r.materialEntry, true);
+      host.changed(part.archive, part.mesh, r.materialEntry, part.onDesk ? part.desk : undefined);
+      const where = part.onDesk ? "It changed on the Desk: + on the Desk line puts the mesh in a project." : "Pack the project to see it in the game.";
+      const pick = await vscode.window.showInformationMessage(`EDGEmat: ${file(part.mesh)} has a new look, ${r.appearance}: ${said.join(" · ")}. View in 3D on that look shows it. ${where}`, "Open Setup");
+      if (pick === "Open Setup") await vscode.commands.executeCommand("edgemat.openFoundSetup", r.setup, r.mask, undefined, part.onDesk ? undefined : part.archive, part.onDesk ? part.desk : undefined, part.mesh, r.appearance);
+    } catch (e) {
+      fail(e);
+    }
+  }
+
   /** A click on a material with no layers: there is no setup to open, so a menu of what can go on it, and where that is written. */
   async function plainPart(node: unknown): Promise<void> {
     const plain = FindView.plainOf(node);
@@ -217,6 +320,7 @@ export function registerPartCommands(host: PartHost): vscode.Disposable[] {
         { label: where, kind: vscode.QuickPickItemKind.Separator },
         { label: "$(symbol-color) Use a Game Surface...", detail: "In a color you pick. Then a click opens its setup.", command: "edgemat.useGameSurface" },
         { label: "$(library) Use a Game Material...", detail: "One of the game's own materials, as it is.", command: "edgemat.useGameMaterial" },
+        { label: "$(layers) Compose a Material...", detail: "A base surface, then rust, dirt or wear over it, as a new look.", command: "edgemat.composeMaterial" },
       );
       if (plain.offModel) choices.push({ label: "$(discard) Back to the Model's Texture", detail: "As the prop was made.", command: "edgemat.backToModel" });
       if (plain.changed) choices.push({ label: "$(discard) Back to the Game's Material", detail: "As the game has it.", command: "edgemat.backToGame" });
@@ -238,6 +342,7 @@ export function registerPartCommands(host: PartHost): vscode.Disposable[] {
     vscode.commands.registerCommand("edgemat.backToGame", backToGameHere),
     vscode.commands.registerCommand("edgemat.useGameSurface", useGameSurface),
     vscode.commands.registerCommand("edgemat.useGameMaterial", useGameMaterialHere),
+    vscode.commands.registerCommand("edgemat.composeMaterial", composeHere),
     vscode.commands.registerCommand("edgemat.backToModel", backToModelHere),
   ];
 }

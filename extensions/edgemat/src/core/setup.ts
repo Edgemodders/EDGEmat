@@ -2,7 +2,7 @@
 // surface, color, finish and microblend, whether it shows, and what looks wrong. Field meanings and the
 // three JSON shapes are in the behavior spec, sections 2 and 6.
 
-import { jsonValue, type Library, type Template } from "./library";
+import { jsonValue, templatesByPath, type Library, type Template } from "./library";
 import { describeSurface, type ColorInfo, type PresetInfo, type SurfaceInfo } from "./surface";
 
 export interface SetupLayer {
@@ -147,7 +147,7 @@ function opacityWords(v: number): string {
  * known; `shares`: each layer's share of the texture from its mask (see masks.ts).
  */
 export function describeSetup(setup: Setup, lib: Library | undefined, maskCount?: number, shares?: number[]): SetupInfo {
-  const byPath = new Map<string, Template>((lib?.templates ?? []).map((t) => [t.path.toLowerCase(), t]));
+  const byPath = templatesByPath(lib);
   const surfaces = new Map<string, SurfaceInfo>();
   const layers = setup.layers.map((l, index): LayerInfo => {
     const warnings: string[] = [];

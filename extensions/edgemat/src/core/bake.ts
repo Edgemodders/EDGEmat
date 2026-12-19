@@ -29,7 +29,7 @@ import * as path from "node:path";
 import { PNG } from "pngjs";
 import type { BridgeClient } from "./bridgeClient";
 import { wholeTexture, wholeTextureFile } from "./images";
-import type { LevelPreset, Library, PresetKind, Template } from "./library";
+import { templatesByPath, type LevelPreset, type Library, type PresetKind, type Template } from "./library";
 import { resize } from "./maps";
 import { coverage, CutVersion, MaskSize } from "./masks";
 import { readMicroblend, readMicroblendNormal, type MicroblendNormal } from "./microblend";
@@ -96,6 +96,16 @@ function readSurfaceTexture(dir: string, gamePath: string, raw = false): Mips | 
   return mips ?? undefined;
 }
 
+/**
+ * A surface color texture's mean, in linear light (its smallest mip), as the bake multiplies a color preset
+ * by it. Undefined when the texture is not cached yet (loadSurfaceTextures) or cannot be read.
+ */
+export function surfaceMeanLinear(dir: string, gamePath: string): [number, number, number] | undefined {
+  const mips = readSurfaceTexture(dir, gamePath);
+  const last = mips?.levels[mips.levels.length - 1];
+  return last ? [last.rgb[0], last.rgb[1], last.rgb[2]] : undefined;
+}
+
 /** A normal map with no bumps: none, or one of the game's flat defaults (a surface's `default_n.xbm`, the engine's `normal.xbm`). */
 export function isFlatNormal(texture?: string): boolean {
   return !texture || /(^|\\)surfaces\\materials\\default\\default_n\.xbm$|^engine\\textures\\editor\\normal\.xbm$/i.test(texture);
@@ -103,7 +113,7 @@ export function isFlatNormal(texture?: string): boolean {
 
 /** The surface textures of these templates (game paths), cached for bakeColor, bakeShine and bakeNormal: color, roughness, metal and normal (not the game's flat defaults). One that fails is left out. */
 export async function loadSurfaceTextures(bridge: BridgeClient, lib: Library | undefined, dir: string, templates: string[]): Promise<void> {
-  const byPath = new Map((lib?.templates ?? []).map((t) => [t.path.toLowerCase(), t]));
+  const byPath = templatesByPath(lib);
   for (const t of new Set(templates.map((p) => p.toLowerCase()))) {
     const textures = byPath.get(t)?.textures;
     for (const texture of [textures?.color, textures?.roughness, textures?.metalness, isFlatNormal(textures?.normal) ? undefined : textures?.normal]) {
@@ -142,7 +152,7 @@ export function bakeColor(o: OpenedSetup, lib: Library | undefined, dir: string)
   const { masks, setup, info } = o;
   if (!masks) return undefined;
   lib ??= o.templates;
-  const byPath = new Map((lib?.templates ?? []).map((t) => [t.path.toLowerCase(), t]));
+  const byPath = templatesByPath(lib);
   const layers = info.layers.map((l, i) => {
     const r = setup.layers[i];
     const mb = l.shown ? readMicroblend(dir, r.microblend) : undefined;
@@ -269,7 +279,7 @@ export function bakeShine(o: OpenedSetup, lib: Library | undefined, dir: string)
   const { masks, setup, info } = o;
   if (!masks) return undefined;
   lib ??= o.templates;
-  const byPath = new Map((lib?.templates ?? []).map((t) => [t.path.toLowerCase(), t]));
+  const byPath = templatesByPath(lib);
   const channel = (texture: string | undefined, fallback: number) => {
     const flat = texture ? flatTextureValue(texture) : fallback;
     return { texture, flat, mips: flat === undefined && texture ? readSurfaceTexture(dir, texture, true) : undefined };
@@ -378,7 +388,7 @@ export function bakeNormal(o: OpenedSetup, lib: Library | undefined, dir: string
   const { masks, setup, info } = o;
   if (!masks) return undefined;
   lib ??= o.templates;
-  const byPath = new Map((lib?.templates ?? []).map((t) => [t.path.toLowerCase(), t]));
+  const byPath = templatesByPath(lib);
   const layers = info.layers.map((l, i) => {
     const r = setup.layers[i];
     const t = byPath.get(r.material.toLowerCase());

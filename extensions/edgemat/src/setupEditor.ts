@@ -10,7 +10,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import {
-  addToInventory, applyLayerEdit, Desk, deskLabel, describeSurface, gamePathInProject, inOwnArchive, isGameFile, itemsWearing, loadMicroblends, meshesToPoint, meshesUsing, newPathFor, openSetup, projectArchive, readMicroblend, sameSetup, saveToProject, setupToJson, suffixFor, withSetup,
+  addSurfaceColor, addToInventory, applyLayerEdit, Desk, deskLabel, describeSurface, findTemplate, gamePathInProject, parseColor, inOwnArchive, isGameFile, itemsWearing, loadMicroblends, meshesToPoint, meshesUsing, newPathFor, onDisk, openSetup, projectArchive, readMicroblend, sameSetup, saveToProject, setupToJson, suffixFor, withSetup,
   type BridgeClient, type LayerPatch, type Library, type MeshSearch, type OpenedSetup, type Project, type Setup, type SetupSource, type WornBy,
 } from "./core";
 import type { SetupPageData, SurfaceChoices } from "./webview/setup";
@@ -59,7 +59,7 @@ export class GameFiles implements vscode.FileSystemProvider {
   async readFile(uri: vscode.Uri): Promise<Uint8Array> {
     const bridge = await this.bridge();
     if (!bridge) throw vscode.FileSystemError.Unavailable("REDbridge is not available.");
-    const out = path.join(this.cacheDir(), "files", gamePathOfUri(uri)!);
+    const out = onDisk(this.cacheDir(), "files", gamePathOfUri(uri)!);
     fs.mkdirSync(path.dirname(out), { recursive: true });
     await bridge.extract(gamePathOfUri(uri)!, out);
     return fs.readFileSync(out);
@@ -149,7 +149,7 @@ export interface SetupEditorHost {
 
 /** Where a save goes: the Desk's copy, the file itself (a project's own file), or into a project through Save to Project. */
 function saveInPlace(doc: SetupDocument, desk: Desk): { file: string; json: boolean; desk?: boolean } | undefined {
-  if (doc.deskId && doc.gamePath && desk.get(doc.deskId)) return { file: path.join(desk.archiveOf({ id: doc.deskId }), doc.gamePath), json: false, desk: true };
+  if (doc.deskId && doc.gamePath && desk.get(doc.deskId)) return { file: onDisk(desk.archiveOf({ id: doc.deskId }), doc.gamePath), json: false, desk: true };
   if (doc.uri.scheme !== "file" || !("file" in doc.source) || fromMods.has(doc.source.file.toLowerCase())) return undefined;
   const file = doc.source.file;
   if (/\.json$/i.test(file)) return /[\\/]source[\\/]raw[\\/]/i.test(file) ? { file, json: true } : undefined;
@@ -328,6 +328,8 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
           if (p !== undefined) this.edit(doc, m.index, { microblend: p });
         } else if (m.type === "saveToProject") {
           await this.saveToProjectFlow(doc);
+        } else if (m.type === "newColor" && m.index !== undefined) {
+          await this.newColorFlow(doc, m.index, m.text ?? "");
         }
       } catch (e) {
         void vscode.window.showErrorMessage(`EDGEmat: ${e instanceof Error ? e.message : String(e)}`);
@@ -599,7 +601,7 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
     }
 
     const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `EDGEmat: saving into ${project.name}` }, () =>
-      saveToProject(bridge, { setup: doc.setup!, archive: project.archive, target, from: gamePath, meshes, suffix }),
+      saveToProject(bridge, { setup: doc.setup!, archive: project.archive, target, from: gamePath, meshes, suffix, surfacesFrom: this.surfacesArchive(doc) }),
     );
     doc.saved = doc.setup;
     doc.savedTo = target;
@@ -614,7 +616,7 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
     const meshWord = result.meshes.length ? ` and ${result.meshes.length} mesh${result.meshes.length === 1 ? "" : "es"} pointed at it` : "";
     doc.notice = `Saved into ${project.name} as ${target}${meshWord}.`;
     this.refresh(doc);
-    void this.afterSave(project, path.join(project.archive, target), `Saved into ${project.name}: the setup${meshWord}.`);
+    void this.afterSave(project, onDisk(project.archive, target), `Saved into ${project.name}: the setup${meshWord}.`);
     return true;
   }
 
@@ -656,6 +658,42 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
     return pick?.detail;
   }
 
+  /**
+   * New Color...: a color the layer's surface does not offer, added to a copy of the surface in the document's
+   * Desk entry or project (design, "New colors"), and the layer pointed at it as an edit (Ctrl+Z undoes it;
+   * the copy stays, unused).
+   */
+  private async newColorFlow(doc: SetupDocument, index: number, typed: string): Promise<void> {
+    const layer = doc.setup?.layers[index];
+    if (!layer?.material) return;
+    const archive = this.surfacesArchive(doc);
+    if (!archive) {
+      void vscode.window.showInformationMessage("EDGEmat: a new color is written into the Desk or a project, beside the setup. Open this setup from the Desk (Open in EDGEmat) or from a project to add one.");
+      return;
+    }
+    const text = await vscode.window.showInputBox({
+      title: `Layer ${index}: a new color for ${path.win32.basename(layer.material).replace(/\.mltemplate$/i, "").replace(/_/g, " ")}`,
+      prompt: "As you want it to look: words (beige, light steel blue), #rrggbb, or r g b from 0 to 255. The surface's grain, finish and wear stay.",
+      value: parseColor(typed) ? typed : "",
+      validateInput: (v) => (v.trim() && !parseColor(v) ? "Not a color EDGEmat reads: try words such as beige, #d8c8a0, or 216 200 160." : undefined),
+    });
+    if (!text?.trim()) return;
+    const bridge = await this.host.bridge();
+    if (!bridge) return;
+    const made = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "EDGEmat: adding the color to a copy of the surface" }, () =>
+      addSurfaceColor(bridge, this.host.library(), this.host.cacheDir(), archive, layer.material, text.trim()),
+    );
+    for (const n of made.notes) this.host.log(`New color, layer ${index}: ${n}`);
+    this.edit(doc, index, { material: made.surface, colorScale: made.name });
+    if (!made.reached) void vscode.window.showWarningMessage(`EDGEmat: ${made.notes.find((n) => /too dark/.test(n)) ?? "This surface cannot reach that color in full."}`);
+  }
+
+  /** The source\archive folder a document's own files live in: its Desk entry's, or its project's. Surfaces with new colors are written there. */
+  private surfacesArchive(doc: SetupDocument): string | undefined {
+    if (doc.deskId && this.host.desk.get(doc.deskId)) return this.host.desk.archiveOf({ id: doc.deskId });
+    return "file" in doc.source ? projectArchive(doc.source.file) : undefined;
+  }
+
   private title(doc: SetupDocument): string {
     return path.basename(doc.uri.path).replace(/\.mlsetup(\.json)?$/i, "");
   }
@@ -695,14 +733,15 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
     // Each surface in use, with the presets a layer can pick from it.
     const surfaces: Record<string, SurfaceChoices> = {};
     for (const l of o.info.layers) {
-      const t = l.surface.found ? lib?.templates.find((x) => x.path.toLowerCase() === l.surface.path.toLowerCase()) : undefined;
+      const t = l.surface.found ? findTemplate(lib, l.surface.path) : undefined;
       if (!t || surfaces[l.surface.path]) continue;
       const s = describeSurface(t);
       const presets = (list: typeof s.roughness) => list.map((p) => ({ name: p.name, plain: p.plain, raw: p.raw, isDefault: p.isDefault }));
       surfaces[l.surface.path] = {
         thumb: t.thumbnail ? uri(path.join(this.host.cacheDir(), "thumbs", t.thumbnail)) : undefined,
         factor: t.tiling,
-        colors: s.colors.map((c) => ({ name: c.name, plain: c.plain, hex: c.hex, rgb: c.rgb, isDefault: c.isDefault })),
+        // rgb is what the page measures closeness by: an EDGEmat color's picked color, else the preset.
+        colors: s.colors.map((c) => ({ name: c.name, plain: c.plain, hex: c.hex, rgb: c.shows ?? c.rgb, isDefault: c.isDefault })),
         roughLevelsOut: presets(s.roughness),
         roughLevelsIn: presets(s.roughnessContrast),
         metalLevelsOut: presets(s.metal),
@@ -845,12 +884,12 @@ export async function openSetupCommand(host: SetupEditorHost): Promise<void> {
   const chosen = await vscode.window.showQuickPick(setups.map((n) => ({ label: n.split("\\").pop()!.replace(/\.mlsetup$/i, ""), detail: n })), { title: `${setups.length} setups in ${mod.name}`, matchOnDetail: true });
   if (!chosen?.detail) return;
   const root = path.join(host.cacheDir(), "mods", mod.name.replace(/[^\w.-]+/g, "_"));
-  const out = path.join(root, chosen.detail);
+  const out = onDisk(root, chosen.detail);
   fs.mkdirSync(path.dirname(out), { recursive: true });
   // The mod's own mask sets beside the setup come along, so the editor finds them beside it on disk.
   const folder = chosen.detail.slice(0, chosen.detail.lastIndexOf("\\") + 1).toLowerCase();
   const masks = mod.items.map((i) => i.name).filter((n) => /\.mlmask$/i.test(n) && n.toLowerCase().startsWith(folder) && !n.slice(folder.length).includes("\\"));
-  const r = await bridge.extractFromMod(file, [{ path: chosen.detail, outFile: out }, ...masks.map((m) => ({ path: m, outFile: path.join(root, m) }))]);
+  const r = await bridge.extractFromMod(file, [{ path: chosen.detail, outFile: out }, ...masks.map((m) => ({ path: m, outFile: onDisk(root, m) }))]);
   if (!r.extracted) {
     void vscode.window.showErrorMessage(`EDGEmat: Could not read ${chosen.detail} from ${mod.name}.`);
     return;

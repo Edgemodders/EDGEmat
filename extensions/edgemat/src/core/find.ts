@@ -7,6 +7,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import type { BridgeClient } from "./bridgeClient";
 import { gameKey, jsonValue } from "./library";
+import { onDisk } from "./project";
 
 export interface ItemEntry {
   /** The TweakDB record, such as Items.CasualShoes_01_basic_01. */
@@ -178,8 +179,8 @@ export function searchItems(items: ItemEntry[], query: string): ItemEntry[] {
   return items.filter((i) => words.every((w) => hay(i).includes(w))).sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id));
 }
 
-/** A path on disk rather than a game path. */
-export const isFilePath = (p: string) => /^[a-z]:[\\/]|^\\\\/i.test(p);
+/** A path on disk rather than a game path (a game path never starts with a slash; /home/... is Linux's, #27). */
+export const isFilePath = (p: string) => /^[a-z]:[\\/]|^\\\\|^\//i.test(p);
 
 /**
  * Reads files as JSON once per walk: a file on disk, a game path, or a game path that a project
@@ -195,7 +196,7 @@ class Reader {
   json(p: string): Promise<Json> {
     const k = p.toLowerCase();
     if (!this.cache.has(k)) {
-      const local = isFilePath(p) ? p : this.roots.map((r) => path.join(r, p)).find((f) => fs.existsSync(f));
+      const local = isFilePath(p) ? p : this.roots.map((r) => onDisk(r, p)).find((f) => fs.existsSync(f));
       this.cache.set(k, (local ? this.bridge.fileToJson(local) : this.bridge.toJson(p)).then((r) => {
         if (!r.json) throw new Error(`REDbridge returned no JSON for ${p}.`);
         return JSON.parse(r.json) as Json;

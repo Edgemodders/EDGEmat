@@ -3,7 +3,7 @@
 // beside them. Level pairs are scale and bias, out = scale × in + bias (behavior spec, section 3).
 
 import { colorDistance, isBright, plainColorName, swatchHex, toLch, type Rgb } from "./colors";
-import { searchTemplates, type Library, type LevelPreset, type PresetKind, type ScalarPreset, type Template } from "./library";
+import { findTemplate, searchTemplates, type Library, type LevelPreset, type PresetKind, type ScalarPreset, type Template } from "./library";
 
 export interface ColorInfo {
   /** The game's preset name, such as 3a2b1c_null. */
@@ -15,6 +15,18 @@ export interface ColorInfo {
   /** Above 1 in a channel: brighter than the swatch can show. */
   bright: boolean;
   isDefault: boolean;
+  /**
+   * A color EDGEmat added (New colors, named edgemat_<rrggbb>): the screen color picked, which the bake shows.
+   * The swatch, plain name and nearest-color search use it; `rgb` stays the row's values, which the bake and
+   * the live shader multiply.
+   */
+  shows?: Rgb;
+}
+
+/** The screen color an EDGEmat color's name carries (edgemat_<rrggbb>), or undefined for the game's own. */
+export function shownColor(name: string): Rgb | undefined {
+  const m = /^edgemat_([0-9a-f]{6})$/i.exec(name);
+  return m ? ([0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16) / 255) as Rgb) : undefined;
 }
 
 export interface PresetInfo {
@@ -108,7 +120,7 @@ export function plainBumps(p: ScalarPreset): string {
 
 /** Swatch order: greys from dark to light first, then hues in 30° bands from red round to pink, dark to light in each. */
 function swatchOrder(a: ColorInfo, b: ColorInfo): number {
-  const p = toLch(a.rgb), q = toLch(b.rgb);
+  const p = toLch(a.shows ?? a.rgb), q = toLch(b.shows ?? b.rgb);
   const greyA = p.C < 0.03, greyB = q.C < 0.03;
   if (greyA !== greyB) return greyA ? -1 : 1;
   if (!greyA) {
@@ -127,7 +139,11 @@ const isDefaultTexture = (p?: string) => !p || /\\surfaces\\materials\\default\\
 
 export function describeSurface(t: Template): SurfaceInfo {
   const colors = t.colors
-    .map((c): ColorInfo => ({ name: c.name, plain: plainColorName(c.rgb), rgb: c.rgb, hex: swatchHex(c.rgb), bright: isBright(c.rgb), isDefault: c.name === t.defaults.colorScale }))
+    .map((c): ColorInfo => {
+      const shows = shownColor(c.name);
+      const look = shows ?? c.rgb;
+      return { name: c.name, plain: plainColorName(look), rgb: c.rgb, hex: swatchHex(look), bright: !shows && isBright(c.rgb), isDefault: c.name === t.defaults.colorScale, ...(shows ? { shows } : {}) };
+    })
     .sort(swatchOrder);
   return {
     title: t.title,
@@ -151,7 +167,7 @@ export function describeSurface(t: Template): SurfaceInfo {
 /** The surface's colors nearest to `target`, closest first, with their distance. */
 export function nearestColors(info: SurfaceInfo, target: Rgb, limit = 10): (ColorInfo & { distance: number })[] {
   return info.colors
-    .map((c) => ({ ...c, distance: Math.round(colorDistance(c.rgb, target) * 1000) / 1000 }))
+    .map((c) => ({ ...c, distance: Math.round(colorDistance(c.shows ?? c.rgb, target) * 1000) / 1000 }))
     .sort((a, b) => a.distance - b.distance)
     .slice(0, limit);
 }
@@ -159,7 +175,8 @@ export function nearestColors(info: SurfaceInfo, target: Rgb, limit = 10): (Colo
 /** One surface from a game path, a file name, or plain words; the candidates when the words fit several. */
 export function findSurface(lib: Library, query: string): { template?: Template; candidates: Template[] } {
   const q = query.trim().toLowerCase().replace(/\//g, "\\");
-  const exact = lib.templates.find((t) => t.path.toLowerCase() === q || t.name.toLowerCase() === q || t.title.toLowerCase() === q);
+  // A path finds a project's own copy too (New colors).
+  const exact = (/\.mltemplate$/.test(q) ? findTemplate(lib, q) : undefined) ?? lib.templates.find((t) => t.path.toLowerCase() === q || t.name.toLowerCase() === q || t.title.toLowerCase() === q);
   if (exact) return { template: exact, candidates: [exact] };
   const found = searchTemplates(lib, query);
   return { template: found.length === 1 ? found[0] : undefined, candidates: found };

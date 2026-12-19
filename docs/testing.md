@@ -59,12 +59,20 @@ Last updated 2026-10-26.
 | [Smooth mask edges](#smooth-mask-edges) | By hand, Ctrl+F5 | Before 0.4.0 | 2026-12-01 (scripted) | **Passed by script** (the EDGEweb session, on 99a1433, all 4 steps): smooth rounded patch edges on the white sneakers, smooth areas on the setup map, Remove's question names the unsaved setup, Cancel keeps it, Remove closes its tabs. Built 2026-12-01 from EDGEweb's run of 2026-11-30. The smooth edges confirmed by the owner's eye 2026-12-04 (REDcode's step M6; RC17 closed) |
 | [Open in EDGEmat on meshes only](#open-in-edgemat-on-meshes-only) | By hand, Ctrl+F5, with REDcode 0.10.5 or later | Before 0.4.0 | 2026-12-01 (scripted) | **Passed by script** (the EDGEweb session, on e429550, all 4 steps): on the jacket's `.mesh` and `.mlsetup`, not on its `.ent`, `.mlmask` or `_n01.xbm` |
 | [Layer check](#layer-check) | From `npm run layer-check`, on a copy of a project | #22 and #25 (for EDGEfab's FM) | 2026-12-11 | **Passed** (Claude, outside the game, on a copy of EDGEmat_PropParts; all 9 steps, step 8 added after the hand test's step 4, step 9 for #25's `keep`). The MCP server's `mat_layer_part` and `mat_parts` checked over stdio the same day |
-| [Decal view check](#decal-view-check) | From `npm run decal-view-check` | M5 step 4 (REDcode #48) | 2026-12-09 | **Passed** (Claude, outside the game, all 5 steps; the dumpster's decals looked at over a checkerboard; step 5, a picture's decal, added after DC3) |
+| [Decal view check](#decal-view-check) | From `npm run decal-view-check` | M5 step 4 (REDcode #48) | 2026-12-18 | **Passed** (Claude, outside the game, all 6 steps; step 6, smooth graffiti edges, added for #29) |
+| [The dumpster beside the game again](#the-dumpster-beside-the-game-again) | By hand, Ctrl+F5, with REDcode main | #29, after 0.4.0 (branch `next`) | | **Not run** (DB1 and DB2 for EDGEweb's script, DB3 the owner's look) |
 | [Mesh decals in the 3D view](#mesh-decals-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main (4ffac3e or later) | M5 step 4, before 0.4.0 | 2026-12-17 | **Passed**: DC4 the owner's, on one dumpster in both ("the graffiti matches the game"). EDGEweb by script on fad6c3e: DC1 and DC2 as expected; DC3 as expected on a game decal (a picture's decal covered by the decal view check, step 5). Small differences seen with it: #29 |
 | [Hair view check](#hair-view-check) | From `npm run hair-view-check` | M5 step 4 (hair) | 2026-12-10 | **Passed** (Claude, outside the game, all 4 steps; Takemura's hair, its strands' color and see-through looked at) |
 | [Hair in the 3D view](#hair-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main (4ffac3e or later) | M5 step 4 (hair) | 2026-12-18 | **Passed, with the shading gap noted** (the owner, 2026-12-18: "we can do the release and simply push the hair shader as ongoing work"). HV1 to HV3 as expected by EDGEweb's script (2026-12-10, HV2 again on REDcode 37e5956). HV4: the color rule is the game's, settled by the [hair check](#hair-check) (sets 1 and 2, in the owner's game); beside the game REDcode's view still draws hair glossy and lighter, its brightness following the Light control: REDcode's hair shading, ongoing as [REDcode #56](https://github.com/Edgemodders/REDcode/issues/56), as SK4's waxy skin is |
 | [The menu on a plain part](#the-menu-on-a-plain-part) | By hand, Ctrl+F5, with REDcode, no game | Before 0.4.0 (owner's ask) | 2026-12-16 | **Passed, by script** (EDGEweb, on 0f4fabf: all 7 steps). Wording changed after it, from what read oddly: the Find menu says to put the mesh on the Desk first, and the rows' second lines are shorter |
 | [Cover check](#cover-check) | From `npm run cover-check` | #28, before 0.4.0 | 2026-12-16 | **Passed** (Claude, outside the game, all 3 steps). The Avenger's look: CC3 |
+| [New color check](#new-color-check) | From `npm run new-color-check` | New colors (M6), after 0.4.0 (branch `next`) | 2026-12-18 | **Passed** (Claude, outside the game, all 5 steps). In the game: "New colors in the game" |
+| [EDGEmat on Linux](#edgemat-on-linux) | By hand, on the Linux laptop | #27, after 0.4.0 (branch `next`), with EDGEkit #11 | | **Not run** (needs REDbridge's Linux artifact and a `linux-x64` VSIX from a build-only run on `next`; L1 to L6 the owner's) |
+| [Compose check](#compose-check) | From `npm run compose-check` | Compose a material (M4), after 0.4.0 (branch `next`) | 2026-12-18 | **Passed** (Claude, outside the game, all 5 steps). In the game: "Composed wear in the game" |
+| [Compose a Material on the Desk](#compose-a-material-on-the-desk) | By hand, Ctrl+F5, with REDcode main | Compose a material (M4), after 0.4.0 (branch `next`) | | **Not run** (CM1 to CM6 for EDGEweb's script) |
+| [Composed wear in the game](#composed-wear-in-the-game) | In the game, with REDnode | Compose a material: wear placed by flat masks | 2026-12-18 | **Passed** (CW3 the owner's yes; the dirt lighter in the game than in the bake, to measure) |
+| [New Color in the setup editor](#new-color-in-the-setup-editor) | By hand, Ctrl+F5, with REDcode main | New colors (M6), after 0.4.0 (branch `next`) | | **Not run** (NC1 to NC7 for EDGEweb's script) |
+| [New colors in the game](#new-colors-in-the-game) | In the game, with REDnode | New colors (M6): the hand check first | 2026-12-18 | **Passed** (NG3 the owner's yes: the game reads a mod's copied surface and its new color) |
 | [Hair check](#hair-check) | From `npm run hair-check`, then in the game | HV4's fix, before 0.4.0 | 2026-12-16 | **Built, not run in the game yet** (Claude: the files read back right, packed) |
 | [Skin view check](#skin-view-check) | From `npm run skin-view-check` | M5 step 4 (skin) | 2026-12-12 | **Passed** (Claude, outside the game, all 3 steps, with the multiply and senna between pale and dark) |
 | [Skin in the 3D view](#skin-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main | M5 step 4 (skin) | 2026-12-15 | **Passed**: SK1 to SK3 by EDGEweb's script (SK2 on its rerun after the senna fix, 093232b); SK4 the owner, beside Takemura in the game: "The skin tone matches, but it does look waxy in REDcode" (the waxy look is the game's soft light through skin, not drawn: M5 step 3) |
@@ -84,7 +92,7 @@ Last updated 2026-10-26.
 | [Bumps in the 3D view](#bumps-in-the-3d-view) | By hand, Ctrl+F5, with REDcode 0.10.15 or later | Before 0.4.0 | 2026-12-04 | **Passed** (owner, 2026-12-04: the look judged, EM9). Before it: run by script, every step as expected (the EDGEweb session; pictures for the owner, EM9): the normal check's blue dots raised and red dented, as in the game; folds, seams, stitching and the jacket's wrinkle creases as relief; nothing inside out. At Light 2.5× the jacket and jeans come out near white: brightness for the owner to judge. Built 2026-12-01 (microblends' own bumps the same day). **Open question** (owner, 2026-12-04): on the jeans' `default` look (step 2), striping on one leg at the upper leg seam, not seen before. The game's own normal map (`l1_012_wa_pants__jeans_tight_n01.xbm`) has the same streaks as EDGEmat's bake (stretched strips at the waistband's islands and along island edges), and the live shader matches the bake there (`npm run live-check` on the jeans: bumps 0.7° apart), so most likely the game's texture; the owner's picture did not come through, so where exactly is still to match |
 | [Closest colors in the setup editor](#closest-colors-in-the-setup-editor) | By hand, Ctrl+F5 | #20, before 0.4.0 | 2026-12-02 (scripted) | **Passed by script** (the EDGEweb session, on acf9690, all 6 steps): `red` on a road gives a note and the 24 closest greys; `gray` finds all 72; `zzz` names dark grey, grey, light grey. Built 2026-12-02 |
 | [Glass and glow in the 3D view](#glass-and-glow-in-the-3d-view) | By hand, Ctrl+F5, with REDcode 0.10.18 or later | M5 step 4, before 0.4.0 | 2026-12-04 | **Passed** (owner, 2026-12-04: the look judged, EM9). Before it: run by script, every step as expected (the EDGEweb session, rerun on e651ebc; pictures for the owner, EM9): the vending machine's back an even pale cyan, far brighter than the lit parts, dimming a fifth at Light 0.5× (Light is the view's exposure); the glass see-through; the sole strip amber. The first run (2f59e9a) found a strong glow clipped to white: fixed by capping the viewer's glow. Built 2026-12-03; `npm run shine-check` and the smoke test pass. REDcode's own #42 steps then found neon signs (`device_diode.mt`) white: fixed in 13d9f07; the rerun of G1, G2 and G4 by script on 9f2a17c as expected (cyan, orange, yellow and blue tubes). Found by the owner (step 4): the amber strip is brighter but flat; it does not give off light (no glow spreading round it, as light would). Known: REDcode's view has no bloom, and a glow lights nothing near it; that is M5's step 3 (the light) |
-| [Live check](#live-check) | Automated, `npm run live-check`, needs Chrome | M5 step 2, before 0.4.0 | 2026-12-03 | **Passed** (Claude): the shader against the bake on the jacket and the sneakers, 2.2 to 3.4 of 255 apart on average, bumps 1 to 3° apart; an edit keeps the shape and draws as a new bake does; a new surface changes the shape |
+| [Live check](#live-check) | Automated, `npm run live-check`, needs Chrome | M5 step 2, before 0.4.0 | 2026-12-18 | **Passed** (Claude): the shader against the bake on the jacket and the sneakers, 2.2 to 3.4 of 255 apart on average, bumps 1 to 3° apart; an edit keeps the shape and draws as a new bake does; a new surface changes the shape; since 2026-12-18 every image sent repeats past the UV square (#29) |
 | [Live shader in the 3D view](#live-shader-in-the-3d-view) | By hand, Ctrl+F5 "Run EDGEmat with REDcode main" | M5 step 2 (REDcode #43), before 0.4.0 | 2026-12-04 | **Passed** (owner, 2026-12-04: the look judged, EM9). Before it: run by script, every step as expected (the EDGEweb session, on 9f2a17c with REDcode main): sharp up close, each number edit shown in under half a second with no render, a new surface rendered again, `off` and `broken` fall back. Two faults it found fixed 2026-12-04 (the Tiling box losing focus; the swatches over the map in a narrow editor): retests R1 and R2 as expected by script (64bf5dd). Their run found the first edits after opening rendered fully, and a setup from Game Assets not showing on the game mesh (REDcode's L2): both fixed, and retests R3 and R4 as expected by script (634e09b), with REDcode's L2 and L3's edit half |
 | [The Desk's edits in the 3D view](#the-desks-edits-in-the-3d-view) | By hand, F5 or Ctrl+F5, with REDcode | #17, before 0.3.4 | 2026-11-22 | **Passed** (owner, all 8 steps). Built 2026-11-21. The no-library half of #17 is in the smoke test (passed 2026-11-21) |
 | [Normal check](#normal-check) | From `npm run normal-check`, then in the game | #11, before Wardrobe Designer 0.1.0 | 2026-11-15 | **Done: the game reads green down (DirectX).** The owner, laptop, midday sun from above: the **blue** rows (green down) look raised and the red rows (green up, EDGEmat until then) dented, clearest where the light falls fullest (the hip); some dots on the curving sides read either way. Claude's enlargement of the knee agrees: blue dots bright on top, red dots bright at the bottom. It matches EDGEfab's evidence. Fixed the same day: `normalMap()` green down by default, `materialsFromModel` flips glTF's by default; smoke checks the direction |
@@ -1160,6 +1168,12 @@ Added 2026-12-03 (M5's step 2; [REDcode #43](https://github.com/Edgemodders/REDc
 
 The differences are along mask edges: the shader cuts each mask by its microblend per pixel, the bake on the 512 px mask grid and then smooths, so the shader's edges are sharper. The first run differed everywhere: the check's own page bound its samplers wrongly (making a texture rebinds the active unit), fixed in the page before this run.
 
+**Since 2026-12-18 (#29):** every image the shader is sent must repeat past the UV square, as the game's do; the check fails a material when one does not (the flat square it draws on never leaves 0 to 1, so it is checked on what is sent). Until then the masks and the global normal were sent clamped: where a mesh's UVs run past 1 (half the dumpster's triangles, 1,064 of 2,062), every layer but the base read 0, so two of the dumpster's three brass hinges and its paint, scratches and rust there were plain green.
+
+| Run | Result |
+|---|---|
+| 2026-12-18, Claude, dev PC, branch `next` | **Passed** on the default set (the jacket and the sneakers, as before: sneakers mean 2.2). The code before the fix fails the new step on the dumpster ("not repeated past the UV square: edgematMasks"). The dumpster (`medium_dumpster_a`, `appearance_4`), not in the default set, is 4.9 of 255 apart on average against the bake (limit 4); most likely the per-pixel microblend cuts on its seven microblended layers, as on the jacket, unverified |
+
 ### Live shader in the 3D view
 
 Added 2026-12-03 (M5's step 2; [REDcode #43](https://github.com/Edgemodders/REDcode/issues/43), on REDcode's main from c0374f6, in the next REDcode release). View in 3D sends a layered material as EDGEmat's own shader (`live`) beside the baked maps: REDcode runs it per pixel, so each surface is sampled at the screen's resolution, not through one 1024 map, and an edit that changes only numbers (Tiling, Offset, Opacity, Color, Roughness, Metal and Bumps presets) reaches the view as new numbers, with no new render. A new surface or microblend, or a layer shown or hidden, renders again as before. A REDcode without #43 ignores the shader and draws the baked maps; EDGEmat sends number-only changes only to a REDcode after 0.10.18 or one run from its checkout. For tests, `EDGEMAT_LIVE=off` in EDGEmat's environment sends no shader and `EDGEMAT_LIVE=broken` one that does not compile. REDcode's own steps for its side are L1 to L5 in REDcode's `docs/testing.md`; this test is EDGEmat's.
@@ -1307,6 +1321,115 @@ Set-up: copy `E:\Modding\Cyberpunk 2077\Projects\EDGEmat_PropParts` to a scratch
 | 2026-12-17 night, EDGEweb by script, `edgemat-main-7f7a06d.vsix`, REDcode b68046b, REDbridge 0.24.0 | **PM6 and PM7 again, for the new wording: as written.** The Desk's menu: "In a color you pick. Then a click opens its setup."; Find's box: "No layers, so no setup to open. For a game surface or material, put the mesh on the Desk first.", with New Material Here alone |
 | 2026-12-16 night, EDGEweb by script, `edgemat-main-0f4fabf.vsix`, REDcode b68046b, REDbridge 0.24.0 | **All 7 as expected.** The original project untouched. Read oddly, changed since: PM7's box did not say why two rows were missing; a second line was cut off in a 600 px menu; **Back to the Model's Texture** had no second line. Left as they are: the project keeps the part's `.mi` and `.mlsetup` after Back to the Model's Texture (its setup's tab stays open too), and Escape does not stop the first search for the game's materials (under 15 s, once per game version) |
 
+### New color check
+
+Added 2026-12-18 (design, "New colors"; M6's first step, on branch `next`): a color no surface has, as one more row in a copy of the surface. `npm run build` in `extensions\edgemat`, then `npm run new-color-check` (`--keep` leaves its scratch project and prints where).
+
+1. `presetFor`: mid grey on a mid-grey surface gives 0.214 (mid grey in linear light over 2 × 0.5); white on a very dark surface is not reached and is clamped to 2.
+2. `addSurfaceColor` on the dumpster's painted iron (`iron_cast_painted_01_300.mltemplate`, nearest to beige a grey at 0.163) with "beige": the copy at `...\iron_cast_painted\edgemat\iron_cast_painted_01_300.mltemplate` holds the game's colors and one more, `edgemat_d8c8a0`; asked again, nothing is written.
+3. The dumpster's setup with layer 0 (its green paint) on the copy and the new color, saved into the scratch project with the mesh pointed at it, opened again: the color is known (no "draws it white" warning), named from the picked color, and layer 0's finish and bumps are as before.
+4. View in 3D's bake of that mesh: where layer 0 shows alone, the mean color is within 0.08 of the beige picked.
+5. A second copy (another project, "tan") merged into the first (`mergeOwnSurface`, as adding the Desk to a project does): both colors there.
+
+| Run | Result |
+|---|---|
+| 2026-12-18, Claude, dev PC, game 2.51, branch `next` | **Passed**, all 5 steps. Step 2: 905 colors (the game's 904), `edgemat_d8c8a0` = 0.688 0.586 0.349. Step 4: 44,950 mask pixels, mean #d8c8a0, 0 apart. Step 5: 906 colors. Smoke, unit tests, the live check and the MCP annotations check pass |
+
+### EDGEmat on Linux
+
+Added 2026-12-18 ([#27](https://github.com/Edgemodders/EDGEmat/issues/27), for EDGEkit's Linux test, [EDGEkit #11](https://github.com/Edgemodders/EDGEkit/issues/11); on branch `next`). The first stage, as REDcode's ([REDcode #54](https://github.com/Edgemodders/REDcode/issues/54)): reading and editing game files through REDbridge on Linux. Built: REDbridge found as `REDbridge` (not `REDbridge.exe`), the game found in a Flatpak or native Steam library, game paths turned into real folders on disk (`onDisk`, `asGamePath`), and a `linux-x64` VSIX in the release workflow's artifact (never published until the owner says so). Not built (the second stage): files shared with REDnode inside the game's Proton prefix (Wardrobe Designer's data, the keys). Nothing here has run on Linux yet.
+
+Before: the owner's Linux laptop (Pop!_OS 22.04, Flatpak Steam, game 2.51 under Proton); VS Code; REDbridge's Linux build (the `REDbridge-zip-linux` artifact from a build-only run on REDbridge's `linux-native` branch), unpacked, with `chmod +x REDbridge`; EDGEmat's `edgemat-<version>-linux-x64.vsix` from a build-only run of EDGEmat's Release workflow on `next` (`gh workflow run release.yml --ref next`, its artifact **EDGEmat-build**).
+
+| # | Do | Expect |
+|---|---|---|
+| L1 | `code --install-extension edgemat-<version>-linux-x64.vsix`. In VS Code's settings, **EDGEmat: Bridge Path** = the folder holding `REDbridge` | The EDGEmat icon in the activity bar |
+| L2 | Open EDGEmat's side bar | **Output › EDGEmat** names the game folder it found (under `.var/app/com.valvesoftware.Steam/...` for Flatpak Steam) and starts REDbridge; **Game Materials** builds (386 surfaces, 131 microblends, as on Windows) |
+| L3 | **Find** › the magnifier › `medium_dumpster_a`, Enter; the mesh line's **+** (Add to Desk); on the Desk, `appearance_4` › `ml_medium_dumpsters_masksset_all` | The setup editor shows the dumpster's 11 layers and its map |
+| L4 | Layer 0's color: another swatch; then Ctrl+S | The map changes. The Desk entry's folder (`~/.cache/EDGEmat/desk/items/<id>/source/archive`) holds `base/environment/decoration/garbage/bins/medium_dumpster/textures/ml_medium_dumpsters.mlsetup` as real folders, not one file whose name has backslashes |
+| L5 | The Desk line's **+** (**Add to Project**) › a new empty project folder | The project's `source/archive` has the setup and the mesh in real folders |
+| L6 | **Reveal in File Explorer** on the project's setup (EDGEmat's **Project** view, right-click) | The system's file manager opens on that folder |
+
+| Run | Result |
+|---|---|
+
+### Compose check
+
+Added 2026-12-18 (design, "Compose a material"; on branch `next`): a whole layered material from a recipe in words on a prop's part, with no painted mask. Each layer's mask is one flat value, chosen so its microblend lets through the share asked (a layer shows where its mask and its microblend add up past 1). `npm run build` in `extensions\edgemat`, then `npm run compose-check` (`-- --project <folder>` builds the game's check project instead of a scratch one, packed, with the bake as `baked-beige_weathered.png`).
+
+1. Coverage words as shares (all 1, most 0.7, half 0.5, patches 0.3, light wear 0.15, scratches 0.08, specks 0.04, percentages, numbers); on a ramp microblend, `maskForShare` then `coveredShare` give back 10%, 30% and 60%.
+2. `composeMaterial` on a copy of the game's air conditioner (at `edgemat\tests\compose\airconditioner_composed.mesh`) body (`rich_airconditioner_a_material_masksset`), as the look `beige_weathered`: painted iron in beige (made as a new color), light rust through `scratches_and_flakes_a`, dirt patches through `dirt_stains`. The `.mlmask` is made; each layer's cut lets through its share within 5 points; the beige copy is in the project.
+3. The setup opens with that mask, 3 layers, no warnings; each layer's share of the part about what was asked (layer 1 less where layer 2 lies over it).
+4. The bake of the new look: warm and light on average, and varied (not flat).
+5. "Patches" with no microblend is refused, saying it needs a microblend.
+
+| Run | Result |
+|---|---|
+| 2026-12-18, Claude, dev PC, game 2.51, branch `next` | **Passed**, all 5 steps. Step 2: masks 1, 0.757 and 0.249; rust covers 15% of 15%, dirt 30% of 30%. Step 3: shares 60%, 10%, 29% against about 60%, 10%, 30%. Step 4: mean 173,155,123, varied by 41.9. Looked at: beige paint, fine rust scratches through it, dark dirt patches. Smoke, unit tests, the layer check (all 9 steps, on a copy of EDGEmat_PropParts) and the MCP annotations check pass |
+
+### Compose a Material on the Desk
+
+Added 2026-12-18 (Compose a material, on branch `next`): **Compose a Material...** on a part's right-click menu on the Desk (and in a plain part's click menu). Start: Ctrl+F5 with **Run EDGEmat with REDcode main**, on `next`. For EDGEweb's script.
+
+| # | Do | Expect |
+|---|---|---|
+| CM1 | EDGEmat's **Find** › the magnifier › `rich_airconditioner_a`, Enter; the line `rich_airconditioner_a.mesh` › **+** (**Add to Desk**). On the **Desk**, under the air conditioner's first look, right-click `rich_airconditioner_a_material_masksset` › **Compose a Material...** | A box: "Compose a Material on rich_airconditioner_a_material_masksset: the new look's name", `composed` filled in |
+| CM2 | Enter. In the surface list type `iron cast painted`, pick **iron cast painted 01 300**; in its colors pick **New Color...**, type `beige`, Enter | A list: **Add a layer over it...** only (no Compose yet) |
+| CM3 | **Add a layer over it...** › `rust thick flaky` › its color: the first (the surface's own) › **Light wear** › the microblend list (fitting ones first, marked "fits") › `scratches and flakes a` | Back at the list: **Add a layer over it...** and **Compose it (2 layers)** with "iron cast painted 01 300, beige · rust thick flaky 01 300, ..., light wear" |
+| CM4 | **Add a layer over it...** › `dirt universal` › any dark color › **Patches** › `dirt stains`; then **Compose it (3 layers)** | A progress note, then "rich_airconditioner_a.mesh has a new look, composed: ...". **Output › EDGEmat**: each layer's "covers N% (asked N%...)", light wear about 15%, patches about 30% |
+| CM5 | On the Desk, the air conditioner now lists the look `composed`: its eye (**View in 3D**) | REDcode's 3D view: the body beige, with fine rust scratches and dark dirt patches; the other parts as on the first look |
+| CM6 | The message's **Open Setup** (or click the composed material under `composed`) | The setup editor: 3 layers (iron cast painted in a light muted yellow swatch, rust, dirt), no warnings, the map beige with rust specks and dirt patches. Afterwards: the Desk line › **Remove** |
+
+| Run | Result |
+|---|---|
+
+### Composed wear in the game
+
+Added 2026-12-18 (design, "Compose a material", "Wear without painted masks", unverified until this runs). The question: does the game place a layer by its microblend when its mask is one flat value, the way EDGEmat draws it? The project `E:\Modding\Cyberpunk 2077\Projects\EDGEmat_ComposeCheck` (made by `npm run compose-check -- --project <folder>`) holds the air conditioner at a path of its own, `edgemat\tests\compose\airconditioner_composed.mesh`, with the look `beige_weathered` (the compose check's recipe): nothing of the game's is replaced. It also carries the beige copy of the painted iron, so it answers "New colors in the game" too.
+
+| # | Do | Expect |
+|---|---|---|
+| CW1 | With the game closed: the project's archive (`packed\archive\pc\mod\EDGEmat_ComposeCheck.archive`) installed through EDGEdeck (the owner's yes first). Start the game, load a save in daylight | |
+| CW2 | Claude, through REDnode: `world_spawn` the mesh `edgemat\tests\compose\airconditioner_composed.mesh` with the look `beige_weathered` 2 m to V's left, and the game's `rich_airconditioner_a.mesh` 2 m to V's right; `game_image` of both, close | Two air conditioners side by side |
+| CW3 | **Look** (the owner): the left one's body | Yes or no: is it beige paint with small rust scratches and dark dirt patches over about a third of it, much like `baked-beige_weathered.png` in the project folder (not plain beige, not all rust or all dirt)? |
+| CW4 | Claude: the picture beside REDcode's 3D view of the project's mesh on `beige_weathered` | How far the shares look the same (the rule was measured on clothing) |
+
+| Run | Result |
+|---|---|
+| 2026-12-18, the owner and Claude, in the game (2.51; the same sitting as "New colors in the game") | **Passed.** CW2: both spawned, seen up close in shade. CW3, the owner: "Yes": beige paint with small orange-brown rust specks and scratches and brownish dirt smudges, the game's own dark grey beside it; so **a flat mask and a microblend place wear in the game**, with no painted mask. CW4 (Claude): the dirt reads lighter and softer than the bake's large dark-brown patches, more tan smudges, mostly along the top edge and one end: either the game lets less of the layer through at that mask value, or blends it more lightly. To measure (a ramp of mask values on one part) before trusting the coverage numbers |
+
+### New Color in the setup editor
+
+Added 2026-12-18 (New colors, on branch `next`): **New Color...** beside a layer's color swatches. Start: Ctrl+F5 with **Run EDGEmat with REDcode main**, on `next`. For EDGEweb's script.
+
+| # | Do | Expect |
+|---|---|---|
+| NC1 | EDGEmat's activity bar icon › **Find** › the magnifier › type `medium_dumpster_a`, Enter. On the line `medium_dumpster_a.mesh`, its **+** (**Add to Desk**). On the **Desk**, under the dumpster, the look `appearance_4` › click its layered material `ml_medium_dumpsters_masksset_all` | The setup editor opens on the dumpster's 11 layers; layer 0 is "iron cast painted 01 300", very dark greyish green |
+| NC2 | Click layer 0 to open its details. In its color filter (**Filter: red, dark blue, grey...**), type `beige` | A note: "None is beige; the closest of this surface's colors first. New Color... adds beige to this surface; Change... picks a surface with more colors.", then greys. A **New Color...** button beside "904 colors on this surface" |
+| NC3 | Click **New Color...**. The box at the top shows `beige`: press Enter | A short progress note, then layer 0's color is a light muted yellow swatch (#d8c8a0), chosen; the map's large green areas turn beige; layer 0 still says "iron cast painted 01 300" with its finish and bumps as before, and no warning. **Output › EDGEmat**: "New color, layer 0: Copied into the project with the color edgemat_d8c8a0 ..." |
+| NC4 | On the Desk, the look `appearance_4` › its eye (**View in 3D**) | REDcode's 3D view: the dumpster's body beige, with its rust, scratches, black paint and graffiti as on the green one |
+| NC5 | Back in the setup editor: Ctrl+Z, then Ctrl+Y | Ctrl+Z: layer 0 green again, map and 3D view too. Ctrl+Y: beige again |
+| NC6 | Close the setup editor's tab › **Save**. On the Desk, the dumpster's **+** (**Add to Project**) › a scratch project (a new empty one) | The project gets the dumpster's setup under a new name, the dumpster mesh pointed at it, and `base\surfaces\materials\metal\iron_cast_painted\edgemat\iron_cast_painted_01_300.mltemplate` (in **Output › EDGEmat**, or right-click a project file › **Reveal in File Explorer** and look under `source\archive\base\surfaces\...`) |
+| NC7 | Afterwards: the Desk's dumpster line › **Remove**; delete the scratch project | |
+
+| Run | Result |
+|---|---|
+
+### New colors in the game
+
+Added 2026-12-18 (design, "New colors": the hand check first). The question: does the game read a surface (`.mltemplate`) from a mod's archive, with a color the game's own copy does not have? The project `E:\Modding\Cyberpunk 2077\Projects\EDGEmat_NewColorCheck` (made by `npm run new-color-check -- --project <folder>`) holds the dumpster at a path of its own, `edgemat\tests\newcolor\dumpster_beige.mesh`, on a setup whose layer 0 (its green paint) is the painted iron's copy with beige (`edgemat_d8c8a0`): nothing of the game's is replaced. Rebuild it with the same command after a change.
+
+| # | Do | Expect |
+|---|---|---|
+| NG1 | With the game closed: the project's archive (`packed\archive\pc\mod\EDGEmat_NewColorCheck.archive`) installed through EDGEdeck (the owner's yes first). Start the game, load a save in daylight | |
+| NG2 | Claude, through REDnode: `world_spawn` the mesh `edgemat\tests\newcolor\dumpster_beige.mesh` (look `appearance_4`) 2 m to V's left, and the game's `base\environment\decoration\garbage\bins\medium_dumpster\medium_dumpster_a.mesh` (look `appearance_4`) 2 m to V's right; `game_image` of both | Two dumpsters side by side |
+| NG3 | **Look** (the owner): the left dumpster | Yes or no: is its body beige (not white, not green), with the same rust, scratches, black paint and graffiti as the green one on the right? White would mean the game did not read the copied surface or its new color |
+| NG4 | Claude: the picture beside REDcode's 3D view of the project's `dumpster_beige.mesh` | The beige reads about the same in both (EDGEmat's bake picks the color's values; how the game reads presets, linear or not, is unverified) |
+
+| Run | Result |
+|---|---|
+| 2026-12-18, the owner and Claude, in the game (2.51; the archive deployed through EDGEdeck, the owner's yes; a save the owner chose, in sun) | **Passed.** NG2: both dumpsters spawned beside V (they stood side-on, so their ends faced V). NG3, the owner: "Yes": the project's dumpster beige, with its dirt and wear, beside the game's green one; so **the game reads a surface (`.mltemplate`) a mod brings, with a color its own copy lacks**. NG4: the beige reads creamy, a little paler than `#d8c8a0` in warm evening light; how the game reads presets (linear or not) is still unmeasured |
+
 ### Cover check
 
 Added 2026-12-16 (EDGEmat #28, from REDcode's side-by-side of the Type-66 Avenger): how a microblend cuts a layer's mask. A layer painted whole got holes where its microblend is black: pale spots over the car's dark fender, which the game does not show. Now a whole layer is solid, one not painted never shows, and between them the cut is where it was (core `microblendCover`), in the baked maps and the live shader. Maps cached by the old rule are not used (`CutVersion`). `npm run build` in `extensions\edgemat`, then `npm run cover-check` (`--save <folder>` writes the fender's color map).
@@ -1425,9 +1548,11 @@ Added 2026-12-09 (M5 step 4, [REDcode #48](https://github.com/Edgemodders/REDcod
 3. With `RenderOptions.basic` (pictures): no decal fields.
 4. `bakeDecal` on a half-clear picture: an `alphaMap`, 0 then 255; on a solid one: none.
 5. A decal from a picture (`meshDecal`, a red disc on see-through, 256 × 128) on the dumpster's sticker patch (`z_decals_e`) in a scratch project's copy of the mesh: `decal`, and an `alphaMap` with the disc's shape (about 65% clear). Added 2026-12-09, since DC3 ran on a game decal only.
+6. A gradient decal's edges (#29): an 8 × 8 grey with a diagonal edge and a red-then-green strip bake to 32 × 32, and the edge sits at more than 16 places down the rows (a smooth line; picked per texel it would sit at 8 at most). Added 2026-12-18. The grey is enlarged smoothly before the colors are picked (`DecalGrow` 4, at least the mask's size, at most 2048 a side), as the game picks per screen pixel.
 
 | Run | Result |
 |---|---|
+| 2026-12-18, Claude, dev PC, game 2.51, branch `next` | **Passed**, all 6 steps. Step 1: `z_decals_a` now 2048 × 1024 (was 512 × 256), `z_decals_f` 2048 × 2048. Step 6: the edge at 21 places. The "Dope" graffiti looked at: smooth outlines. A thin red line shows where blue meets the background, since the smoothed grey passes the strip's red between them; the game filters the grey too, so it likely shows the same (unverified) |
 | 2026-12-09, Claude, dev PC, game 2.5, with step 5 | **Passed**, all 5 steps. Step 5: 256 × 128, 66% clear |
 | 2026-12-09, Claude, dev PC, game 2.5 | **Passed**, all 4 steps. Step 1: `xdecal` 52% clear, `z_decals_a` 64%, `z_decals_f` 93%, `z_decals_e` 11% (the NOTICE sticker: solid, clear edges), `off` 100%. Looked at over a checkerboard: the "Dope" graffiti in its colors with its outline, the NOTICE sticker, the small text faint, the parallax decal's faint shapes. Smoke, the coat check and the unit tests pass |
 
@@ -1439,6 +1564,21 @@ Added 2026-12-09 (M5 step 4): the hand test is REDcode's, "Mesh decals (#48)" in
 |---|---|
 | 2026-12-17, the owner, in REDcode's chat (its docs/testing.md), EDGEmat 0f4fabf | **DC4: passed.** The same dumpster in the game and in REDcode's 3D view: "the graffiti matches the game". Seen beside it, filed as [#29](https://github.com/Edgemodders/EDGEmat/issues/29): blocky graffiti edges up close, two of three hinges green in place of yellow, larger rust patches. **The test passed** |
 | 2026-12-09, EDGEweb by script, `edgemat-main-fad6c3e.vsix`, REDcode main 4ffac3e | **DC1, DC2: as expected. DC3: as expected for a game decal, not as written** (no decal from a picture was made; EDGEmat's decal view check step 5 covers a picture's decal outside the view). DC1: `xdecal`, `z_decals_a`, `z_decals_f`, `z_decals_e` with `alphaMap` and `decal`; `off` `alphaMap` only ("off: cut out"); the metal neither, live. DC2: the "Dope" graffiti (gold letters, blue and green outlines), a red tag, a stencil and the small text as shapes with the green metal and rust round and through them; NOTICE a solid yellow and black rectangle; no white or black rectangles, no stripes; two frames a second apart differ in 8 pixels of 902 × 741. DC3: a copy of an EDGEfab scratch project (the game's "dope" decal, EDGEfab eb931a1): look `default` `off` cut out; look `neon_vending_box2_weathered` `_decal_1` and `_decal_2` with `alphaMap` and `decal`; drawn: only the word's shape on the left side, in color, upright. Not seen: `_decal_2` (the Arasaka logo) on the front, not checked further (its fields were sent; where EDGEfab placed the patch is EDGEfab's to check). DC4: the owner's look, on EDGEweb's page |
+
+### The dumpster beside the game again
+
+Added 2026-12-18 ([#29](https://github.com/Edgemodders/EDGEmat/issues/29), on branch `next`, after 0.4.0): the three differences the owner saw on 2026-12-17 between the game and REDcode's 3D view of one dumpster. Two fixes: gradient decals pick their colors from the grey enlarged smoothly (the graffiti's edges), and the live shader's masks repeat past the UV square (the hinges: half the dumpster's UVs run past 1, where every layer but the base was lost). The larger rust may have the same cause or not: DB3 says. Start: Ctrl+F5 with **Run EDGEmat with REDcode main**, on `next`.
+
+The dumpster: EDGEmat's **Find** view (EDGEmat's activity bar icon › **Find**) › the magnifier › type `medium_dumpster_a`, Enter › the line `medium_dumpster_a.mesh` › its eye (**View in 3D**), then in REDcode's 3D view the look list › **appearance_4**.
+
+| # | Do | Expect |
+|---|---|---|
+| DB1 | Turn the view to the front (the side with the "Dope" graffiti and the NOTICE sticker) and zoom until the three hinges on the front's middle seam fill a third of the view | All three hinges yellow brass. Before: the left one yellow, the middle and right ones green |
+| DB2 | Zoom in on the graffiti's blue and red lines until one line is about 50 px wide | The lines' edges are smooth curves. Before: steps of a few pixels |
+| DB3 | **Look** (the owner): beside your game picture of the same dumpster (2026-12-17, entry 759 of `exterior_-22_25_0_0.streamingsector`, Watson), the bare rust on the green paint near the top edge and at the right | Yes or no: is the rust about the size it is in the game (small specks and scratches), not larger dark patches? |
+
+| Run | Result |
+|---|---|
 
 ### Coat check
 

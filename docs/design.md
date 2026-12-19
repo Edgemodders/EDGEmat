@@ -301,6 +301,8 @@ The list of models comes from the key's own account (Gemini's `models` list, the
 
 **Who plans:** EDGEchat (Claude Code) outside the game; REDagent in the game, with EDGEmat's tools since REDnode 0.45.0 (E1); the Describe box for modders without either.
 
+**Built 2026-12-18 on branch `next`** (merged after 0.4.0): core `compose.ts` (`composeMaterial` on a prop's part as a new look, through `layerPart`; `coverageShare` reads coverage words; `maskForShare` picks each layer's flat mask value so its microblend lets through the share asked, by EDGEmat's cut rule; the masks written as PNGs and a `.masklist` in `source\raw` and imported as the `.mlmask`; a color no surface has made with New colors), MCP `mat_compose` (the planner's brief in its description: game surfaces first, wear as a surface plus a microblend, say where it falls short), and **Compose a Material...** on a part on the Desk (plain pickers; microblends that fit the coverage word first). Not built yet: the **Describe a material** box (one AI call with the modder's key), and Compose on clothing (a garment's setup, not a prop's part). The compose check passes outside the game; whether the game places wear by a flat mask and a microblend as EDGEmat draws it is the hand check "Composed wear in the game".
+
 **Checks first:** a new `.mlmask` written through REDbridge from images, and a new setup on a new mesh shown in the game. **Phase:** M4, beside game materials on a new mesh; custom surfaces stay M6.
 
 ### New colors: a surface copied with a color added (planned 2026-12-18)
@@ -322,6 +324,8 @@ Never over the game's own `.mltemplate`: that recolors every item using the surf
 | Compose | The planner uses it when no surface has the color in words, before it reaches for `mat_generate` |
 
 **Check first, by hand:** one copied steel surface with one beige row, on one prop, packed and shown in the game. **Unverified:** that the game reads an `.mltemplate` from a mod's archive; how close the color bake's math picks the RGB. **Phase:** M6's first step (custom colors), able to start right after 0.4.0, since Compose needs it.
+
+**Built 2026-12-18 on branch `next`** (the owner: "Let's get it all built"; merged after 0.4.0): core `newColor.ts` (`addSurfaceColor`, `presetFor`: the color in linear light over twice the surface texture's mean, as the bake draws a layer; `mergeOwnSurface`; `readOwnTemplates`), a project's own surfaces in every lookup by path (`findTemplate`, `templatesByPath` in `library.ts`), a copy keeping the layer's finish and bumps, an EDGEmat color's swatch from the color picked (`shownColor`: its name carries it), the setup editor's **New Color...**, `mat_edit` `newColor`, and the Desk and Save to Project bringing copies along. The new color check passes outside the game; the hand check in the game ("New colors in the game") is built and waits for the game.
 
 ### Game materials on a new mesh
 

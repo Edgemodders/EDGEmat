@@ -17,7 +17,7 @@
 
 import * as fs from "node:fs";
 import { isFlatNormal, levelPreset, normalStrength, surfaceTextureFile, Uncovered } from "./bake";
-import type { Library, Template } from "./library";
+import { templatesByPath, type Library, type Template } from "./library";
 import { CutSoftness } from "./masks";
 import { microblendLive, readMicroblend } from "./microblend";
 import type { OpenedSetup } from "./openSetup";
@@ -103,7 +103,7 @@ function gather(o: OpenedSetup, lib: Library | undefined, dir: string): Gathered
   const { masks, setup, info } = o;
   if (!masks) return undefined;
   lib ??= o.templates;
-  const byPath = new Map((lib?.templates ?? []).map((t) => [t.path.toLowerCase(), t]));
+  const byPath = templatesByPath(lib);
   const arrays = { masks: new ArrayOf(), color: new ArrayOf(), rough: new ArrayOf(), metal: new ArrayOf(), normal: new ArrayOf(), micro: new ArrayOf() };
   const surface = (into: ArrayOf, texture: string | undefined) => {
     if (!texture) return -1;
@@ -258,7 +258,7 @@ export function liveMaterial(o: OpenedSetup, lib: Library | undefined, dir: stri
   const read = (f: string) => new Uint8Array(fs.readFileSync(f));
   const arrays: LiveMaterial["arrays"] = {};
   for (const [name, a] of Object.entries(p.arrays)) arrays[name] = { layers: a.files.map(read), colour: a.colour, repeat: a.repeat };
-  const textures = p.global ? { edgematGlobal: { png: read(p.global), colour: false, repeat: false } } : undefined;
+  const textures = p.global ? { edgematGlobal: { png: read(p.global), colour: false, repeat: true } } : undefined;
   return { material: { version: LiveVersion, glsl: p.glsl, arrays, textures, uniforms: p.uniforms }, shape: p.shape };
 }
 
@@ -279,7 +279,9 @@ function plan(o: OpenedSetup, lib: Library | undefined, dir: string, global?: st
   const arrays: Record<string, { files: string[]; colour: boolean; repeat: boolean }> = {};
   const moved = {} as Record<keyof Gathered["arrays"], number[]>;
   const spec: [keyof Gathered["arrays"], string, boolean, boolean][] = [
-    ["masks", "edgematMasks", false, false],
+    // Masks repeat past the UV square as the game's do: half the dumpster's UVs run past 1, and clamped they
+    // read the mask's edge, so every layer but the base vanished there (#29, its hinges).
+    ["masks", "edgematMasks", false, true],
     ["color", "edgematColor", true, true],
     ["rough", "edgematRough", false, true],
     ["metal", "edgematMetal", false, true],

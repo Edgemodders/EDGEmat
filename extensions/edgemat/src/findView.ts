@@ -4,9 +4,8 @@
 // view (deskView.ts) shows its meshes the same way.
 
 import * as fs from "node:fs";
-import * as path from "node:path";
 import * as vscode from "vscode";
-import { deskLabel, deskPartFolder, deskProjectName, isFilePath, itemMaterials, itemsWearing, loadItems, meshMaterials, propRecord, searchItems, type BridgeClient, type Desk, type DeskEntry, type ItemEntry, type ItemLook, type MaterialTarget, type MaterialUse, type MeshLook, type WornBy } from "./core";
+import { deskLabel, deskPartFolder, deskProjectName, isFilePath, itemMaterials, itemsWearing, loadItems, meshMaterials, onDisk, propRecord, searchItems, type BridgeClient, type Desk, type DeskEntry, type ItemEntry, type ItemLook, type MaterialTarget, type MaterialUse, type MeshLook, type WornBy } from "./core";
 import { gameUri, optionsQuery, SetupEditor } from "./setupEditor";
 import { appendPaths } from "./tips";
 
@@ -256,7 +255,7 @@ export class FindView implements vscode.TreeDataProvider<Node> {
         const md = new vscode.MarkdownString();
         md.appendMarkdown(`**${u.name}**${u.chunks > 1 ? ` (${u.chunks} chunks across LODs)` : ""}\n\n`);
         if (u.multilayered) {
-          const edited = !node.changed && !!node.desk && !!u.setup && !(node.root && fs.existsSync(path.join(node.root, u.setup))) && !!this.desk?.copyOf({ id: node.desk }, u.setup);
+          const edited = !node.changed && !!node.desk && !!u.setup && !(node.root && fs.existsSync(onDisk(node.root, u.setup))) && !!this.desk?.copyOf({ id: node.desk }, u.setup);
           const surface = !!node.deskArchive && !!u.setup && u.setup.toLowerCase().startsWith(`${deskPartFolder(node.mesh)}\\`.toLowerCase());
           t.description = `${changedHere}${edited ? "edited on the Desk · " : ""}${surface ? "a game surface" : "multilayered"} · ${file(u.setup ?? "no setup")}`;
           t.iconPath = new vscode.ThemeIcon("layers");
@@ -324,7 +323,7 @@ export class FindView implements vscode.TreeDataProvider<Node> {
   /** The mesh behind a node, for View in 3D, with the look (mesh appearance) the node shows; the project's copy when Find read that. */
   static meshOf(node: unknown): { mesh: string; appearance?: string } | undefined {
     const n = node as Node | undefined;
-    const at = (p: string, root?: string) => (root ? path.join(root, p) : p);
+    const at = (p: string, root?: string) => (root ? onDisk(root, p) : p);
     return n?.kind === "meshFile" ? { mesh: at(n.path, n.root), appearance: n.appearance } : n?.kind === "mesh" ? { mesh: at(n.mesh.mesh, n.root), appearance: n.mesh.appearance } : undefined;
   }
 
@@ -346,7 +345,7 @@ export class FindView implements vscode.TreeDataProvider<Node> {
  * when a project mesh's `root` holds one, else the game's (from the Desk, `desk`: its Desk copy once edited).
  */
 export function openFoundSetup(setup: string, mask?: string, via?: string, root?: string, desk?: string, mesh?: string, look?: string): Thenable<unknown> {
-  const local = root ? path.join(root, setup) : undefined;
+  const local = root ? onDisk(root, setup) : undefined;
   const uri = local && fs.existsSync(local) ? vscode.Uri.file(local).with({ query: optionsQuery({ mask, via, mesh, look }) }) : gameUri(setup, { mask, via, desk, mesh, look });
   return vscode.commands.executeCommand("vscode.openWith", uri, SetupEditor.viewType);
 }

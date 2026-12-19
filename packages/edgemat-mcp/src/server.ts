@@ -18,7 +18,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { z } from "zod";
 import {
-  addToInventory, applyLayerEdit, BridgeClient, buildLibrary, defaultCacheDir, Desk, deskLabel, describeSurface, findSurface, gamePathInProject, isGameFile, itemMaterials, itemsWearing, loadItems, meshesToPoint, meshesUsing, meshMaterials, newPathFor, openSetup, patchFromWords, projectAt,
+  addSurfaceColor, CloseColor, composeMaterial, findTemplate, addToInventory, applyLayerEdit, BridgeClient, buildLibrary, defaultCacheDir, Desk, deskLabel, describeSurface, findSurface, gamePathInProject, isGameFile, itemMaterials, itemsWearing, loadItems, meshesToPoint, meshesUsing, meshMaterials, newPathFor, openSetup, patchFromWords, projectAt,
   saveToProject, searchItems, isCurrent, isGameFolder, loadLibrary, loadMicroblends, nearestColors, parseColor, plainColorName, resolveBridge, resolveGame, searchMicroblends, searchTemplates, suffixFor, vscodeUserSettings, withSetup,
   applyMaterial, materialsFromModel, applyPatterns, applyRecipe, describeLook, RestyleBrief, generateTexture, envKey, imageAsPng, keysBridgeExe, KeysBridge, McpKeyCaller, type KeyService, makeMaterial, materialSlug, texturePrompt, Services,
   bridgeOver, loadReshape, readPng, reshapeBack, reshapeChange, reshapeFit, reshapeModel, reshapeViews, resize, Tripo, writePng,
@@ -287,6 +287,12 @@ const LayerEditSchema = z.object({
   layer: z.number().int().min(0).describe("The layer's index, as mat_describe lists it (0 is the base)"),
   surface: z.string().optional().describe("A new surface: a game path, a template name, or words that fit one surface. Its presets reset to the new surface's defaults unless given too"),
   color: z.string().optional().describe("A color preset name, or a color as words ('dark red'), #rrggbb or 'r g b': the surface's closest preset is used, and how close it is comes back in notes"),
+  newColor: z
+    .boolean()
+    .optional()
+    .describe(
+      "With color: when the surface has nothing close (notes say 'clearly different'), copy the surface into the project (or the Desk entry) with this exact color added, and point the layer at the copy, keeping its grain, finish and wear. Needs project or save 'desk'; not with preview",
+    ),
   roughness: z.string().optional().describe("A roughness preset name, or words from its plain description ('glossy', 'matte')"),
   roughnessContrast: z.string().optional(),
   metal: z.string().optional().describe("A metal preset name, or words ('not metal', 'fully metal')"),
@@ -337,7 +343,32 @@ server.registerTool(
       let edited = o.setup;
       const notes: string[] = [];
       for (const e of edits) {
-        const { layer, ...words } = e;
+        const { layer, newColor, ...words } = e;
+        if (newColor && words.color !== undefined) {
+          // New colors: the layer's surface (or the one asked for) copied with the exact color, when it has nothing close.
+          if (preview) return failure(new Error("newColor writes a copy of the surface into the project or the Desk: run it without preview."));
+          const archive =
+            save === "desk" ? (source.gamePath ? desk.archiveOf(entry ?? desk.open("setup", source.gamePath).entry) : undefined)
+            : project ? projectAt(project)?.archive : undefined;
+          if (!archive) return failure(new Error("newColor needs somewhere to write the surface's copy: pass project, or save 'desk' for a setup with a game path."));
+          const surface = words.surface !== undefined ? patchFromWords(edited, layer, { surface: words.surface }, lib).patch.material : edited.layers[layer]?.material;
+          const t = surface ? findTemplate(lib, surface) : undefined;
+          const target = parseColor(words.color);
+          const info = t && describeSurface(t);
+          const exact = info?.colors.find((c) => c.name.toLowerCase() === words.color!.trim().toLowerCase());
+          const near = info && target && !exact ? nearestColors(info, target, 1)[0] : undefined;
+          if (t && target && !exact && (!near || near.distance > CloseColor)) {
+            const made = await addSurfaceColor(b, lib, cacheDir, archive, t.path, words.color);
+            notes.push(...made.notes.map((n) => `Layer ${layer}: ${n}`));
+            const r = applyLayerEdit(edited, layer, { material: made.surface, colorScale: made.name }, lib);
+            edited = r.setup;
+            notes.push(...r.notes.map((n) => `Layer ${layer}: ${n}`));
+            delete words.color;
+            delete words.surface;
+          } else if (near) {
+            notes.push(`Layer ${layer}: ${t!.title} has ${near.plain} (${near.name}) close enough to "${words.color}" (distance ${near.distance}), so no new color was made.`);
+          }
+        }
         const w = patchFromWords(edited, layer, words, lib);
         const r = applyLayerEdit(edited, layer, w.patch, lib);
         edited = r.setup;
@@ -890,6 +921,60 @@ server.registerTool(
         next: p.entry
           ? "It changed on the Desk only: mat_desk to_project with this id puts the changed mesh and its files in a project."
           : "Pack the project and install it (REDcode: Pack and Play), then switch the prop to the new appearance in the game. The setup opens in EDGEmat's setup editor (mat_edit) for each layer's color, tiling and the rest.",
+      });
+    } catch (e) {
+      return failure(e);
+    }
+  },
+);
+
+const ComposeLayerSchema = PartLayerSchema.extend({
+  coverage: z
+    .union([z.string(), z.number()])
+    .optional()
+    .describe("How much of the part it covers: all (default), most, half, patches, light wear, scratches, specks, a share 0 to 1, or '30%'. Short of all needs a microblend, which places it"),
+  microblend: z.string().optional().describe("Where a partial layer shows: a microblend's path, name or words (mat_microblends): scratches_random_01, paint_chips, edgewear_01, dirt_stains, dust_fine..."),
+  microblendTile: z.number().min(0.01).max(1000).optional().describe("How many times the microblend repeats: a larger number makes smaller wear"),
+});
+
+server.registerTool(
+  "mat_compose",
+  {
+    annotations: Annotations.local,
+    description:
+      "Composes a whole layered material for a prop's part from a recipe, as a new appearance (design, 'Compose a material'): a base surface and color, then layers of wear, rust, dirt or paint, each with a coverage in words. " +
+      "No painted mask is needed: each layer's mask is one flat value for the whole part, chosen so its microblend lets through the share asked ('light wear' about 15%, 'patches' 30%), as the game cuts a layer where its mask and microblend add up past 1 (measured on clothing; on a composed prop unverified in the game). A partial layer therefore needs a microblend. " +
+      "A color no surface has close (beige on painted metal) is added to a copy of the surface in the project (New colors), unless newColors is false. " +
+      "Plan the recipe from the words or a picture: game surfaces first (mat_templates; mat_colors for a surface's colors), wear as a surface plus a microblend (mat_microblends), and say where the result falls short. " +
+      "Writes the masks (.mlmask, through the project's source\\raw), the setup, its .mi, a material entry and the appearance copied from `from`; mat_layer_part's rules apply. desk_id in place of project: a game mesh on the Desk. " +
+      "Returns each layer's share asked and what its microblend lets through. REDcode's 3D view (View in 3D) shows the appearance.",
+    inputSchema: {
+      project: z.string().optional().describe("The WolvenKit project folder; or desk_id"),
+      desk_id: z.string().optional().describe("A game mesh's Desk entry (mat_desk list), in place of project"),
+      mesh: z.string().describe("The mesh's game path"),
+      part: z.string().describe("The material entry the part uses now (mat_parts)"),
+      appearance: z.string().describe("The new appearance's name, such as crate_beige_weathered"),
+      from: z.string().optional().describe("The appearance to copy; default the mesh's first"),
+      base: PartLayerSchema.describe("Layer 0, over the whole part: a surface and its color"),
+      layers: z.array(ComposeLayerSchema).min(1).max(19).describe("The layers over the base, bottom first"),
+      newColors: z.boolean().optional().describe("Add a color no surface has close to a copy of the surface; default true"),
+    },
+  },
+  async ({ project, desk_id, mesh, part, appearance, from, base, layers, newColors }) => {
+    try {
+      const b = await getBridge();
+      const p = await partPlace(project, desk_id, b);
+      if (p.entry && p.entry.path.toLowerCase() !== mesh.toLowerCase()) throw new Error(`Desk entry ${p.entry.id} is ${p.entry.path}, not ${mesh}.`);
+      const raw = path.join(path.dirname(p.archive), "raw");
+      const r = await composeMaterial(b, await library(), cacheDir, p.archive, raw, { mesh, part, appearance, from, base, layers, newColors }, p.entry ? deskPartFolder(mesh) : undefined);
+      if (p.entry) desk.markPart(p.entry.id, r.materialEntry, true);
+      return text({
+        saved: { ...(p.entry ? { desk: p.entry.id } : {}), where: p.where, appearance: r.appearance, materialEntry: r.materialEntry, setup: r.setup, mi: r.mi, mask: r.mask, files: r.written },
+        layers: r.layerList.map((l) => ({ layer: l.index, surface: l.surface, color: l.color, asked: `${Math.round(l.asked * 100)}%`, covers: `${Math.round(l.covers * 100)}%`, microblend: l.microblend })),
+        notes: r.notes.length ? r.notes : undefined,
+        next: p.entry
+          ? "It changed on the Desk only: mat_desk to_project with this id puts the changed mesh and its files in a project. View in 3D shows the new appearance."
+          : "View it in REDcode's 3D view on the new appearance; adjust a layer with mat_edit on the setup. Pack the project and install it (REDcode: Pack and Play) to see it in the game.",
       });
     } catch (e) {
       return failure(e);

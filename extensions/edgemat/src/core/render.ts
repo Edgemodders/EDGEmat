@@ -9,7 +9,6 @@
 // with glTF's conventions, green up, so green is turned over before sending (viewerNormal).
 
 import * as fs from "node:fs";
-import * as path from "node:path";
 import { bakeCoat, bakeColor, bakeNormal, bakeShine, isFlatNormal } from "./bake";
 import type { BridgeClient } from "./bridgeClient";
 import { Desk } from "./desk";
@@ -19,7 +18,7 @@ import { liveMaterial, type LiveMaterial } from "./live";
 import { readPng, resize, writePng, type Image } from "./maps";
 import type { Library } from "./library";
 import { openSetup, type OpenedSetup, type SetupSource } from "./openSetup";
-import { projectArchive } from "./project";
+import { onDisk, projectArchive } from "./project";
 
 /** The shape REDcode's viewer takes (REDcode `src/edgemat.ts`): PBR maps in the mesh's UV space, as PNG bytes. */
 export interface RenderedMaterial {
@@ -96,7 +95,7 @@ export async function renderMaterials(bridge: BridgeClient, lib: Library | undef
   const uses = req.materials?.length
     ? await namedMaterials(bridge, req.mesh, req.materials, [root, back])
     : (await meshMaterials(bridge, req.mesh, req.appearance ?? "default", [root, back]))[0]?.materials ?? [];
-  const local = (p: string) => [root, back].map((r) => (r ? path.join(r, p) : "")).find((f) => f && fs.existsSync(f));
+  const local = (p: string) => [root, back].map((r) => (r ? onDisk(r, p) : "")).find((f) => f && fs.existsSync(f));
   const out: Record<string, RenderedMaterial> = {};
   for (const use of uses) {
     try {
@@ -279,9 +278,13 @@ async function materialMaps(bridge: BridgeClient, lib: Library | undefined, dir:
  * game's shader). Plain (mesh_decal.mt and kin): the picture's color times DiffuseColor, its alpha times
  * DiffuseAlpha. Gradient recolor: the picture's grey picks a color from the gradient strip (its middle row),
  * and the see-through is the strip's alpha there times the mask's grey, the picture's alpha and DiffuseAlpha.
- * `alpha` is left out when every pixel shows.
+ * The game picks the strip's color per screen pixel from the smoothly filtered grey, so a color's edge is a
+ * smooth line; picked per texel, the edges follow the texel grid (#29: the dumpster's graffiti, a 512 × 256
+ * grey, showed steps up close). So the grey is enlarged smoothly first, to `DecalGrow` times its size and at
+ * least the mask's, at most `DecalMaxSide` a side. `alpha` is left out when every pixel shows.
  */
 export function bakeDecal(diffuse: Image, gradient: Image | undefined, mask: Image | undefined, color: [number, number, number] | undefined, diffuseAlpha: number): { color: Image; alpha?: Image } {
+  if (gradient) diffuse = decalGrown(diffuse, mask);
   const { width: w, height: h } = diffuse;
   const m = mask && (mask.width !== w || mask.height !== h ? resize(mask, w, h, false) : mask);
   const out = new Uint8Array(w * h * 4), a = new Uint8Array(w * h * 4);
@@ -312,6 +315,19 @@ export function bakeDecal(diffuse: Image, gradient: Image | undefined, mask: Ima
     a[i + 3] = 255;
   }
   return { color: { width: w, height: h, data: out }, alpha: clear ? { width: w, height: h, data: a } : undefined };
+}
+
+/** How much a gradient decal's grey is enlarged before its colors are picked, and the largest side it may reach. */
+export const DecalGrow = 4;
+export const DecalMaxSide = 2048;
+
+/** A gradient decal's grey enlarged smoothly (bilinear) for the color pick: see bakeDecal. */
+export function decalGrown(diffuse: Image, mask: Image | undefined): Image {
+  const { width: w, height: h } = diffuse;
+  let f = Math.max(DecalGrow, mask ? Math.max(mask.width / w, mask.height / h) : 1);
+  f = Math.min(f, DecalMaxSide / Math.max(w, h));
+  if (f <= 1) return diffuse;
+  return resize(diffuse, Math.round(w * f), Math.round(h * f), false);
 }
 
 /**

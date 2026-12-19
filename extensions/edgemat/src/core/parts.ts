@@ -11,8 +11,8 @@ import { applyMaterial, restoreMaterial } from "./apply";
 import type { BridgeClient } from "./bridgeClient";
 import { applyLayerEdit, DefaultMicroblend, patchFromWords, setupToJson, type LayerWords } from "./edit";
 import { namedMaterials } from "./find";
-import { gameKey, jsonValue, type Library, type Template } from "./library";
-import { localMaterial, readJson, writeJson } from "./project";
+import { findTemplate, gameKey, jsonValue, type Library, type Template } from "./library";
+import { asGamePath, localMaterial, onDisk, readJson, writeJson } from "./project";
 import { layerDefault, LayerFields, parseSetup, type Setup, type SetupLayer } from "./setup";
 import { primitives, readGlb } from "./glb";
 import { describeSurface } from "./surface";
@@ -62,7 +62,7 @@ export function propRecord(archive: string, mesh: string): PropRecord | undefine
     }
   };
   const raw = rawOf(archive);
-  const beside = path.join(raw, path.dirname(mesh), `${path.basename(mesh, path.extname(mesh))}.edgefab.json`);
+  const beside = onDisk(raw, path.dirname(mesh), `${path.basename(mesh, path.extname(mesh))}.edgefab.json`);
   const direct = fs.existsSync(beside) ? read(beside) : undefined;
   if (direct) return direct;
   // Elsewhere in the raw folder: a few levels down at most.
@@ -129,7 +129,7 @@ export const partFolder = (mesh: string) => `${path.dirname(mesh).replace(/\//g,
  */
 export const deskPartFolder = (mesh: string) => `${path.dirname(mesh).replace(/\//g, "\\")}\\edgemat\\${path.basename(mesh, path.extname(mesh))}`;
 
-const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "") || "part";
+export const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "") || "part";
 const stemWords = (p: string) => path.basename(p, path.extname(p)).replace(/[_-]+/g, " ").trim();
 
 /** Each material entry of a mesh in a project (its parts) and what it wears now. */
@@ -154,15 +154,15 @@ export async function partsOf(bridge: BridgeClient, lib: Library | undefined, ar
 async function wearOf(bridge: BridgeClient, lib: Library | undefined, archive: string, mesh: string, name: string, mi: string | undefined, ownValues: boolean, model?: string): Promise<PartWear> {
   if (!mi) return { kind: "other", plain: "no material" };
   if (model && lower(mi) === lower(model) && !ownValues) return { kind: "model", mi, plain: "the model's own texture" };
-  const inProject = fs.existsSync(path.join(archive, mi));
-  if (inProject && [partFolder(mesh), deskPartFolder(mesh)].some((f) => lower(path.dirname(mi)) === lower(f))) {
+  const inProject = fs.existsSync(onDisk(archive, mi));
+  if (inProject && [partFolder(mesh), deskPartFolder(mesh)].some((f) => lower(path.win32.dirname(mi)) === lower(f))) {
     const setup = mi.replace(/\.mi$/i, ".mlsetup");
-    if (fs.existsSync(path.join(archive, setup))) {
+    if (fs.existsSync(onDisk(archive, setup))) {
       try {
         const s = parseSetup((await readJson(bridge, archive, setup)).json);
         const l = s.layers[0];
-        const titleOf = (p: string) => lib?.templates.find((x) => lower(x.path) === lower(p))?.title ?? stemWords(p);
-        const t = lib?.templates.find((x) => lower(x.path) === lower(l.material));
+        const titleOf = (p: string) => findTemplate(lib, p)?.title ?? stemWords(p);
+        const t = findTemplate(lib, l.material);
         const c = t ? describeSurface(t).colors.find((x) => x.name === l.colorScale) : undefined;
         const plain = `${titleOf(l.material)}${c ? `, ${c.plain}` : ""}`;
         if (s.layers.length > 1) {
@@ -209,7 +209,7 @@ export interface PartResult {
 }
 
 /** A setup of one layer, all defaults, before the surface goes on. */
-function oneLayer(): Setup {
+export function oneLayer(): Setup {
   const layer = {} as SetupLayer;
   for (const k of LayerFields) (layer as unknown as Record<string, unknown>)[k] = layerDefault(k);
   layer.microblend = DefaultMicroblend;
@@ -257,7 +257,7 @@ export async function useSurface(bridge: BridgeClient, lib: Library, archive: st
   notes.push(...said.map((n) => n.replace(/^Layer 0: /, "")));
   const edit = applyLayerEdit(setup, 0, patch, lib);
   setup = edit.setup;
-  const t = lib.templates.find((x) => lower(x.path) === lower(setup.layers[0].material));
+  const t = findTemplate(lib, setup.layers[0].material);
   // Without a color named: the surface's own default (applyLayerEdit set it).
   let tile = choice.tile;
   if (tile === undefined) {
@@ -284,12 +284,12 @@ async function partSize(bridge: BridgeClient, archive: string, mesh: string, mat
   const app = (root.appearances ?? []).map((a: Json) => a.Data ?? a)[0];
   const chunkMaterials: string[] = (app?.chunkMaterials ?? []).map((n: Json) => String(jsonValue(n)));
   const scratch = path.join(path.dirname(archive), "raw", "edgemat", "parts", "export");
-  const src = path.join(archive, mesh);
+  const src = onDisk(archive, mesh);
   if (!fs.existsSync(src)) return undefined;
   const out = await bridge.exportFile(src, archive, scratch, { meshMaterials: false });
   const rel = out.written.find((f) => /\.glb$/i.test(f));
   if (!out.ok || !rel) return undefined;
-  const glbFile = path.join(scratch, rel);
+  const glbFile = onDisk(scratch, rel);
   const g = readGlb(fs.readFileSync(glbFile));
   fs.rmSync(glbFile, { force: true });
   let area = 0, uvArea = 0;
@@ -313,6 +313,9 @@ async function partSize(bridge: BridgeClient, archive: string, mesh: string, mat
 export interface PartLayer extends SurfaceChoice {
   /** 0 to 1. Default 1. */
   opacity?: number;
+  /** How many times the microblend repeats (mbTile): smaller wear is a larger number. */
+  microblendTile?: number;
+  microblendContrast?: number;
 }
 
 export interface LayerPartRequest {
@@ -377,15 +380,16 @@ export async function layerPart(bridge: BridgeClient, lib: Library, archive: str
   if (!req.layers?.length) throw new Error("Give at least one layer over the base.");
   if (req.keep && req.base) throw new Error("Give keep or base, not both: keep keeps the part's own layers under the new ones, base starts from one surface.");
   if (!req.keep && req.layers.length + 1 > MostLayers) throw new Error(`A setup takes at most ${MostLayers} layers; this asks for ${req.layers.length + 1}.`);
-  let mask = req.mask.replace(/\//g, "\\");
+  // A file on disk keeps its own slashes (a Linux path, #27); a game path takes backslashes.
+  let mask = path.isAbsolute(req.mask) ? req.mask : req.mask.replace(/\//g, "\\");
   if (path.isAbsolute(mask)) {
-    const rel = path.relative(archive, mask);
+    const rel = asGamePath(path.relative(archive, mask));
     if (rel.startsWith("..") || path.isAbsolute(rel)) throw new Error(`The mask ${req.mask} is not in this project's archive folder (${archive}).`);
     mask = rel;
   }
   if (!/\.mlmask$/i.test(mask)) throw new Error(`The mask is an .mlmask file: ${req.mask}.`);
   const notes: string[] = [];
-  if (!fs.existsSync(path.join(archive, mask))) notes.push(`The mask ${mask} is not in the project: the game must have it, or the appearance shows no layers but the base.`);
+  if (!fs.existsSync(onDisk(archive, mask))) notes.push(`The mask ${mask} is not in the project: the game must have it, or the appearance shows no layers but the base.`);
 
   const { json } = await readJson(bridge, archive, mesh);
   const root = json.Data.RootChunk;
@@ -401,7 +405,7 @@ export async function layerPart(bridge: BridgeClient, lib: Library, archive: str
 
   // Layer 0: the base named, else the surface the part wears now.
   let setup: Setup;
-  const words = (l: PartLayer): LayerWords => ({ surface: l.surface, color: l.color, roughness: l.roughness, metal: l.metal, bumps: l.bumps, microblend: l.microblend, tile: l.tile, opacity: l.opacity });
+  const words = (l: PartLayer): LayerWords => ({ surface: l.surface, color: l.color, roughness: l.roughness, metal: l.metal, bumps: l.bumps, microblend: l.microblend, tile: l.tile, opacity: l.opacity, microblendTile: l.microblendTile, microblendContrast: l.microblendContrast });
   const put = (index: number, l: PartLayer) => {
     const { patch, notes: said } = patchFromWords(setup, index, words(l), lib);
     notes.push(...said);
@@ -507,8 +511,8 @@ export async function materialFit(bridge: BridgeClient, mi: string, archive?: st
     const k = lower(current);
     let root = cache.get(k);
     if (!root) {
-      const local = archive && fs.existsSync(path.join(archive, current));
-      const r = local ? await bridge.fileToJson(path.join(archive!, current)) : await bridge.toJson(current);
+      const local = archive && fs.existsSync(onDisk(archive, current));
+      const r = local ? await bridge.fileToJson(onDisk(archive!, current)) : await bridge.toJson(current);
       if (!r.json) throw new Error(`${current} could not be read.`);
       root = JSON.parse(r.json).Data.RootChunk as Json;
       cache.set(k, root);
@@ -573,7 +577,7 @@ export function dropPartFiles(archive: string, material: string, folder: string)
   const out: string[] = [];
   for (const ext of [".mi", ".mlsetup"]) {
     const rel = `${folder}\\${slug(material)}${ext}`;
-    const f = path.join(archive, rel);
+    const f = onDisk(archive, rel);
     if (fs.existsSync(f)) {
       fs.rmSync(f, { force: true });
       out.push(rel);

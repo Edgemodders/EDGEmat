@@ -5,6 +5,7 @@
 // (the graffiti): colors from its strip, not grey. 3. As a picture (RenderOptions.basic): no decal fields.
 // 4. bakeDecal on a plain picture: its alpha becomes the alphaMap, a solid one leaves it out. 5. A decal made from a
 // picture (meshDecal) on the dumpster's sticker patch, in a scratch project: drawn with the picture's shape.
+// 6. A gradient decal's edges: smooth lines, not texel steps (#29).
 // Run `npm run build` first. Steps: docs/testing.md, "Decal view check".
 //
 //   node scripts/decal-view-check.mjs [--save <folder>]   (--save writes each decal's color and alpha PNGs)
@@ -98,6 +99,22 @@ try {
   const b1 = core.bakeDecal(pic, undefined, undefined, undefined, 1);
   const b2 = core.bakeDecal(solid, undefined, undefined, undefined, 1);
   check(!!b1.alpha && b1.alpha.data[0] === 0 && b1.alpha.data[15 * 4] === 255 && !b2.alpha, `4 bakeDecal: half clear gives an alphaMap (0 then 255), solid gives none`);
+
+  // 6. A gradient decal's edges are smooth lines, not texel steps (#29): an 8 x 8 grey with a diagonal edge, a strip
+  // red then green. Picked per texel, the edge would sit at 8 places at most; picked from the enlarged grey, each
+  // row of the 32 x 32 result moves it.
+  const diag = { width: 8, height: 8, data: new Uint8Array(256) };
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) diag.data.set(x + y < 8 ? [0, 0, 0, 255] : [255, 255, 255, 255], (y * 8 + x) * 4);
+  const strip = { width: 64, height: 4, data: new Uint8Array(64 * 4 * 4) };
+  for (let y = 0; y < 4; y++) for (let x = 0; x < 64; x++) strip.data.set(x < 32 ? [255, 0, 0, 255] : [0, 255, 0, 255], (y * 64 + x) * 4);
+  const smooth = core.bakeDecal(diag, strip, undefined, undefined, 1).color;
+  const edges = new Set();
+  for (let y = 0; y < smooth.height; y++) {
+    let x = 0;
+    while (x < smooth.width && smooth.data[(y * smooth.width + x) * 4 + 1] < 128) x++;
+    edges.add(x);
+  }
+  check(smooth.width === 32 && edges.size > 16, `6 a gradient decal's edge: ${smooth.width} x ${smooth.height} from 8 x 8, the edge at ${edges.size} places (more than 16: a smooth line)`);
 
   // 5. A decal from a picture (EDGEmat #23's meshDecal: a red disc on see-through) on the dumpster's sticker patch,
   // in a scratch project's copy of the mesh: drawn as a decal whose alphaMap is the disc's shape.
