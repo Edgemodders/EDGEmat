@@ -9,6 +9,7 @@
 // flat. 5. A partial coverage with no microblend is refused with a plain message. Without --project: 6. the same
 // recipe on the part itself (onPart), twice, adds no look and no entry. 7. useSurface with newColor puts the exact
 // color on a copy of the surface, and takes the composed mask away. 8. A name and onPart together, or neither: refused.
+// 9. No flat mask stays in source\raw, and source\archive holds only files the calls listed in `written`.
 // Run `npm run build` first. Steps: docs/testing.md, "Compose check".
 //
 //   node scripts/compose-check.mjs [--project <folder>]   (--project: into that project, packed, for the game)
@@ -136,6 +137,14 @@ try {
     const closest = await core.useSurface(bridge, lib, archive, mesh, body, { surface: iron, color: "beige" }, undefined, dir);
     check(own.wears.kind === "surface" && own.wears.color === "edgemat_d8c8a0" && made.written.includes(core.ownSurfacePath(iron)) && !exists(on.mask) && closest.color !== "edgemat_d8c8a0" && closest.surface.path === iron,
       `7 ${path.win32.basename(iron, ".mltemplate")} in beige: newColor wears ${own.wears.color}, without it ${closest.color}; the composed mask ${exists(on.mask) ? "left behind!" : "gone"}`);
+
+    // 9 (EDGEfab relies on it). Nothing stays that `written` does not name: none of the flat masks in source\raw, and
+    // in source\archive only files one of the calls listed.
+    const filesUnder = (d) => fs.readdirSync(d, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.relative(d, path.join(e.parentPath, e.name)).replace(/\//g, "\\"));
+    const masksLeft = filesUnder(raw).filter((f) => /\.masklist$|_layers\\/i.test(f));
+    const listed = new Set([...r.written, ...on.written, ...made.written, ...closest.written].map((f) => f.toLowerCase()));
+    const unlisted = filesUnder(archive).filter((f) => !listed.has(f.toLowerCase()));
+    check(!masksLeft.length && !unlisted.length, `9 nothing left unlisted: ${masksLeft.length} mask files in source\\raw, ${unlisted.length} unlisted in source\\archive${unlisted.length ? ` (${unlisted.join(", ")})` : ""}`);
 
     // 8. Refused before any file is written: neither a name nor onPart, or both.
     const said = async (more) => core.composeMaterial(bridge, lib, dir, archive, raw, { ...recipe, ...more }).then(() => "accepted!", (e) => e.message);

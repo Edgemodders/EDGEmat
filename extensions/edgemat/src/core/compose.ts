@@ -180,22 +180,34 @@ export async function composeMaterial(bridge: BridgeClient, lib: Library, dir: s
   const mask = `${folder}\\${name}.mlmask`;
   const rawFolder = onDisk(raw, folder);
   const layerDir = path.join(rawFolder, `${name}_layers`);
-  fs.rmSync(layerDir, { recursive: true, force: true });
-  fs.mkdirSync(layerDir, { recursive: true });
-  const names: string[] = [];
-  values.forEach((v, i) => {
-    const png = new PNG({ width: MaskSide, height: MaskSide });
-    const g = Math.round(v * 255);
-    for (let p = 0; p < MaskSide * MaskSide; p++) png.data.set([g, g, g, 255], p * 4);
-    // Named _0, _1, ...: WolvenKit adds a white layer 0 of its own when the first file's name does not end in _0.
-    const out = `${name}_layers/${name}_${i}.png`;
-    fs.writeFileSync(path.join(rawFolder, out), PNG.sync.write(png));
-    names.push(out);
-  });
   const list = path.join(rawFolder, `${name}.masklist`);
-  fs.writeFileSync(list, names.join("\n"));
-  await bridge.importFile(list, raw, archive, false);
-  if (!fs.existsSync(onDisk(archive, mask))) throw new Error(`REDbridge did not make the mask set ${mask} from ${list}.`);
+  fs.rmSync(layerDir, { recursive: true, force: true });
+  /** The topmost folder made here, when the project had none yet. */
+  const firstMade = fs.mkdirSync(layerDir, { recursive: true });
+  try {
+    const names: string[] = [];
+    values.forEach((v, i) => {
+      const png = new PNG({ width: MaskSide, height: MaskSide });
+      const g = Math.round(v * 255);
+      for (let p = 0; p < MaskSide * MaskSide; p++) png.data.set([g, g, g, 255], p * 4);
+      // Named _0, _1, ...: WolvenKit adds a white layer 0 of its own when the first file's name does not end in _0.
+      const out = `${name}_layers/${name}_${i}.png`;
+      fs.writeFileSync(path.join(rawFolder, out), PNG.sync.write(png));
+      names.push(out);
+    });
+    fs.writeFileSync(list, names.join("\n"));
+    await bridge.importFile(list, raw, archive, false);
+    if (!fs.existsSync(onDisk(archive, mask))) throw new Error(`REDbridge did not make the mask set ${mask} from ${list}.`);
+  } finally {
+    // Flat masks are only a step to the .mlmask, and made anew each time: none stay in source\raw, so every file
+    // a composed material leaves is in `written` (EDGEfab relies on it). Folders made here go too, while empty.
+    fs.rmSync(layerDir, { recursive: true, force: true });
+    fs.rmSync(list, { force: true });
+    for (let d = rawFolder; firstMade && (d === firstMade || d.startsWith(firstMade + path.sep)); d = path.dirname(d)) {
+      if (fs.existsSync(d) && fs.readdirSync(d).length) break;
+      fs.rmSync(d, { recursive: true, force: true });
+    }
+  }
 
   const r = await layerPart(bridge, lib, archive, { mesh: req.mesh, part: req.part, appearance: req.appearance, onPart: req.onPart, from: req.from, base: resolved[0], layers: resolved.slice(1), mask }, folder);
   const copies = resolved.map((l) => l.surface).filter((s) => /\\edgemat\\[^\\]+\.mltemplate$/i.test(s) && fs.existsSync(onDisk(archive, s)));

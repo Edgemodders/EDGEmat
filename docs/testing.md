@@ -68,7 +68,7 @@ Last updated 2026-10-26.
 | [Cover check](#cover-check) | From `npm run cover-check` | #28, before 0.4.0 | 2026-12-16 | **Passed** (Claude, outside the game, all 3 steps). The Avenger's look: CC3 |
 | [New color check](#new-color-check) | From `npm run new-color-check` | New colors (M6), after 0.4.0 (branch `next`) | 2026-12-18 | **Passed** (Claude, outside the game, all 5 steps). In the game: "New colors in the game" |
 | [EDGEmat on Linux](#edgemat-on-linux) | By hand, on the Linux laptop | #27, after 0.4.0 (branch `next`), with EDGEkit #11 | | **Not run** (needs REDbridge's Linux artifact and a `linux-x64` VSIX from a build-only run on `next`; L1 to L6 the owner's) |
-| [Compose check](#compose-check) | From `npm run compose-check` | Compose a material (M4), after 0.4.0 | 2026-12-19 | **Passed** (Claude, outside the game, all 8 steps; 6 to 8, on the part itself and a new color with a surface, added for EDGEfab's recipes). In the game: "Composed wear in the game" |
+| [Compose check](#compose-check) | From `npm run compose-check` | Compose a material (M4), after 0.4.0 | 2026-12-19 | **Passed** (Claude, outside the game, all 9 steps; 6 to 9, on the part itself, a new color with a surface and nothing left behind, added for EDGEfab's recipes). In the game: "Composed wear in the game" |
 | [Compose a Material on the Desk](#compose-a-material-on-the-desk) | By hand, Ctrl+F5, with REDcode main | Compose a material (M4), after 0.4.0 | | **Not run** (CM1 to CM8 for EDGEweb's script; steps reworded 2026-12-19, when Compose began to ask at the end whether it goes on the part or on a new look) |
 | [Composed wear in the game](#composed-wear-in-the-game) | In the game, with REDnode | Compose a material: wear placed by flat masks | 2026-12-18 | **Passed** (CW3 the owner's yes; the dirt lighter in the game than in the bake, to measure) |
 | [New Color in the setup editor](#new-color-in-the-setup-editor) | By hand, Ctrl+F5, with REDcode main | New colors (M6), after 0.4.0 (branch `next`) | | **Not run** (NC1 to NC7 for EDGEweb's script) |
@@ -1364,10 +1364,12 @@ Added 2026-12-18 (design, "Compose a material"; on branch `next`): a whole layer
 5. "Patches" with no microblend is refused, saying it needs a microblend.
 6. The same recipe on the part itself (`onPart`), twice: the part's own entry wears the three layers; no look and no material entry is added.
 7. `useSurface` in beige with `newColor`: the part wears the exact color on a copy of the painted iron, and the composed mask is gone; without `newColor` it takes the closest preset, as before.
-8. Neither a name nor `onPart`, and both together: refused before a file is written. Steps 6 to 8 run without `--project` only.
+8. Neither a name nor `onPart`, and both together: refused before a file is written.
+9. Nothing is left that the results do not name (EDGEfab relies on it): no flat mask in `source\raw`, and in `source\archive` only files the calls listed in `written`. Steps 6 to 9 run without `--project` only.
 
 | Run | Result |
 |---|---|
+| 2026-12-19, Claude, dev PC, `main`, the flat masks now deleted after their import | **Passed**, all 9 steps. Step 9: 0 mask files, 0 unlisted files |
 | 2026-12-19, Claude, dev PC, `main` | **Passed**, all 8 steps. Step 6: 3 looks and 6 entries before and after. Step 7: `edgemat_d8c8a0`, against `53e3a1_null` without it. The smoke test, unit tests, the new color, layer, parts and Desk parts checks and the annotations check pass |
 | 2026-12-18, Claude, dev PC, game 2.51, branch `next` | **Passed**, all 5 steps. Step 2: masks 1, 0.757 and 0.249; rust covers 15% of 15%, dirt 30% of 30%. Step 3: shares 60%, 10%, 29% against about 60%, 10%, 30%. Step 4: mean 173,155,123, varied by 41.9. Looked at: beige paint, fine rust scratches through it, dark dirt patches. Smoke, unit tests, the layer check (all 9 steps, on a copy of EDGEmat_PropParts) and the MCP annotations check pass |
 
