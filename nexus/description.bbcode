@@ -7,7 +7,7 @@
 [line]
 
 [quote][size=4][b][color=#fcee0a]STATUS: PREVIEW[/color][/b][/size]
-Version 0.3.4 finds, recolors and makes materials, puts the game's own materials on a prop's parts, keeps what you are working on at hand on the Desk, and tells you which item to give V to see it. Everything on this page is built and tested on the developer's PC. It reads game version 2.5; the in-game checks were made on 2.31.
+Version 0.5.0 finds, recolors, composes and makes materials, puts the game's own materials on a mesh's parts, keeps what you are working on at hand on the Desk, and tells you which item to give V to see it. Everything on this page is built and tested on the developer's PC. It reads game version 2.5; the newest in-game checks were made on 2.51.
 [b]This is a VS Code extension, not a game mod.[/b] It never changes your game's files: it saves into a WolvenKit project, which REDcode packs into a mod. Do not install it with Vortex.[/quote]
 
 [line]
@@ -34,6 +34,9 @@ Right-click a [i].mesh[/i] in REDcode's Game Assets or Project view and choose [
 [size=4][b][color=#19f3ff]Game materials on a prop's parts[/color][/b][/size]
 A prop or object in your project, such as one made with EDGEfab, shows its parts on the Desk with what each wears. Right-click a part's material: [b]Use a Game Surface...[/b] gives it one of the game's surfaces (car paint, concrete, brushed metal) in a color you pick, as a setup you can edit like any other; [b]Use a Game Material...[/b] gives it one of the game's materials that suit any shape, such as glass or a glow; [b]Back to the Model's Texture[/b] undoes it.
 
+[size=4][b][color=#19f3ff]Compose a worn material, with no mask to paint[/color][/b][/size]
+Right-click a part on the Desk and choose [b]Compose a Material...[/b] Pick a base, such as painted iron in beige, then add layers over it: rust, dirt, dust, worn paint. For each, say how much it covers ("light wear", "patches", "scratches") and pick the pattern that places it. EDGEmat makes the whole layered material, on the part itself or as a new look of the mesh.
+
 [size=4][b][color=#19f3ff]Which item to give V[/color][/b][/size]
 A mesh can be worn by several items, or only by NPCs. EDGEmat shows which of the game's items wear the look you changed, each with its command for REDnode's Console ([i]addItem("Items.Pants_01_basic_01")[/i]) and a Copy button. Install your project, press F10 in the game, open the Console, paste: V has it, in your colors.
 
@@ -44,13 +47,13 @@ A mesh can be worn by several items, or only by NPCs. EDGEmat shows which of the
 [img]https://staticdelivery.nexusmods.com/mods/3333/images/35422/35422-1792555343-682766462.png[/img]
 
 [size=4][b][color=#19f3ff]Recolor, then save into your mod[/color][/b][/size]
-Click a layer and change its surface, its color (from the surface's own swatches, filtered by words such as "blue"), its finish, tiling, opacity and detail texture. Each change shows at once; Ctrl+Z undoes it. [b]Save to Project[/b] writes it into your WolvenKit project as a new setup, with copies of the garment's meshes pointed at it, for both bodies: it shows in the game with no other mod. REDcode packs and installs it in one click.
+Click a layer and change its surface, its color (from the surface's own swatches, filtered by words such as "blue"), its finish, tiling, opacity and detail texture. If the surface has no such color, [b]New Color...[/b] adds it: type "beige" or a color code, and the surface keeps its grain and wear. Each change shows at once; Ctrl+Z undoes it. [b]Save to Project[/b] writes it into your WolvenKit project as a new setup, with copies of the garment's meshes pointed at it, for both bodies: it shows in the game with no other mod. REDcode packs and installs it in one click.
 
 [size=4][b][color=#19f3ff]A new material from your photo[/color][/b][/size]
 Take a picture of anything with a surface, such as worn leather, denim or rust. EDGEmat shows it tiled 3 x 3 so you see seams first, makes it seamless, gives it bumps and shine, writes it into your project and puts it on part of a garment, which keeps its own folds and wrinkles, with the material's bumps over them. It all happens on your PC.
 
 [size=4][b][color=#19f3ff]The garment in 3D, live[/color][/b][/size]
-One click opens the mesh in REDcode's 3D viewer, with its colors from EDGEmat: each layer where it belongs, and the decals and stitching as their own textures. Each layer shows its own surface and grain under its color, as light as the game shows it. While a setup is open in EDGEmat, the 3D view follows each edit, undo and redo before you save. Shine and bumps come with the full preview.
+One click opens the mesh in REDcode's 3D viewer, with its materials from EDGEmat: each layer where it belongs, with its own grain, shine and bumps, glass you can see through, parts that glow, car paint with its clear coat, and decals, hair and eyes in their own shapes and colors. While a setup is open in EDGEmat, the 3D view follows each edit, undo and redo before you save. It comes close to the game, not exact: hair still looks lighter than in the game. It looks best with REDcode 0.10.19 or later.
 
 [img]https://staticdelivery.nexusmods.com/mods/3333/images/35422/35422-1792555416-1046393162.png[/img]
 
@@ -77,7 +80,7 @@ Nothing from the game is in it: EDGEmat builds its list of materials from your o
 [size=5][b][color=#fcee0a]Requirements[/color][/b][/size]
 
 [list]
-[*]Cyberpunk 2077 on PC, Windows 10 or 11, 64-bit. Reads game version 2.5; the in-game checks were made on 2.31.[/*]
+[*]Cyberpunk 2077 on PC, Windows 10 or 11, 64-bit. Reads game version 2.5; the newest in-game checks were made on 2.51.[/*]
 [*][url=https://code.visualstudio.com/]VS Code[/url] 1.70 or later (or VSCodium, or EDGEkit).[/*]
 [*]REDbridge 0.8.0 or later, the engine that reads the game's files. The easy way: install [url=https://www.nexusmods.com/cyberpunk2077/mods/35421]REDcode[/url] and run its [b]Install REDbridge[/b], which also fetches .NET 10 for your Windows user. With REDcode set up, EDGEmat needs no configuration at all.[/*]
 [*]To save into a mod and pack it: a WolvenKit project, and REDcode to pack it (REDcode makes the project too). For View in 3D, Open in EDGEmat and the Desk's menus: REDcode.[/*]
@@ -103,9 +106,9 @@ Or from a terminal: [i]code --install-extension edgemat-x.y.z.vsix[/i]. The step
 
 [list]
 [*][b]Game Materials[/b], [b]Read[/b] and [b]Edit[/b]: the list of game materials, surface pages, the setup editor with editing and Save to Project, Find, the Desk, View in 3D with a live preview, New Material, the assistant's tools. Done: this version.[/*]
-[*][color=#19f3ff]Next:[/color] [b]Make[/b]: materials for brand-new clothes and objects, from a model's own textures, picked from the game (a prop's parts: done in 0.3.3), or made from a picture; a mesh's looks.[/*]
-[*][b]Preview[/b]: shine, bumps, metal and detail on the 3D model, not just colors.[/*]
-[*][b]Beyond layers[/b]: colors no surface offers, other kinds of material.[/*]
+[*][color=#19f3ff]Next:[/color] [b]Make[/b]: an editor for a mesh's looks, and the rest of materials for brand-new clothes and objects. Done so far: from a model's own textures, picked from the game, composed in layers, or made from a picture.[/*]
+[*][b]Preview[/b]: shine, bumps, metal and detail on the 3D model are in since 0.4.0. Still to come: closer light and skin.[/*]
+[*][b]Beyond layers[/b]: colors no surface offers are in since 0.5.0. Still to come: other kinds of material.[/*]
 [*][b]Ship[/b]: a place in EDGEkit, and the docs a non-coder needs to recolor an item alone.[/*]
 [/list]
 The full plan, with every test: [url=https://edgemodders.github.io/EDGEmat/]EDGEmat docs[/url].
@@ -116,7 +119,7 @@ The full plan, with every test: [url=https://edgemodders.github.io/EDGEmat/]EDGE
 No. It's a tool for making mods, running in VS Code. It reads the game's files and never changes them. Your game doesn't need it.
 
 [b]Can I recolor clothes with it now?[/b]
-Yes. Change a layer's surface, color and finish, save it into your project, and pack it with REDcode. A layer can take the colors its surface offers; truly free colors are a later phase.
+Yes. Change a layer's surface, color and finish, save it into your project, and pack it with REDcode. A layer can take any color its surface offers, or a new one you name.
 
 [b]What is the Desk for?[/b]
 Trying things before you commit to a project. Put a few meshes on it, recolor their materials, look at them in 3D, and add them to a project only when you like them. Taking something off the Desk never touches your projects.

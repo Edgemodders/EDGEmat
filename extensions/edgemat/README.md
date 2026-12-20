@@ -2,19 +2,20 @@
 
 The EDGE material editor for Cyberpunk 2077. Part of the EDGE modding platform by [EDGEmodders](https://github.com/Edgemodders).
 
-**Version 0.3, a preview: read, recolor and make materials, and save them into your mod project.** Each was tested in the game. EDGEmat adds its own place in the activity bar:
+**Version 0.5, a preview: read, recolor, compose and make materials, and save them into your mod project.** Each was tested in the game. EDGEmat adds its own place in the activity bar:
 
 | Part | What it does |
 |---|---|
 | **Game Materials** | Every surface (multilayered material template) in your game with its colors, and every microblend, each with a thumbnail, searchable by plain words such as *leather*, *denim* or *dirt*. Built from your own game on first use, in well under a minute, and rebuilt after a game update. Nothing from the game ships with EDGEmat |
+| **The Desk** | Meshes and setups you are trying out, kept with your edits until you add them to a project. On a part of a mesh: a game surface, a game material, or **Compose a Material...**, a base with layers of rust, dirt or scratches over it, with no mask to paint |
 | **Surface page** | Click a surface: a larger image tinted with the color you pick, every color as a swatch with a plain name ("dark muted blue"), the closest color to one you type or pick, and roughness, metal and bumps in plain words |
-| **Setup editor** | Open any `.mlsetup` from the game, a file, a project, a mod archive, or REDcode's Game Assets: each layer in plain words, a map of where each layer goes on the garment, and warnings for what looks wrong. Click a layer to change its surface, color, finish, tiling, opacity and microblend, with undo. **Open Setup** is in the Game Materials title bar |
+| **Setup editor** | Open any `.mlsetup` from the game, a file, a project, a mod archive, or REDcode's Game Assets: each layer in plain words, a map of where each layer goes on the garment, and warnings for what looks wrong. Click a layer to change its surface, color, finish, tiling, opacity and microblend, with undo. **New Color...** gives a surface a color the game does not offer. **Open Setup** is in the Game Materials title bar |
 | **Save to Project** | Saves a setup into your WolvenKit project (REDcode's open one): as a new setup, with the garment's meshes for both bodies pointed at it, so it shows in the game with no other mod. Then REDcode's Pack and Play |
 | **New Material** | A material from words, through Google Gemini or OpenAI with your own key, or from a photo of your own: made seamless, with bumps and shine, and put on a garment, which keeps its own folds. The sparkle in the Game Materials title bar, or on a material in Find. Nothing is sent until you press Generate |
 | **Find** | Type a garment's in-game name ("punk jeans") or part of a mesh path: its record id, its looks per body, its meshes and materials. Click a layered material to open its setup with the right masks |
-| **View in 3D** | The eye on a mesh opens it in [REDcode](https://github.com/Edgemodders/REDcode)'s 3D view, with its colors from EDGEmat. Colors only for now: bumps and shine come later |
+| **View in 3D** | The eye on a mesh opens it in [REDcode](https://github.com/Edgemodders/REDcode)'s 3D view, with its materials from EDGEmat: colors, shine, bumps, glass, glow, decals, hair and eyes, close to the game. Your edits show there as you make them. Best with REDcode 0.10.19 or later |
 
-Next: materials for brand-new clothes and objects (M4). The manual, with two tutorials: [edgemodders.ai/wiki/edgemat](https://edgemodders.ai/wiki/edgemat/).
+Next: an editor for a mesh's looks (M4). The manual, with two tutorials: [edgemodders.ai/wiki/edgemat](https://edgemodders.ai/wiki/edgemat/).
 
 ### For AI assistants
 

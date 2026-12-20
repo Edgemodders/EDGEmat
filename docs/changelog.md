@@ -12,6 +12,20 @@ How to keep it (the same way as [REDnode's](https://edgemodders.github.io/REDnod
 
 ## Unreleased
 
+## 0.5.0 (2026-12-20)
+
+<!-- nexus
+New: New Color: give a surface a color the game does not offer, such as beige on painted metal
+New: Compose a Material: a worn material from a base and layers of rust, dirt or scratches, with no mask to paint
+New: Connect an Assistant (MCP) is in the Desk's menu too
+Changed: Buttons on EDGEmat's pages light up when pointed at and flash on a click
+Changed: Remove on the Desk asks first when parts of a mesh were given other materials there
+Fixed: View in 3D shows your edits when one setup is open in two tabs
+Fixed: View in 3D shows every layer, such as rust, on all parts of a mesh, and graffiti has smooth edges
+Fixed: New materials and textures are written however long their folder's path is
+Needs: REDcode 0.10.19 or later for everything in View in 3D
+-->
+
 **New**
 
 - **New colors.** A layer can wear a color its surface does not offer, such as beige on painted metal: **New Color...** beside a layer's swatches in the setup editor (or the MCP server's `mat_edit` with `newColor: true`) copies the surface into your project or Desk entry (`<surface folder>\edgemat\`, a folder the game does not have) with your color added, and points the layer at the copy. The surface keeps its grain, finish and wear, and no image service is needed. Adding the Desk to a project, and Save to Project, bring the copies along. **Use a Game Surface...** on a part has **New Color...** too (`mat_apply` with `newColor: true`). Seen in the game: a beige dumpster beside the game's green one.
@@ -25,6 +39,7 @@ How to keep it (the same way as [REDnode's](https://edgemodders.github.io/REDnod
 
 **Other**
 
+- For other tools: `composeMaterial` writes nothing into `source\raw` any more (its `raw` argument is kept and not used), so every file it leaves is in `written`.
 - For other tools: `useSurface` takes `newColor` (the exact color on a copy of the surface, when the surface has nothing close) and, last, EDGEmat's cache folder. `composeMaterial` and `layerPart` take `onPart` in place of `appearance`: the layers go on the part's own material entry, as `useSurface`'s do, and a second call replaces them. Their results' `appearance` is then left out, so its type is now optional: a minor bump in `@edgemodders/edgemat-core`. `composeMaterial`, `addSurfaceColor`, `colorOrNew` and `layeredFileName` are exported.
 
 **Fixed**
