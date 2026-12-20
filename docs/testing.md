@@ -71,6 +71,7 @@ Last updated 2026-10-26.
 | [Compose check](#compose-check) | From `npm run compose-check` | Compose a material (M4), after 0.4.0 | 2026-12-19 | **Passed** (Claude, outside the game, all 9 steps; 6 to 9, on the part itself, a new color with a surface and nothing left behind, added for EDGEfab's recipes). In the game: "Composed wear in the game" |
 | [Compose a Material on the Desk](#compose-a-material-on-the-desk) | By hand, Ctrl+F5, with REDcode main | Compose a material (M4), after 0.4.0 | | **Not run** (CM1 to CM8 for EDGEweb's script; steps reworded 2026-12-19, when Compose began to ask at the end whether it goes on the part or on a new look) |
 | [Composed wear in the game](#composed-wear-in-the-game) | In the game, with REDnode | Compose a material: wear placed by flat masks | 2026-12-18 | **Passed** (CW3 the owner's yes; the dirt lighter in the game than in the bake, to measure) |
+| [Buttons and the Desk's menu](#buttons-and-the-desks-menu) | By hand, Ctrl+F5 | The EDGE tools' shared button states and Connect an Assistant in the first view, after 0.4.0 | | **Not run** (BT1 to BT5 for EDGEweb's script). Outside VS Code, 2026-12-19: the states and the flash checked in headless Chrome with each page's styles |
 | [New Color in the setup editor](#new-color-in-the-setup-editor) | By hand, Ctrl+F5, with REDcode main | New colors (M6), after 0.4.0 (branch `next`) | | **Not run** (NC1 to NC7 for EDGEweb's script) |
 | [New colors in the game](#new-colors-in-the-game) | In the game, with REDnode | New colors (M6): the hand check first | 2026-12-18 | **Passed** (NG3 the owner's yes: the game reads a mod's copied surface and its new color) |
 | [Hair check](#hair-check) | From `npm run hair-check`, then in the game | HV4's fix, before 0.4.0 | 2026-12-16 | **Built, not run in the game yet** (Claude: the files read back right, packed) |
@@ -1842,6 +1843,18 @@ Added 2026-11-11 ([EDGEmat #10](https://github.com/Edgemodders/EDGEmat/issues/10
 | 6 | Game Materials › **...** › **Connect an Assistant (MCP)...** › **Copy the Claude Code command**, paste it in Notepad | A message: "Copied. Put your key in place of <key>, or leave out that -e...". The line has `-e OPENAI_API_KEY=<key>` (or `GEMINI_API_KEY`, one for each key you set) before `--`, never your key. Close Notepad without saving. 2026-11-13: the line had no `-e` at all (the owner); fixed the same day, rerun |
 | 7 | VS Code 1.101 or later: the editor's own agent chat, the same words as step 5 | EDGEmat's tools are listed, and `mat_generate` makes the image with the key from VS Code's secret storage |
 
+### Buttons and the Desk's menu
+
+Added 2026-12-19 (the owner's ask, through EDGEweb). The buttons' states are `extensions/edgemat/media/buttons.css`, EDGEfx's file taken as it is (its commit `06cac81`): copy it again from there, never edit it here. The click script is `src/webview/buttons.ts`. **Ctrl+F5**, REDcode on, no game needed. A script's click flashes as a hand's does (the class `hit` on the button for 0.1 s).
+
+| Step | Do | Should see |
+|---|---|---|
+| BT1 | EDGEmat's activity bar icon › point at the **Desk** header › **...** (More Actions) | **Connect an Assistant (MCP)...**. Pressing it opens the same list as Game Materials › **...** › **Connect an Assistant (MCP)...**; Esc closes it |
+| BT2 | **Find** › `t2_078` › a setup row: the setup editor. Point at **Copy path**, then at **Save to Project** | **Copy path**: yellow border and words, a faint yellow fill. **Save to Project**: its words stay readable on its own color, with a yellow edge |
+| BT3 | In the setup editor press **Selected layer**, then **All layers**, then a layer's **Open** beside its surface | Each flashes once, then rests; nothing moves. The view pressed last stays marked as on. **Open** opens the surface page |
+| BT4 | On the surface page press **Copy path**, then a color swatch | Both answer: **Copy path** flashes; the swatch gets a yellow border for a moment (its own color stays its fill), then the selected outline |
+| BT5 | **Game Materials** › the sparkle (**New Material...**): point at **Generate**, then press **From an image file** | The tab pressed flashes, then stays marked with a yellow border. A button that cannot be used is faded and does not answer |
+
 ### Connect an assistant
 
 Added for 0.3.1, when the MCP server came into the extension. In a normal VS Code with EDGEmat installed from the Marketplace:
@@ -1849,7 +1862,7 @@ Added for 0.3.1, when the MCP server came into the extension. In a normal VS Cod
 | Step | Do | Expect |
 |---|---|---|
 | 1 | Check `%LOCALAPPDATA%\EDGEmat\mcp\` | `edgemat-mcp.cjs` is there, made when EDGEmat started |
-| 2 | Game Materials › **...** (top right of the view) › **Connect an Assistant (MCP)...** | Four choices; the hint at the top says whether agents inside this editor already see EDGEmat |
+| 2 | Game Materials › **...** (top right of the view) › **Connect an Assistant (MCP)...** (after 0.4.0 also in the Desk's **...**) | Four choices; the hint at the top says whether agents inside this editor already see EDGEmat |
 | 3 | **Connect Claude Code**; with a key set, answer the key question | "EDGEmat is connected to Claude Code". Also where `claude` is only in `%USERPROFILE%\.local\bin` (Claude Code's own installer) and not on the Windows PATH: the log says `MCP: claude is not on the PATH; using "...claude.exe"`, then connects (fixed 2026-11-25) |
 | 4 | In a terminal: `claude mcp list` | `edgemat` points at the file from step 1, connected |
 | 5 | A new Claude Code session: "Which EDGEmat tools do you have?", then "Describe the Comfy rocker slim-fits' materials" | The 14 `mat_` tools (since 0.3.1: `mat_desk`, `mat_from_model`, `mat_reshape`, `mat_restyle` added to the 10); `mat_find` and `mat_describe` answer. With the EDGE plugin for Claude Code installed, its own EDGEmat server (from npm) is listed too: two sets of tools until the plugin's copy is the same version |

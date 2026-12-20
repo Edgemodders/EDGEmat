@@ -413,6 +413,11 @@
           "group": "navigation@2"
         },
         {
+          "command": "edgemat.connectAssistant",
+          "when": "view == edgemat.desk",
+          "group": "more@1"
+        },
+        {
           "command": "edgemat.newMaterial",
           "when": "view == edgemat.library",
           "group": "navigation@0"

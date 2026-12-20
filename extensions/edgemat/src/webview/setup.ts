@@ -3,6 +3,7 @@
 // a color from the surface's own, its finish, tiling, opacity and microblend. Each change goes to the
 // extension, which applies it (undoable) and sends the page back. Bundled for the browser by esbuild.
 
+import "./buttons";
 import type { LayerInfo, SetupInfo } from "../core/setup";
 import { colorDistance, parseColor, type Rgb } from "../core/colors";
 
@@ -131,7 +132,7 @@ function render(d: Extract<SetupPageData, { kind: "setup" }>): void {
   head.querySelector(".title-row")!.append(el("div", { class: "actions" },
     el("label", { class: "toggle", title: "Hide the empty slots (unused.mltemplate)" }, hideBox, "Hide unused slots"),
     el("label", { class: "toggle", title: "Show the game's names and values" }, rawBox, "Raw values"),
-    button("Save to Project", () => vscode.postMessage({ type: "saveToProject" }), "primary", "Save this setup into a project: as a new setup with its meshes pointed at it, or at a path you choose")));
+    button("Save to Project", () => vscode.postMessage({ type: "saveToProject" }), "main", "Save this setup into a project: as a new setup with its meshes pointed at it, or at a path you choose")));
   const unusedCount = info.layers.filter((l) => l.surface.unused || !l.surface.path).length;
   head.append(el("div", { class: "meta" },
     `${info.shownCount} of ${info.layers.length} layers show`,

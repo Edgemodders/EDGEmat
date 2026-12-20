@@ -15,6 +15,7 @@ import {
   type BridgeClient, type DetailSize, type MadeBy, type MaterialTarget, type Project, type Quality, type ServiceId, type Shine,
 } from "./core";
 import type { Keys } from "./keys";
+import ButtonCss from "../media/buttons.css";
 
 export interface MaterialPageHost {
   extensionUri: vscode.Uri;
@@ -239,13 +240,14 @@ export class MaterialPage {
 <html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${w.cspSource} data:; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}';">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<style nonce="${nonce}">${Css}</style></head>
+<style nonce="${nonce}">${Css}${ButtonCss}</style></head>
 <body><script id="data" type="application/json" nonce="${nonce}">${json}</script>
 <script nonce="${nonce}" src="${script}"></script></body></html>`;
   }
 }
 
-// Theme colors only, so the page follows the REDnode HUD theme (and any other).
+// Theme colors only, so the page follows the REDnode HUD theme (and any other). The buttons' states are
+// media/buttons.css, put after this.
 const Css = `
 :root { --accent: var(--vscode-textLink-foreground); --line: var(--vscode-panel-border, rgba(128,128,128,.35)); }
 body { font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); color: var(--vscode-foreground); background: var(--vscode-editor-background); padding: 12px 20px 32px; margin: 0; }
@@ -257,10 +259,7 @@ section { margin-bottom: 22px; max-width: 980px; }
 .help, .note { color: var(--vscode-descriptionForeground); font-size: 12px; margin: 6px 0; }
 .target { border: 1px solid var(--accent); padding: 6px 10px; display: inline-block; }
 button { background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); border: 1px solid var(--vscode-button-border, var(--vscode-descriptionForeground)); border-radius: 2px; padding: 3px 10px; cursor: pointer; font: inherit; }
-button:hover { background: var(--vscode-button-secondaryHoverBackground); border-color: var(--accent); }
-button.primary { background: var(--vscode-button-background); color: var(--vscode-button-foreground); border-color: var(--vscode-button-background); }
-button.primary:hover { background: var(--vscode-button-hoverBackground); }
-button:disabled { opacity: .5; cursor: default; }
+button.main { background: var(--vscode-button-background); color: var(--vscode-button-foreground); border-color: var(--vscode-button-background); }
 textarea, input[type=text], input[type=number], select { background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border, var(--line)); padding: 4px 6px; font: inherit; box-sizing: border-box; }
 select { background: var(--vscode-dropdown-background); color: var(--vscode-dropdown-foreground); border-color: var(--vscode-dropdown-border, var(--line)); }
 textarea { width: 100%; resize: vertical; }
@@ -268,7 +267,6 @@ textarea { width: 100%; resize: vertical; }
 .row label { display: inline-flex; gap: 6px; align-items: center; }
 .tabs { display: flex; gap: 0; margin-bottom: 10px; }
 .tabs button { border-radius: 0; }
-.tabs button.on { border-color: var(--accent); color: var(--accent); }
 details summary { cursor: pointer; color: var(--vscode-descriptionForeground); font-size: 12px; }
 .status { min-height: 1.4em; color: var(--accent); }
 .status.error { color: var(--vscode-errorForeground); }

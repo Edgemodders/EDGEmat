@@ -18,6 +18,11 @@ How to keep it (the same way as [REDnode's](https://edgemodders.github.io/REDnod
 - **Compose a Material.** A whole layered material for a prop's part from plain choices, on the part itself or as a new look: a base surface and color, then layers such as rust, dirt, dust or worn paint, each with how much it covers ("light wear", "patches", "scratches"...). No mask to paint: each layer is placed by a microblend, at the share you asked. Right-click a part on the Desk › **Compose a Material...**; the MCP server's new `mat_compose` lets an assistant plan one from your words or a picture. Seen in the game: beige paint with rust specks and dirt on an air conditioner (the dirt lighter than in View in 3D, still to measure).
 - **First steps toward Linux** (#27): EDGEmat finds REDbridge as `REDbridge` and the game in a Flatpak or native Steam library, and writes game files into real folders on any system. Not released for Linux yet; nothing changes on Windows.
 
+**Changed**
+
+- **Connect an Assistant (MCP)...** is also in the Desk's **...** menu, the first view, as in the other EDGE tools. It stays in Game Materials' menu.
+- Buttons on EDGEmat's pages answer as EDGEfx's do: yellow when pointed at, and a short flash on each click.
+
 **Other**
 
 - For other tools: `useSurface` takes `newColor` (the exact color on a copy of the surface, when the surface has nothing close) and, last, EDGEmat's cache folder. `composeMaterial` and `layerPart` take `onPart` in place of `appearance`: the layers go on the part's own material entry, as `useSurface`'s do, and a second call replaces them. Their results' `appearance` is then left out, so its type is now optional: a minor bump in `@edgemodders/edgemat-core`. `composeMaterial`, `addSurfaceColor`, `colorOrNew` and `layeredFileName` are exported.

@@ -2,6 +2,7 @@
 // extension puts in the page, and handles the swatches, filter, "closest to", raw values and copying.
 // Bundled for the browser by esbuild; it shares the color code with the core.
 
+import "./buttons";
 import { colorDistance, parseColor, type Rgb } from "../core/colors";
 import type { ColorInfo, PresetInfo, SurfaceInfo, TextureInfo } from "../core/surface";
 

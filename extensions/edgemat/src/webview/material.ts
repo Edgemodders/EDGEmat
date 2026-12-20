@@ -2,6 +2,7 @@
 // 3 × 3, the material's settings, and Add to Project. It asks the extension for everything that needs
 // the network, a key or the disk.
 
+import "./buttons";
 import { texturePrompt, type DetailSize, type ImageModel, type Quality, type ServiceId } from "../core/imageServices";
 import type { MaterialPageData, MaterialRequest, Take } from "../materialPage";
 
@@ -111,7 +112,7 @@ quality.value = data.quality;
 const keyNote = el("p", { class: "note" });
 const prompt = el("textarea", { rows: "5", "aria-label": "The words sent" }) as HTMLTextAreaElement;
 const resetPrompt = el("button", { type: "button" }, "Back to the standard words");
-const generate = el("button", { type: "button", class: "primary" }, "Generate");
+const generate = el("button", { type: "button", class: "main" }, "Generate");
 const cancel = el("button", { type: "button", hidden: "" }, "Cancel");
 
 const models: Partial<Record<ServiceId, ImageModel[]>> = { ...data.models };
@@ -153,7 +154,7 @@ wordsPane.append(
   keyNote,
   el("div", { class: "row" }, generate, cancel),
 );
-const fromFile = el("button", { type: "button", class: "primary" }, "Choose an image...");
+const fromFile = el("button", { type: "button", class: "main" }, "Choose an image...");
 filePane.append(el("p", { class: "help" }, "A photo or texture of your own: PNG, JPG, TGA, DDS, BMP or TIFF. No service and no key. EDGEmat makes it square and seamless."), el("div", { class: "row" }, fromFile));
 imageSection.append(status);
 
@@ -198,7 +199,7 @@ for (const [v, t] of [["matte", "Matte"], ["satin", "Satin"], ["glossy", "Glossy
 shine.value = state.shine ?? "satin";
 const metal = el("input", { type: "checkbox" }) as HTMLInputElement;
 metal.checked = !!state.metal;
-const add = el("button", { type: "button", class: "primary" }, "Add to Project");
+const add = el("button", { type: "button", class: "main" }, "Add to Project");
 const done = el("div");
 for (const c of [repeatBox, bumps, shine, metal]) c.addEventListener("change", () => {
   state.repeat = Number(repeatBox.value) || 4;

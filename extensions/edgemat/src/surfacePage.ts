@@ -5,6 +5,7 @@
 import * as vscode from "vscode";
 import { describeSurface, imageFile, textureImage, thumbnailFile, type BridgeClient, type Microblend, type Template } from "./core";
 import type { PageData } from "./webview/surface";
+import ButtonCss from "../media/buttons.css";
 
 type Subject = { kind: "surface"; template: Template } | { kind: "microblend"; microblend: Microblend };
 
@@ -113,7 +114,7 @@ export class SurfacePages {
 <html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${w.cspSource}; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}';">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<style nonce="${nonce}">${Css}</style></head>
+<style nonce="${nonce}">${Css}${ButtonCss}</style></head>
 <body><script id="data" type="application/json" nonce="${nonce}">${json}</script>
 <script nonce="${nonce}" src="${script}"></script></body></html>`;
   }
@@ -140,9 +141,9 @@ h2 .count { color: var(--vscode-descriptionForeground); text-transform: none; le
 .path { display: flex; gap: 6px; align-items: center; min-width: 0; }
 .path code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 code { font-family: var(--vscode-editor-font-family); font-size: .92em; color: var(--vscode-textPreformat-foreground); }
-/* Buttons must read as buttons: a clear outline, and the accent color for actions such as Open. */
+/* Buttons must read as buttons: a clear outline, and the accent color for actions such as Open. Their states
+   (pointed at, pressed, on, cannot be used) are media/buttons.css, put after this. */
 button { background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); border: 1px solid var(--vscode-button-border, var(--vscode-descriptionForeground)); border-radius: 2px; padding: 2px 8px; cursor: pointer; font: inherit; }
-button:hover { background: var(--vscode-button-secondaryHoverBackground); border-color: var(--accent); }
 button.copy { font-size: 11px; padding: 0 6px; }
 input[type=search], input[type=text] { background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border, var(--line)); padding: 3px 6px; font: inherit; min-width: 0; flex: 1; }
 input.bad { border-color: var(--vscode-inputValidation-errorBorder); }

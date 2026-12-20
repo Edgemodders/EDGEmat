@@ -22,7 +22,7 @@ The same features are in EDGEmat's MCP server, which comes with the extension, s
 
 | Assistant | How |
 |---|---|
-| Claude Code | **EDGEmat: Connect an Assistant (MCP)...** (the Game Materials **...** menu, or the command palette) registers it, with your image service key if you want materials from words. Then start a new Claude Code session |
+| Claude Code | **EDGEmat: Connect an Assistant (MCP)...** (the **...** menu of the Desk or Game Materials, or the command palette) registers it, with your image service key if you want materials from words. Then start a new Claude Code session |
 | Agents inside VS Code 1.101 or later | Nothing to do: they see EDGEmat's tools |
 | Other MCP clients | The same command copies a JSON entry. Without VS Code: `@edgemodders/edgemat-mcp` on npm |
 

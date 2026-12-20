@@ -6,6 +6,7 @@
 
 import * as vscode from "vscode";
 import { hairTuning, setHairTuning } from "./core";
+import ButtonCss from "../media/buttons.css";
 
 let panel: vscode.WebviewPanel | undefined;
 
@@ -28,7 +29,7 @@ label { display: grid; grid-template-columns: 11em 1fr 4em; gap: 8px; align-item
 output { text-align: right; font-variant-numeric: tabular-nums; }
 p { opacity: .8; font-size: 12px; line-height: 1.45; }
 button { margin-right: 6px; }
-</style></head><body>
+${ButtonCss}</style></head><body>
 <h3>Tune Hair Colors (test)</h3>
 <p>Every 3D view draws hair again with these values. Open a hair in REDcode's 3D view beside the game and move the sliders until it matches. Then press Copy Values and paste them in EDGEmat's chat. Closing this panel puts EDGEmat's measured rule back.</p>
 <label>Strand position curve <input id="curve" type="range" min="0.5" max="6" step="0.05"><output id="curveOut"></output></label>

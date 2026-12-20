@@ -14,6 +14,7 @@ import {
   type BridgeClient, type LayerPatch, type Library, type MeshSearch, type OpenedSetup, type Project, type Setup, type SetupSource, type WornBy,
 } from "./core";
 import type { SetupPageData, SurfaceChoices } from "./webview/setup";
+import ButtonCss from "../media/buttons.css";
 
 export const GameScheme = "edgemat-game";
 const RedcodeGameScheme = "redcode-game";
@@ -781,7 +782,7 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
 <html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${w.cspSource}; style-src 'nonce-${nonce}' ${w.cspSource}; script-src 'nonce-${nonce}';">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<style nonce="${nonce}">${SetupCss}</style></head>
+<style nonce="${nonce}">${SetupCss}${ButtonCss}</style></head>
 <body><script id="data" type="application/json" nonce="${nonce}">${json}</script>
 <script nonce="${nonce}" src="${script}"></script></body></html>`;
   }
@@ -912,14 +913,12 @@ h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .12em; color: v
 .path code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .meta { color: var(--vscode-descriptionForeground); margin-top: 6px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 code { font-family: var(--vscode-editor-font-family); font-size: .92em; color: var(--vscode-textPreformat-foreground); }
-/* Buttons must read as buttons: a clear outline, and the accent color for actions such as Open. */
+/* Buttons must read as buttons: a clear outline, and the accent color for actions such as Open. Their states
+   (pointed at, pressed, on, cannot be used) are media/buttons.css, put after this. */
 button { background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); border: 1px solid var(--vscode-button-border, var(--vscode-descriptionForeground)); border-radius: 2px; padding: 2px 8px; cursor: pointer; font: inherit; }
-button:hover { background: var(--vscode-button-secondaryHoverBackground); border-color: var(--accent); }
 button.copy, button.small { font-size: 11px; padding: 0 6px; }
 button.small { color: var(--accent); border-color: var(--accent); background: transparent; font-weight: 600; }
-button.small:hover { background: var(--accent); color: var(--vscode-editor-background); }
-button.primary { background: var(--vscode-button-background); color: var(--vscode-button-foreground); border-color: var(--vscode-button-background); font-weight: 600; }
-button.primary:hover { background: var(--vscode-button-hoverBackground); }
+button.main { background: var(--vscode-button-background); color: var(--vscode-button-foreground); border-color: var(--vscode-button-background); font-weight: 600; }
 button.link { background: none; border: none; color: var(--accent); padding: 0; text-decoration: underline; cursor: pointer; }
 .toggle { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; user-select: none; }
 .warnings { border-left: 2px solid var(--warn); padding: 4px 10px; margin: 0 0 14px; color: var(--warn); }
@@ -954,7 +953,7 @@ button.link { background: none; border: none; color: var(--accent); padding: 0; 
 .map .lit { position: absolute; inset: 0; background: var(--accent); opacity: .85; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; mask-mode: luminance; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
 .map .none { display: flex; align-items: center; justify-content: center; height: 100%; color: var(--vscode-descriptionForeground); text-align: center; padding: 12px; box-sizing: border-box; }
 .seg { display: inline-flex; border: 1px solid var(--line); }
-.seg button { border: none; }
+.seg button { border-color: transparent; }
 .seg button.on { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
 .note { color: var(--vscode-descriptionForeground); font-size: 12px; margin: 4px 0; }
 .layers { display: flex; flex-direction: column; gap: 2px; }
