@@ -24,10 +24,11 @@ export { loadMicroblends, readMicroblend, type MicroblendMask } from "./microble
 export { bakeColor, bakeNormal, bakeShine, BakeSize, isFlatNormal, loadSurfaceTextures } from "./bake";
 export { projectMaterialFiles, ProjectFileKinds, type ProjectFile, type ProjectFileKind } from "./projectFiles";
 export { gamePathInProject, inOwnArchive, newestEdit, openSetup, readSetup, withSetup, type OpenedSetup, type SetupSource } from "./openSetup";
+export { addLook, changedLooks, hidePart, HiddenMaterial, ownMaterial, readLooks, removeLook, renameLook, setLookMaterial, undoable, type LookInfo, type LookChange, type LookPart, type LookResult, type MeshLooks, type MeshMaterial, type PartOfLook, type Submesh } from "./looks";
 export { composeMaterial, coverageShare, coveredShare, maskForShare, type ComposeLayer, type ComposeRequest, type ComposeResult, type ComposedLayer } from "./compose";
 export { addSurfaceColor, CloseColor, colorOrNew, isOwnSurfacePath, mergeOwnSurface, ownSurfacePath, presetFor, readOwnTemplates, type NewColorResult } from "./newColor";
 export { addToInventory, IrisSizeAdd, isEye, isEyeShadow, isFilePath, isHair, isIrisGradient, isSkin, itemMaterials, itemsWearing, loadItems, meshMaterials, namedMaterials, searchItems, type HairStop, type ItemEntry, type ItemLook, type ItemMaterials, type MaterialUse, type MeshLook, type WornBy } from "./find";
-export { Desk, deskLabel, deskProjectName, type DeskConflict, type DeskEntry, type DeskResult } from "./desk";
+export { Desk, deskLabel, meshChanged, deskProjectName, type DeskConflict, type DeskEntry, type DeskResult } from "./desk";
 export { bakeDecal, bakeHair, strandPosition, hairTuning, setHairTuning, cutoutMap, eyeShadowAlpha, hairGradientAt, irisColor, skinTone, glowColor, glowIntensity, renderMaterials, viewerGlow, ViewerGlowMost, viewerNormal, zoomIris, type RenderedMaterial, type RenderOptions, type RenderRequest } from "./render";
 export { liveMaterial, liveUniforms, LiveVersion, type LiveMaterial } from "./live";
 export { blendNormals, makeSeamless, normalMap, readPng, repeat, resize, roughnessMap, seamScore, squareCrop, tilesAlready, tiling, writePng, type Image } from "./maps";

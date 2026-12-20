@@ -6,7 +6,7 @@ import * as vscode from "vscode";
 import type { EDGEmatApi, MaterialsChange } from "./api";
 import * as path from "node:path";
 import * as fs from "node:fs";
-import { addToInventory, backToModel, BridgeClient, buildLibrary, defaultCacheDir, Desk, deskLabel, deskProjectName, findGames, findTemplate, gamePathInProject, isCurrent, isFilePath, isGameFolder, layerPart, loadLibrary, meshDecal, onDisk, partsOf, projectAt, liveUniforms, materialsFromModel, renderMaterials, resolveBridge, resolveGame, suffixFor, useGameMaterial, useSurface, type DeskConflict, type GameChoice, type Library, type OpenedSetup, type Project } from "./core";
+import { addToInventory, itemsWearing, projectArchive, backToModel, BridgeClient, buildLibrary, defaultCacheDir, Desk, deskLabel, deskProjectName, findGames, findTemplate, gamePathInProject, isCurrent, isFilePath, isGameFolder, layerPart, loadLibrary, meshDecal, onDisk, partsOf, projectAt, liveUniforms, materialsFromModel, renderMaterials, resolveBridge, resolveGame, suffixFor, useGameMaterial, useSurface, type DeskConflict, type GameChoice, type Library, type OpenedSetup, type Project } from "./core";
 import { registerPartCommands } from "./partCommands";
 import { DeskView } from "./deskView";
 import { ProjectView } from "./projectView";
@@ -15,6 +15,7 @@ import { revealInFileExplorer } from "./reveal";
 import { registerWiki } from "./wiki";
 import { FindView, openFoundSetup, type Node } from "./findView";
 import { LibraryView } from "./libraryView";
+import { looksFile, LooksPages, type LooksTarget } from "./looksPage";
 import { MaterialPage } from "./materialPage";
 import { connectAssistant, installServer, registerWithEditor } from "./mcp";
 import { Keys } from "./keys";
@@ -342,6 +343,9 @@ async function finishProjectOpen(context: vscode.ExtensionContext): Promise<void
   if (choice === "Pack and Play" && pack) await pack();
 }
 
+/** Mesh files whose looks changed since REDcode's 3D view last opened them, in lower case. */
+const staleLooks = new Set<string>();
+
 /**
  * Opens a mesh in REDcode's 3D view, which asks EDGEmat for its materials (renderMaterials below), on the
  * look asked for through REDcode's openMesh (REDcode #38). An older REDcode opens it at the mesh's first
@@ -362,6 +366,11 @@ async function viewIn3D(target: { mesh: string; appearance?: string } | undefine
     const pick = await vscode.window.showWarningMessage("EDGEmat: REDcode's REDbridge is not running, so its 3D view cannot open game files.", "Restart REDbridge");
     if (pick) await vscode.commands.executeCommand("redcode.restartBridge");
     return;
+  }
+  // REDcode reads a mesh's looks when its tab opens: a tab from before a look changed is closed, to open anew.
+  if (isFilePath(target.mesh) && staleLooks.delete(target.mesh.toLowerCase())) {
+    const old = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && t.input.viewType.startsWith("redcode.") && t.input.uri.fsPath.toLowerCase() === target.mesh.toLowerCase() && !t.isDirty);
+    if (old.length) await vscode.window.tabGroups.close(old);
   }
   if (typeof api?.openMesh === "function") return void (await api.openMesh(target.mesh, target.appearance ? { appearance: target.appearance } : undefined));
   // A project's copy opens as the file; a game mesh through REDcode's game files.
@@ -515,8 +524,47 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
     materialsChanged: (deskId) => void deskMaterialsChanged(deskId),
     liveEdit,
     desk,
-    deskChanged: () => deskView.refresh(),
+    deskChanged: () => {
+      deskView.refresh();
+      looksPages.deskChanged();
+    },
   };
+  /** The trees and REDcode's views after a mesh copy changed: a Desk entry's (`deskId`) or a project's. */
+  const meshChangedOn = (archive: string, mesh: string, deskId?: string) => {
+    find.refresh();
+    deskView.refresh();
+    // A game mesh on the Desk: REDcode's views redraw the entry's copy (#17).
+    if (deskId) return void deskMaterialsChanged(deskId);
+    desk.recopy(archive, mesh);
+    materialsChanged.fire({ materials: [] });
+  };
+  /** A mesh's looks changed: its file and the Desk's copies of it open anew in the 3D view. */
+  const looksChanged = (archive: string, mesh: string) => {
+    staleLooks.add(onDisk(archive, mesh).toLowerCase());
+    for (const e of desk.entries()) if (e.kind === "mesh" && e.root && path.resolve(e.root).toLowerCase() === path.resolve(archive).toLowerCase() && e.path.toLowerCase() === mesh.toLowerCase()) staleLooks.add(onDisk(desk.archiveOf(e), mesh).toLowerCase());
+  };
+  const looksPages = new LooksPages({
+    extensionUri: context.extensionUri,
+    desk,
+    bridge: bridgeNow,
+    library,
+    log,
+    changed: (t: LooksTarget) => {
+      looksChanged(t.archive, t.mesh);
+      meshChangedOn(t.archive, t.mesh, t.onDesk ? t.desk : undefined);
+    },
+    viewIn3D: async (t, look) => {
+      // A project's mesh on the Desk opens as the entry's copy, as its eye there does.
+      const entry = t.onDesk ? undefined : desk.get(t.desk);
+      const bridge = entry ? await bridgeNow() : undefined;
+      await viewIn3D({ mesh: entry && bridge ? await desk.meshFile(bridge, entry) : looksFile(t), appearance: look });
+    },
+    worn: async (mesh) => {
+      const bridge = await bridgeNow();
+      if (!bridge) return undefined;
+      return new Map((await itemsWearing(bridge, cacheDir, mesh)).map((l) => [l.appearance.toLowerCase(), new Set(l.items.map((w) => w.id)).size]));
+    },
+  });
   const setupEditor = new SetupEditor(host);
   const keys = new Keys(context, settings, log);
   void keys.watch().then((d) => context.subscriptions.push(...d), (e) => log(`Keys: ${e instanceof Error ? e.message : String(e)}`));
@@ -605,14 +653,17 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
       const unsaved = setupEditor.unsavedOnDesk([entry.id]);
       // So do parts given another material there (EDGEweb's run of 2026-12-20: an entry with a changed part went unasked).
       const parts = entry.parts?.length ?? 0;
-      if (edits || parts || unsaved.length) {
+      const looks = entry.looks?.length ?? 0;
+      if (edits || parts || looks || unsaved.length) {
         const saved = (edits ? `Its ${edits === 1 ? "edit" : `${edits} edited setups`} on the Desk ${edits === 1 ? "is" : "are"} deleted. ` : "")
-          + (parts ? `The new material${parts === 1 ? "" : "s"} of ${parts === 1 ? "its changed part is" : `its ${parts} changed parts are`} deleted. ` : "");
+          + (parts ? `The new material${parts === 1 ? "" : "s"} of ${parts === 1 ? "its changed part is" : `its ${parts} changed parts are`} deleted. ` : "")
+          + (looks ? `${looks === 1 ? `Its changed look ${entry.looks![0]} is` : `Its ${looks} changed looks are`} deleted. ` : "");
         const open = unsaved.length ? `${unsaved.join(", ")} ${unsaved.length === 1 ? "has" : "have"} edits not saved yet, which are dropped and ${unsaved.length === 1 ? "its tab" : "their tabs"} closed. ` : "";
         const go = await vscode.window.showWarningMessage(`EDGEmat: Remove ${deskLabel(entry)} from the Desk?`, { modal: true, detail: `${saved}${open}Your projects keep what you added to them.` }, "Remove");
         if (!go) return;
       }
       await setupEditor.closeDesk([entry.id]);
+      looksPages.closeDesk([entry.id]);
       if (!deskView.remove([entry])) heldNote();
       materialsChanged.fire({ materials: [] });
     }),
@@ -638,6 +689,7 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
         "Clear the Desk",
       );
       if (!go) return;
+      looksPages.closeDesk(desk.entries().map((e) => e.id));
       if (!desk.clear()) heldNote();
       deskView.load();
       materialsChanged.fire({ materials: [] });
@@ -683,6 +735,23 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
       if (target && entry && bridge) target.mesh = await desk.meshFile(bridge, entry);
       await viewIn3D(target);
     }),
+    vscode.commands.registerCommand("edgemat.editLooks", async (node) => {
+      const look = FindView.meshOf(node)?.appearance;
+      const file = ProjectView.fileOf(node);
+      const entry = desk.get(FindView.deskOf(node));
+      const root = file ? projectArchive(file) : entry?.root;
+      const mesh = file ? gamePathInProject(file) : entry?.path;
+      if (!mesh || isFilePath(mesh) || (entry && entry.kind !== "mesh")) {
+        return void vscode.window.showInformationMessage("EDGEmat: Edit Looks works on a mesh on the Desk or in a project's source\\archive. Put the mesh on the Desk first (Open in EDGEmat, or + in Find).");
+      }
+      try {
+        const bridge = await bridgeNow();
+        if (!bridge) throw new Error("Edit Looks needs the game folder and REDbridge.");
+        await looksPages.open(root ? { archive: root, mesh, desk: entry?.id, onDesk: false } : { archive: await desk.partArchive(bridge, entry!), mesh, desk: entry!.id, onDesk: true }, look);
+      } catch (e) {
+        void vscode.window.showErrorMessage(`EDGEmat: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }),
     ...registerPartCommands({
       bridge: bridgeNow,
       library,
@@ -691,13 +760,10 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
       desk,
       reveal: (file) => revealInRedcode(file),
       canReveal: () => !!redcode()?.revealInProject,
+      looksChanged,
       changed: (archive, mesh, _material, deskId) => {
-        find.refresh();
-        deskView.refresh();
-        // A game mesh on the Desk: REDcode's views redraw the entry's copy (#17).
-        if (deskId) return void deskMaterialsChanged(deskId);
-        desk.recopy(archive, mesh);
-        materialsChanged.fire({ materials: [] });
+        meshChangedOn(archive, mesh, deskId);
+        looksPages.meshChanged(archive, mesh);
       },
     }),
     vscode.commands.registerCommand("edgemat.newMaterial", () => materialPage.open()),

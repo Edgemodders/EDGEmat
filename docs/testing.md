@@ -68,6 +68,9 @@ Last updated 2026-10-26.
 | [Cover check](#cover-check) | From `npm run cover-check` | #28, before 0.4.0 | 2026-12-16 | **Passed** (Claude, outside the game, all 3 steps). The Avenger's look: CC3 |
 | [New color check](#new-color-check) | From `npm run new-color-check` | New colors (M6), after 0.4.0 (branch `next`) | 2026-12-20 | **Passed** (Claude, outside the game, all 6 steps). In the game: "New colors in the game" |
 | [EDGEmat on Linux](#edgemat-on-linux) | By hand, on the Linux laptop | #27, after 0.4.0 (branch `next`), with EDGEkit #11 | | **Not run** (needs REDbridge's Linux artifact and a `linux-x64` VSIX from a build-only run on `next`; L1 to L6 the owner's) |
+| [Looks check](#looks-check) | From `npm run looks-check` | The Looks editor (M4), branch `looks`, after 0.5.0 | 2026-12-20 | **Passed** (Claude, outside the game, all 10 steps) |
+| [The Looks editor](#the-looks-editor) | By hand, Ctrl+F5, with REDcode main | The Looks editor (M4), branch `looks`, after 0.5.0 | | **Not run** (LK1 to LK12 for EDGEweb's script). Outside VS Code, 2026-12-20: the page drawn and every control pressed in headless Chrome |
+| [Looks in the game](#looks-in-the-game) | In the game, with REDnode | The Looks editor: added looks, a look's own materials, hidden parts | | **Not run** (LG3 the owner's look) |
 | [Compose check](#compose-check) | From `npm run compose-check` | Compose a material (M4), after 0.4.0 | 2026-12-20 | **Passed** (Claude, outside the game, all 10 steps, also in folders past 260 characters with `--long`) |
 | [Compose a Material on the Desk](#compose-a-material-on-the-desk) | By hand, Ctrl+F5, with REDcode main | Compose a material (M4), after 0.4.0 | 2026-12-20 | **Passed** (EDGEweb by script: CM1 to CM6 on 801c5d3, CM7 and CM8 on 1d1c218; CM4 found a fault there, fixed the same day) |
 | [Composed wear in the game](#composed-wear-in-the-game) | In the game, with REDnode | Compose a material: wear placed by flat masks | 2026-12-18 | **Passed** (CW3 the owner's yes; the dirt lighter in the game than in the bake, to measure) |
@@ -1352,6 +1355,60 @@ Before: the owner's Linux laptop (Pop!_OS 22.04, Flatpak Steam, game 2.51 under 
 | L4 | Layer 0's color: another swatch; then Ctrl+S | The map changes. The Desk entry's folder (`~/.cache/EDGEmat/desk/items/<id>/source/archive`) holds `base/environment/decoration/garbage/bins/medium_dumpster/textures/ml_medium_dumpsters.mlsetup` as real folders, not one file whose name has backslashes |
 | L5 | The Desk line's **+** (**Add to Project**) › a new empty project folder | The project's `source/archive` has the setup and the mesh in real folders |
 | L6 | **Reveal in File Explorer** on the project's setup (EDGEmat's **Project** view, right-click) | The system's file manager opens on that folder |
+
+| Run | Result |
+|---|---|
+
+### Looks check
+
+Added 2026-12-20 (design, "The Looks editor"; on branch `looks`): a game mesh's looks read and changed on a scratch copy. `npm run build` in `extensions\edgemat`, then `npm run looks-check` (`-- --project <folder>` builds the game's check project instead).
+
+1. The dumpster (`medium_dumpster_a.mesh`): 6 looks, 11 materials, 22 submeshes; the body is submeshes 0, 8 and 15 at three distances, shared with two other looks than the one read; `off` reads as hidden.
+2. A new look from `appearance_4` wears the same materials; the same name again, and a name with a space, are refused.
+3. `ownMaterial` on the body: a new entry on all three submeshes with an `.mi` and a setup of its own, drawn byte for byte the same; the other looks keep theirs; asked again, nothing is written.
+4. A dark red game surface on that copy shows in the new look only.
+5. Another of the mesh's materials on the part, and on submesh 8 alone; a part, a material and a submesh that are not there are refused.
+6. A part hidden with the game's invisible material, which the game has.
+7. Undo: the mesh byte for byte as before, the new `.mi` gone; refused once another change came after.
+8. Rename, then remove: the look's own material and files go with it. The game's own looks are refused.
+9. A Desk entry with an added look goes into a project with its mesh and files; a project with its own copy of the mesh is asked about; the dumpster put on the Desk again is a new variation.
+10. Takemura's hair, whose external material is in the mesh's preload list: hiding the cap and giving the cards their own material leaves the cap's own entry as it was.
+
+| Run | Result |
+|---|---|
+| 2026-12-20, Claude, dev PC, game 2.51, branch `looks` | **Passed**, all 10 steps. The smoke test, unit tests, the compose, layer, Desk parts and MCP annotations checks pass; `mat_looks` list, add, own, hide and its refusals over stdio |
+
+### The Looks editor
+
+Added 2026-12-20, on branch `looks`. Start: Ctrl+F5 with **Run EDGEmat with REDcode main**, or the branch's VSIX. No game needed. For EDGEweb's script.
+
+| # | Do | Expect |
+|---|---|---|
+| LK1 | EDGEmat's activity bar icon › **Find** › the magnifier › `medium_dumpster_a`, Enter; the line `medium_dumpster_a.mesh` › **+** (**Add to Desk**). On the **Desk**, point at the look `appearance_4` › the palette icon (**Edit Looks**) | A tab **Looks: medium_dumpster_a.mesh**: 6 looks at the left, `appearance_4` chosen; at the right its parts, the body as "Layers: medium dumpsters", "Also worn in default, appearance_3", and a dashed box "Hidden: not drawn" |
+| LK2 | **New Look...** › the name `mine`, Enter | `mine` at the bottom of the list, chosen, marked "yours", with the same parts. **Rename...** and **Remove** appear. On the Desk the dumpster lists `mine` and says "edited on the Desk" |
+| LK3 | The body's **Change...** | A question: "In this look only" (default, appearance_3, appearance_4 stay as they are) or "In every look that wears it (4)" |
+| LK4 | **In this look only** | The body is now `ml_medium_dumpsters_masksset_all_mine`, "Worn in this look only", and a menu opens: **Edit Its Layers**, **Use a Game Surface...**, **Use a Game Material...**, **Compose a Material...**. No New Material Here |
+| LK5 | **Use a Game Surface...** › `iron cast painted 01 300` › a red | "... now wears iron cast painted 01 300, ...". The page's body says that surface and color |
+| LK6 | **View in 3D** on the page | REDcode's 3D view on the look `mine`: the body red. In its look list, `appearance_4` is green as before |
+| LK7 | Back on the page: `xdecal`'s **Hide**, then **View in 3D** | The part moves to "Not drawn in this look". The 3D view opens anew on `mine`, without the graffiti `xdecal` draws |
+| LK8 | Press **Undo** once | `xdecal` is back among the parts |
+| LK9 | Press **Undo** again | A message: not undone, the mesh or its materials changed since in another way (LK5's surface came after). Nothing changes; Undo is faded |
+| LK10 | Choose `appearance_4`. Its body's **Wears** list › the material of `appearance_1` (`ml_medium_dumpster_masksset_a_appearance_1`); then **Undo** | The body changes, and `appearance_4` is marked "changed"; after Undo both are as before |
+| LK11 | The Desk line's **+** (**Add to Project**) › a scratch project. Then in the **Project** view right-click the dumpster › **Edit Looks** | The project gets the mesh and, under `edgemat\medium_dumpster_a\`, the look's `.mi` and `.mlsetup`. The Looks tab of the project's mesh shows `mine` with the red body, and says changes go to the project |
+| LK12 | On the Desk's Looks tab choose `mine` › **Remove**. Then the Desk line › **Remove** | `mine` is gone from the page and the Desk. **Remove** on the Desk asks first when something is still changed, and closes the Looks tab |
+
+| Run | Result |
+|---|---|
+
+### Looks in the game
+
+Added 2026-12-20. The questions: does the game draw a look EDGEmat added, a look's own copy of a layered material with one layer recolored, and a part hidden in a look? The project `E:\Modding\Cyberpunk 2077\Projects\EDGEmat_LooksCheck` (made by `npm run looks-check -- --project <folder>`, packed) holds the dumpster at a path of its own, `edgemat\tests\looks\dumpster_looks.mesh`, with three added looks. Nothing of the game's is replaced.
+
+| # | Do | Expect |
+|---|---|---|
+| LG1 | With the game closed: the project's archive (`packed\archive\pc\mod\EDGEmat_LooksCheck.archive`) installed through EDGEdeck (the owner's yes first). Start the game, load a save in daylight | |
+| LG2 | Claude, through REDnode: `world_spawn` the mesh four times in a row before V: `appearance_4`, `red_body`, `recolored`, `no_graffiti`; `game_image` of them | Four dumpsters side by side |
+| LG3 | **Look** (the owner), from the left: the first is the game's green one | Yes or no for each: the second plain dark red with no rust; the third blue where the first is green, with the same rust and scratches; the fourth green like the first, with no graffiti or stickers on it? |
 
 | Run | Result |
 |---|---|

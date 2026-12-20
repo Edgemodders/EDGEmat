@@ -15,6 +15,7 @@ const builds = [
   { bundle: true, platform: "browser", format: "iife", target: "es2022", sourcemap: true, logLevel: "info", entryPoints: ["src/webview/surface.ts"], outfile: "dist/webview/surface.js" },
   { bundle: true, platform: "browser", format: "iife", target: "es2022", sourcemap: true, logLevel: "info", entryPoints: ["src/webview/setup.ts"], outfile: "dist/webview/setup.js" },
   { bundle: true, platform: "browser", format: "iife", target: "es2022", sourcemap: true, logLevel: "info", entryPoints: ["src/webview/material.ts"], outfile: "dist/webview/material.js" },
+  { bundle: true, platform: "browser", format: "iife", target: "es2022", sourcemap: true, logLevel: "info", entryPoints: ["src/webview/looks.ts"], outfile: "dist/webview/looks.js" },
   // The MCP server ships inside the extension (src/mcp.ts copies it to a fixed path and registers it), built
   // as packages/edgemat-mcp builds it, with the MCP SDK bundled in, so any Node 20 runs it.
   { ...common, target: "node20", entryPoints: ["../../packages/edgemat-mcp/src/server.ts"], outfile: "dist/mcp/edgemat-mcp.cjs", define: { __VERSION__: JSON.stringify(mcpVersion) }, banner: { js: "#!/usr/bin/env node" } },

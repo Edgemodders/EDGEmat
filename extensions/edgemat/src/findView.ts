@@ -5,7 +5,7 @@
 
 import * as fs from "node:fs";
 import * as vscode from "vscode";
-import { deskLabel, deskPartFolder, deskProjectName, isFilePath, itemMaterials, itemsWearing, loadItems, meshMaterials, onDisk, propRecord, searchItems, type BridgeClient, type Desk, type DeskEntry, type ItemEntry, type ItemLook, type MaterialTarget, type MaterialUse, type MeshLook, type WornBy } from "./core";
+import { deskLabel, deskPartFolder, deskProjectName, isFilePath, itemMaterials, itemsWearing, loadItems, meshChanged, meshMaterials, onDisk, propRecord, searchItems, type BridgeClient, type Desk, type DeskEntry, type ItemEntry, type ItemLook, type MaterialTarget, type MaterialUse, type MeshLook, type WornBy } from "./core";
 import { gameUri, optionsQuery, SetupEditor } from "./setupEditor";
 import { appendPaths } from "./tips";
 
@@ -23,8 +23,9 @@ export type Node =
   // `deskArchive`: for a game mesh on the Desk, the entry's own folder, where its parts change (its copy of the mesh).
   | { kind: "mesh"; mesh: MeshLook; via: string; label: "file" | "appearance"; looks?: ItemLook[]; open?: number; root?: string; desk?: string; worn?: number; deskArchive?: string }
   // `model`: EDGEfab's own .mi for this part, when EDGEfab made the prop (Back to the Model's Texture).
-  // `changed`: a game mesh's material changed on the Desk (Back to the Game's Material).
-  | { kind: "material"; use: MaterialUse; via: string; mesh: string; look: string; targets: MaterialTarget[]; root?: string; desk?: string; model?: string; deskArchive?: string; changed?: boolean }
+  // `changed`: a game mesh's material changed on the Desk (Back to the Game's Material). `added`: one the game's
+  // mesh does not have (the Looks editor made it for one look).
+  | { kind: "material"; use: MaterialUse; via: string; mesh: string; look: string; targets: MaterialTarget[]; root?: string; desk?: string; model?: string; deskArchive?: string; changed?: boolean; added?: boolean }
   | { kind: "message"; text: string };
 
 const file = (p: string) => p.split("\\").pop() ?? p;
@@ -212,9 +213,9 @@ export class FindView implements vscode.TreeDataProvider<Node> {
         const t = new vscode.TreeItem(e ? deskLabel(e) : file(node.path), node.open ? vscode.TreeItemCollapsibleState.Expanded : Closed);
         const folder = node.path.slice(0, node.path.lastIndexOf("\\"));
         const edits = e && this.desk ? this.desk.edited(e).length : 0;
-        const parts = e?.parts?.length ?? 0;
+        const parts = e && meshChanged(e) ? 1 : 0;
         t.description = e ? [edits || parts ? "edited on the Desk" : "", e.root ? fromProject(e.root) : folder].filter(Boolean).join(" · ") : node.root ? "the project's copy" : folder;
-        t.tooltip = `${node.path}${node.root ? `\n${e ? "A file of the project" : "The project's copy, in"} ${node.root}` : ""}${edits ? `\n${edits} setup${edits === 1 ? "" : "s"} edited on this Desk entry: + puts them in a project.` : ""}${parts ? `\nChanged on this Desk entry: ${e!.parts!.join(", ")}. + puts the changed mesh in a project.` : ""}`;
+        t.tooltip = `${node.path}${node.root ? `\n${e ? "A file of the project" : "The project's copy, in"} ${node.root}` : ""}${edits ? `\n${edits} setup${edits === 1 ? "" : "s"} edited on this Desk entry: + puts them in a project.` : ""}${parts ? `\nChanged on this Desk entry: ${[...(e!.parts ?? []), ...(e!.looks ?? []).map((l) => `the look ${l}`)].join(", ")}. + puts the changed mesh in a project.` : ""}`;
         if (e) t.id = `desk:${e.id}:${node.open ?? 0}`;
         else if (node.open) t.id = `open${node.open}:${node.root ?? ""}:${node.path}`;
         t.iconPath = new vscode.ThemeIcon("symbol-structure");
@@ -310,9 +311,18 @@ export class FindView implements vscode.TreeDataProvider<Node> {
   /** A plain (not layered) material's line, for the menu a click on it opens: what it wears, and whether it left the model's own. */
   static plainOf(node: unknown): { material: string; wears?: string; offModel: boolean; changed: boolean } | undefined {
     const n = node as Node | undefined;
-    if (n?.kind !== "material" || n.use.multilayered) return undefined;
+    return n?.kind === "material" && !n.use.multilayered ? FindView.wearsOf(node) : undefined;
+  }
+
+  /** Any material's line, for the Looks editor's Change... menu: as plainOf, with how its setup opens when it has one. */
+  static wearsOf(node: unknown): { material: string; wears?: string; offModel: boolean; changed: boolean; added: boolean; setup?: unknown[] } | undefined {
+    const n = node as Node | undefined;
+    if (n?.kind !== "material") return undefined;
     const u = n.use;
-    return { material: u.name, wears: u.baseColor, offModel: !!n.model && u.instances[0]?.toLowerCase() !== n.model.toLowerCase(), changed: !!n.changed };
+    return {
+      material: u.name, wears: u.baseColor, offModel: !!n.model && u.instances[0]?.toLowerCase() !== n.model.toLowerCase(), changed: !!n.changed, added: !!n.added,
+      ...(u.multilayered && u.setup ? { setup: [u.setup, u.mask, n.via, n.root, n.deskArchive ? n.desk : undefined, n.mesh, n.look] } : {}),
+    };
   }
 
   /** Reads the tree again: after a part's material changed. */

@@ -21,6 +21,8 @@ const ByViewType: Record<string, string> = {
   "edgemat.setup": "edgemat/setup-editor.html",
   "edgemat.material": "edgemat/new-material.html",
   "edgemat.surface": "edgemat/surfaces.html",
+  // Until the wiki has a page on the Looks editor (it follows releases).
+  "edgemat.looks": "edgemat/desk.html",
 };
 
 /** The wiki page for an editor tab, by its view type (VS Code may prefix a panel's, as `mainThreadWebview-<type>`); EDGEmat's front page for anything else. */

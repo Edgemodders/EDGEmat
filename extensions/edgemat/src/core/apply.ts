@@ -150,7 +150,9 @@ export async function applyMaterial(bridge: BridgeClient, archive: string, mesh:
     m.baseMaterial = ref(mi);
     m.values = [];
   } else {
-    root.externalMaterials[entry.index] = { ...root.externalMaterials[entry.index], ...ref(mi) };
+    const list: Json[] = root.externalMaterials?.[entry.index] ? root.externalMaterials : root.preloadExternalMaterials ?? [];
+    if (!list[entry.index]) throw new Error(`${mesh}: the material ${material} names no file to change.`);
+    list[entry.index] = { ...list[entry.index], ...ref(mi) };
   }
   await writeJson(bridge, archive, mesh, json);
   return [mesh];
@@ -167,6 +169,7 @@ export async function restoreMaterial(bridge: BridgeClient, archive: string, mes
   const root = json.Data.RootChunk;
   const named = (r: Json) => (r.materialEntries ?? []).find((e: Json) => String(jsonValue(e.name)).toLowerCase() === material.toLowerCase());
   const was = named(game), now = named(root);
+  if (now && !was) throw new Error(`${material} is not one of the game's materials of this mesh: it was added here. Pick another material for it in Edit Looks.`);
   if (!was || !now) throw new Error(`${mesh} has no material named ${material}.`);
   const local = (e: Json) => Number(e.isLocalInstance) === 1 || e.isLocalInstance === true;
   if (local(was) !== local(now)) throw new Error(`${mesh}: the material ${material} changed kind in the project; Restore the item instead.`);
