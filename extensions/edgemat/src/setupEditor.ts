@@ -10,7 +10,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import {
-  addSurfaceColor, addToInventory, applyLayerEdit, Desk, deskLabel, describeSurface, findTemplate, gamePathInProject, parseColor, inOwnArchive, isGameFile, itemsWearing, loadMicroblends, meshesToPoint, meshesUsing, newPathFor, onDisk, openSetup, projectArchive, readMicroblend, sameSetup, saveToProject, setupToJson, suffixFor, withSetup,
+  addSurfaceColor, addToInventory, applyLayerEdit, Desk, deskLabel, describeSurface, findTemplate, gamePathInProject, parseColor, inOwnArchive, isGameFile, itemsWearing, loadMicroblends, meshesToPoint, meshesUsing, newestEdit, newPathFor, onDisk, openSetup, projectArchive, readMicroblend, sameSetup, saveToProject, setupToJson, suffixFor, withSetup,
   type BridgeClient, type LayerPatch, type Library, type MeshSearch, type OpenedSetup, type Project, type Setup, type SetupSource, type WornBy,
 } from "./core";
 import type { SetupPageData, SurfaceChoices } from "./webview/setup";
@@ -97,6 +97,8 @@ export class SetupDocument implements vscode.CustomDocument {
   savedTo?: string;
   /** The page's last view of the setup as edited, with its color map, for 3D views (liveSetup). */
   view?: OpenedSetup;
+  /** When it was last opened, edited or saved, as a count: of two tabs on one setup, 3D views show the later (newestEdit). */
+  touched = 0;
   readonly panels = new Set<vscode.WebviewPanel>();
   /** The mesh and mesh appearance it was opened under, when opened from Find or the Desk. */
   readonly mesh?: { path: string; look?: string };
@@ -166,6 +168,8 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
   /** Every document with a tab open, for liveSetup. */
   private readonly open = new Set<SetupDocument>();
   private liveTimer?: ReturnType<typeof setTimeout>;
+  /** Counts opens, edits and saves, for SetupDocument.touched. */
+  private touches = 0;
   /** The Desk entries the pending live change is for; `undefined` in it: a change outside the Desk. */
   private livePending = new Set<string | undefined>();
   /** Which document each drawn view of a setup came from, for documentOf. */
@@ -178,22 +182,39 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
    * the setup's own path, or where Save to Project wrote it. REDcode's 3D view draws its color and shine.
    * Only for a mesh read from the same place as the editor's setup (`roots`, undefined for the game): a setup
    * opened from a Desk entry shows on that entry's mesh, a project's file on that project's meshes, a game
-   * file on the game's, and a setup alone on the Desk (no mesh of its own) on the game's too.
+   * file on the game's, and a setup alone on the Desk (no mesh of its own) on the game's too. With several tabs
+   * on that setup (Add to Desk opens the first look's, and another look can share it), the one edited last.
    */
   liveSetup(setup: string, roots: (string | undefined)[]): OpenedSetup | undefined {
     const want = setup.toLowerCase();
     const same = (a?: string, b?: string) => (a ? path.resolve(a).toLowerCase() : "") === (b ? path.resolve(b).toLowerCase() : "");
-    for (const doc of this.open) {
-      if (doc.savedTo?.toLowerCase() === want) return doc.view;
-      if (doc.gamePath?.toLowerCase() !== want) continue;
+    const shows = (doc: SetupDocument): boolean => {
+      if (!doc.view) return false;
+      if (doc.savedTo?.toLowerCase() === want) return true;
+      if (doc.gamePath?.toLowerCase() !== want) return false;
       const file = "file" in doc.source ? doc.source.file : undefined;
       const place = doc.deskId ? this.host.desk.archiveOf({ id: doc.deskId }) : file ? projectArchive(file) : undefined;
-      if (roots.some((r) => same(r, place))) return doc.view;
+      if (roots.some((r) => same(r, place))) return true;
       // A setup alone on the Desk (opened from Game Assets) has no mesh of its own: the game's meshes that use
       // it show it as edited, as when the game file is opened directly (EDGEweb's run of REDcode's L2).
-      if (doc.deskId && this.host.desk.get(doc.deskId)?.kind === "setup" && roots.some((r) => r === undefined)) return doc.view;
+      return !!doc.deskId && this.host.desk.get(doc.deskId)?.kind === "setup" && roots.some((r) => r === undefined);
+    };
+    return newestEdit([...this.open].filter(shows))?.view;
+  }
+
+  /**
+   * A setup saved in its Desk entry, shown in the entry's other tabs on it that have no edits of their own:
+   * they were read before the save, and Ctrl+S in one would put the older setup back.
+   */
+  private shareSaved(doc: SetupDocument): void {
+    doc.touched = ++this.touches;
+    if (!doc.deskId || !doc.gamePath) return;
+    for (const other of this.open) {
+      if (other === doc || other.dirty || !other.setup || other.deskId !== doc.deskId || other.gamePath?.toLowerCase() !== doc.gamePath.toLowerCase()) continue;
+      other.setup = other.saved = doc.setup;
+      other.notice = undefined;
+      this.refresh(other);
     }
-    return undefined;
   }
 
   /** The setups open from the Desk (from the entries `ids`, else any) with edits not saved yet, by name. */
@@ -231,6 +252,7 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
    * (`numbers` false: not tried, as when the editor closes and the views go back to the saved setup).
    */
   private changedLive(doc: SetupDocument, numbers = true): void {
+    if (doc.panels.size) doc.touched = ++this.touches;
     if (numbers && this.host.liveEdit?.(doc)) return;
     this.livePending.add(doc.deskId && this.host.desk.get(doc.deskId) ? doc.deskId : undefined);
     if (this.liveTimer) clearTimeout(this.liveTimer);
@@ -471,6 +493,7 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
       await bridge.fromJson(inPlace.file, { json: JSON.stringify(setupToJson(doc.setup)) });
     }
     doc.saved = doc.setup;
+    this.shareSaved(doc);
     this.host.log(`Saved ${inPlace.file}`);
     this.host.materialsChanged(inPlace.desk ? doc.deskId : undefined);
     if (inPlace.desk) {
@@ -609,6 +632,7 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
     // The Desk's copy keeps up, so adding the Desk to a project later saves these edits, not older ones.
     if (doc.deskId && gamePath && this.host.desk.get(doc.deskId)) {
       await this.host.desk.saveSetup(bridge, { id: doc.deskId }, gamePath, doc.setup);
+      this.shareSaved(doc);
       this.host.deskChanged();
     }
     this.host.log(`Saved into ${project.archive}: ${result.written.join(", ")}`);

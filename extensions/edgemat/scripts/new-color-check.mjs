@@ -6,7 +6,8 @@
 // paint) on the copy and the new color, saved with the mesh pointed at it: opened again, the color is known
 // (no "draws it white" warning) and layer 0's finish and bumps are kept. 4. View in 3D's bake of it: where
 // layer 0 shows alone, the color is near the beige asked for. 5. mergeOwnSurface: a second copy with another
-// color merged into the first keeps both colors. Run `npm run build` first. Steps: docs/testing.md,
+// color merged into the first keeps both colors. 6. The dumpster on a scratch Desk, its setup saved there on
+// a new color, put into a project: the surface copy comes along, with no note that it is missing. Run `npm run build` first. Steps: docs/testing.md,
 // "New color check".
 //
 //   node scripts/new-color-check.mjs [--keep]   (--keep leaves the scratch project, printed at the end)
@@ -136,6 +137,17 @@ try {
   const changed = await core.mergeOwnSurface(bridge, tanned.file, into);
   const merged = (await rowsOf(into)).map((x) => x.n.$value);
   check(changed && merged.includes(made.name) && merged.includes(tanned.name) && merged.length === rows.length + 1, `5 merged: ${merged.length} colors, ${made.name} and ${tanned.name} both there`);
+
+  // 6. From the Desk into a project (EDGEweb's NC6: the copy came along, and a note said it was missing).
+  const desk = new core.Desk(path.join(other, "cache"));
+  const entry = desk.open("mesh", dumpster).entry;
+  const onDesk = await core.addSurfaceColor(bridge, lib, dir, desk.archiveOf(entry), surface, "beige");
+  await desk.saveSetup(bridge, entry, setupPath, core.applyLayerEdit(o.setup, 0, { material: onDesk.surface, colorScale: onDesk.name }, lib).setup);
+  const into6 = path.join(other, "project", "source", "archive");
+  fs.mkdirSync(into6, { recursive: true });
+  const put = await desk.toProject(bridge, { archive: into6 }, "check");
+  const missing = put.notes.filter((x) => /is not in the project/.test(x));
+  check(put.written.includes(onDesk.surface) && fs.existsSync(path.join(into6, onDesk.surface)) && !missing.length, `6 Desk to project: ${put.written.length} files written, the surface copy ${put.written.includes(onDesk.surface) ? "with them" : "left out!"}; ${missing.length} notes that it is missing`);
   fs.rmSync(other, { recursive: true, force: true });
 } catch (e) {
   check(false, `stopped: ${e.stack ?? e}`);

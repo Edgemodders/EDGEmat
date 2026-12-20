@@ -7,10 +7,10 @@
 // The planner that turns a description into a recipe is an assistant (EDGEchat, REDagent) reading the tools.
 
 import * as fs from "node:fs";
-import * as path from "node:path";
 import { PNG } from "pngjs";
 import type { BridgeClient } from "./bridgeClient";
 import { DefaultMicroblend, patchFromWords } from "./edit";
+import { importMaskSet } from "./importImage";
 import { searchMicroblends, type Library } from "./library";
 import { microblendCover } from "./masks";
 import { loadMicroblends, readMicroblend, type MicroblendMask } from "./microblend";
@@ -129,8 +129,8 @@ function microblendPath(lib: Library | undefined, q: string | undefined): string
 
 /**
  * Composes a part's material from a recipe, as a new appearance (or on the part itself, `onPart`): colors no surface has made first (New
- * colors), a flat mask per layer written as an .mlmask beside the setup (through `raw`, the project's
- * source\raw folder), then layerPart.
+ * colors), a flat mask per layer written as an .mlmask beside the setup, then layerPart. `raw`, the
+ * project's source\raw folder, is not used any more: nothing is written there.
  */
 export async function composeMaterial(bridge: BridgeClient, lib: Library, dir: string, archive: string, raw: string, req: ComposeRequest, folder = partFolder(req.mesh)): Promise<ComposeResult> {
   if (!req.base?.surface) throw new Error("Give the base: the surface under everything.");
@@ -175,39 +175,15 @@ export async function composeMaterial(bridge: BridgeClient, lib: Library, dir: s
     layerList.push({ index: i, surface: l.surface, ...(l.color ? { color: l.color } : {}), asked, mask: m, covers: Math.round(covers * 1000) / 1000, ...(mbPath ? { microblend: mbPath } : {}) });
   }
 
-  // The mask set: one flat PNG per layer in source\raw, listed in a .masklist, imported as the .mlmask.
-  const name = layeredFileName(req.part, req.onPart ? undefined : req.appearance);
-  const mask = `${folder}\\${name}.mlmask`;
-  const rawFolder = onDisk(raw, folder);
-  const layerDir = path.join(rawFolder, `${name}_layers`);
-  const list = path.join(rawFolder, `${name}.masklist`);
-  fs.rmSync(layerDir, { recursive: true, force: true });
-  /** The topmost folder made here, when the project had none yet. */
-  const firstMade = fs.mkdirSync(layerDir, { recursive: true });
-  try {
-    const names: string[] = [];
-    values.forEach((v, i) => {
-      const png = new PNG({ width: MaskSide, height: MaskSide });
-      const g = Math.round(v * 255);
-      for (let p = 0; p < MaskSide * MaskSide; p++) png.data.set([g, g, g, 255], p * 4);
-      // Named _0, _1, ...: WolvenKit adds a white layer 0 of its own when the first file's name does not end in _0.
-      const out = `${name}_layers/${name}_${i}.png`;
-      fs.writeFileSync(path.join(rawFolder, out), PNG.sync.write(png));
-      names.push(out);
-    });
-    fs.writeFileSync(list, names.join("\n"));
-    await bridge.importFile(list, raw, archive, false);
-    if (!fs.existsSync(onDisk(archive, mask))) throw new Error(`REDbridge did not make the mask set ${mask} from ${list}.`);
-  } finally {
-    // Flat masks are only a step to the .mlmask, and made anew each time: none stay in source\raw, so every file
-    // a composed material leaves is in `written` (EDGEfab relies on it). Folders made here go too, while empty.
-    fs.rmSync(layerDir, { recursive: true, force: true });
-    fs.rmSync(list, { force: true });
-    for (let d = rawFolder; firstMade && (d === firstMade || d.startsWith(firstMade + path.sep)); d = path.dirname(d)) {
-      if (fs.existsSync(d) && fs.readdirSync(d).length) break;
-      fs.rmSync(d, { recursive: true, force: true });
-    }
-  }
+  // The mask set: one flat PNG per layer, imported as the .mlmask. The PNGs are only a step to it, and made anew
+  // each time: none go into the project, so every file a composed material leaves is in `written` (EDGEfab relies on it).
+  const mask = `${folder}\\${layeredFileName(req.part, req.onPart ? undefined : req.appearance)}.mlmask`;
+  await importMaskSet(bridge, values.map((v) => {
+    const png = new PNG({ width: MaskSide, height: MaskSide });
+    const g = Math.round(v * 255);
+    for (let p = 0; p < MaskSide * MaskSide; p++) png.data.set([g, g, g, 255], p * 4);
+    return PNG.sync.write(png);
+  }), onDisk(archive, mask));
 
   const r = await layerPart(bridge, lib, archive, { mesh: req.mesh, part: req.part, appearance: req.appearance, onPart: req.onPart, from: req.from, base: resolved[0], layers: resolved.slice(1), mask }, folder);
   const copies = resolved.map((l) => l.surface).filter((s) => /\\edgemat\\[^\\]+\.mltemplate$/i.test(s) && fs.existsSync(onDisk(archive, s)));

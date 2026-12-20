@@ -128,6 +128,14 @@ export async function openSetup(bridge: BridgeClient | undefined, lib: Library |
 }
 
 /**
+ * Of several editors open on the same setup (a mesh's looks can share one, each with a tab of its own), the one
+ * a 3D view shows: one with edits not saved yet before any without, then the one opened, edited or saved last.
+ */
+export function newestEdit<T extends { dirty: boolean; touched: number }>(docs: T[]): T | undefined {
+  return [...docs].sort((a, b) => Number(b.dirty) - Number(a.dirty) || b.touched - a.touched)[0];
+}
+
+/**
  * An opened setup with `setup` in place of what it held: described again and its color map redrawn,
  * with the same masks. The setup editor calls it after each edit; openSetup after reading. A microblend
  * not cached yet (loadMicroblends) leaves its layer uncut.

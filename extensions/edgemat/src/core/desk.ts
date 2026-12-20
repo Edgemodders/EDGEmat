@@ -487,7 +487,7 @@ export class Desk {
           continue;
         }
       }
-      const saved = await saveToProject(bridge, { setup: x.setup, archive: project.archive, target: x.target, from: x.gamePath, meshes: users, suffix });
+      const saved = await saveToProject(bridge, { setup: x.setup, archive: project.archive, target: x.target, from: x.gamePath, meshes: users, suffix, surfacesFrom: this.archiveOf(x.entry) });
       for (const w of saved.written) if (!result.written.includes(w)) result.written.push(w);
       for (const m of saved.meshes) pointed.add(m.mesh.toLowerCase());
       result.notes.push(...saved.notes);

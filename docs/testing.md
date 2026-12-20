@@ -60,19 +60,19 @@ Last updated 2026-10-26.
 | [Open in EDGEmat on meshes only](#open-in-edgemat-on-meshes-only) | By hand, Ctrl+F5, with REDcode 0.10.5 or later | Before 0.4.0 | 2026-12-01 (scripted) | **Passed by script** (the EDGEweb session, on e429550, all 4 steps): on the jacket's `.mesh` and `.mlsetup`, not on its `.ent`, `.mlmask` or `_n01.xbm` |
 | [Layer check](#layer-check) | From `npm run layer-check`, on a copy of a project | #22 and #25 (for EDGEfab's FM) | 2026-12-11 | **Passed** (Claude, outside the game, on a copy of EDGEmat_PropParts; all 9 steps, step 8 added after the hand test's step 4, step 9 for #25's `keep`). The MCP server's `mat_layer_part` and `mat_parts` checked over stdio the same day |
 | [Decal view check](#decal-view-check) | From `npm run decal-view-check` | M5 step 4 (REDcode #48) | 2026-12-18 | **Passed** (Claude, outside the game, all 6 steps; step 6, smooth graffiti edges, added for #29) |
-| [The dumpster beside the game again](#the-dumpster-beside-the-game-again) | By hand, Ctrl+F5, with REDcode main | #29, after 0.4.0 (branch `next`) | | **Not run** (DB1 and DB2 for EDGEweb's script, DB3 the owner's look) |
+| [The dumpster beside the game again](#the-dumpster-beside-the-game-again) | By hand, Ctrl+F5, with REDcode main | #29, after 0.4.0 (branch `next`) | 2026-12-20 | **Partly run**: DB1 and DB2 as expected (EDGEweb by script). DB3, the owner's look, is left |
 | [Mesh decals in the 3D view](#mesh-decals-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main (4ffac3e or later) | M5 step 4, before 0.4.0 | 2026-12-17 | **Passed**: DC4 the owner's, on one dumpster in both ("the graffiti matches the game"). EDGEweb by script on fad6c3e: DC1 and DC2 as expected; DC3 as expected on a game decal (a picture's decal covered by the decal view check, step 5). Small differences seen with it: #29 |
 | [Hair view check](#hair-view-check) | From `npm run hair-view-check` | M5 step 4 (hair) | 2026-12-10 | **Passed** (Claude, outside the game, all 4 steps; Takemura's hair, its strands' color and see-through looked at) |
 | [Hair in the 3D view](#hair-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main (4ffac3e or later) | M5 step 4 (hair) | 2026-12-18 | **Passed, with the shading gap noted** (the owner, 2026-12-18: "we can do the release and simply push the hair shader as ongoing work"). HV1 to HV3 as expected by EDGEweb's script (2026-12-10, HV2 again on REDcode 37e5956). HV4: the color rule is the game's, settled by the [hair check](#hair-check) (sets 1 and 2, in the owner's game); beside the game REDcode's view still draws hair glossy and lighter, its brightness following the Light control: REDcode's hair shading, ongoing as [REDcode #56](https://github.com/Edgemodders/REDcode/issues/56), as SK4's waxy skin is |
 | [The menu on a plain part](#the-menu-on-a-plain-part) | By hand, Ctrl+F5, with REDcode, no game | Before 0.4.0 (owner's ask) | 2026-12-16 | **Passed, by script** (EDGEweb, on 0f4fabf: all 7 steps). Wording changed after it, from what read oddly: the Find menu says to put the mesh on the Desk first, and the rows' second lines are shorter |
 | [Cover check](#cover-check) | From `npm run cover-check` | #28, before 0.4.0 | 2026-12-16 | **Passed** (Claude, outside the game, all 3 steps). The Avenger's look: CC3 |
-| [New color check](#new-color-check) | From `npm run new-color-check` | New colors (M6), after 0.4.0 (branch `next`) | 2026-12-18 | **Passed** (Claude, outside the game, all 5 steps). In the game: "New colors in the game" |
+| [New color check](#new-color-check) | From `npm run new-color-check` | New colors (M6), after 0.4.0 (branch `next`) | 2026-12-20 | **Passed** (Claude, outside the game, all 6 steps). In the game: "New colors in the game" |
 | [EDGEmat on Linux](#edgemat-on-linux) | By hand, on the Linux laptop | #27, after 0.4.0 (branch `next`), with EDGEkit #11 | | **Not run** (needs REDbridge's Linux artifact and a `linux-x64` VSIX from a build-only run on `next`; L1 to L6 the owner's) |
-| [Compose check](#compose-check) | From `npm run compose-check` | Compose a material (M4), after 0.4.0 | 2026-12-19 | **Passed** (Claude, outside the game, all 9 steps; 6 to 9, on the part itself, a new color with a surface and nothing left behind, added for EDGEfab's recipes). In the game: "Composed wear in the game" |
-| [Compose a Material on the Desk](#compose-a-material-on-the-desk) | By hand, Ctrl+F5, with REDcode main | Compose a material (M4), after 0.4.0 | | **Not run** (CM1 to CM8 for EDGEweb's script; steps reworded 2026-12-19, when Compose began to ask at the end whether it goes on the part or on a new look) |
+| [Compose check](#compose-check) | From `npm run compose-check` | Compose a material (M4), after 0.4.0 | 2026-12-20 | **Passed** (Claude, outside the game, all 10 steps, also in folders past 260 characters with `--long`) |
+| [Compose a Material on the Desk](#compose-a-material-on-the-desk) | By hand, Ctrl+F5, with REDcode main | Compose a material (M4), after 0.4.0 | 2026-12-20 | **Partly run**: CM1 to CM3, CM7 and CM8 as expected; CM4 failed, fixed the same day. CM4 to CM6 to run again (EDGEweb's script) |
 | [Composed wear in the game](#composed-wear-in-the-game) | In the game, with REDnode | Compose a material: wear placed by flat masks | 2026-12-18 | **Passed** (CW3 the owner's yes; the dirt lighter in the game than in the bake, to measure) |
-| [Buttons and the Desk's menu](#buttons-and-the-desks-menu) | By hand, Ctrl+F5 | The EDGE tools' shared button states and Connect an Assistant in the first view, after 0.4.0 | | **Not run** (BT1 to BT5 for EDGEweb's script). Outside VS Code, 2026-12-19: the states and the flash checked in headless Chrome with each page's styles |
-| [New Color in the setup editor](#new-color-in-the-setup-editor) | By hand, Ctrl+F5, with REDcode main | New colors (M6), after 0.4.0 (branch `next`) | | **Not run** (NC1 to NC7 for EDGEweb's script) |
+| [Buttons and the Desk's menu](#buttons-and-the-desks-menu) | By hand, Ctrl+F5 | The EDGE tools' shared button states and Connect an Assistant in the first view, after 0.4.0 | 2026-12-20 | **Passed** (EDGEweb by script, all 5 steps) |
+| [New Color in the setup editor](#new-color-in-the-setup-editor) | By hand, Ctrl+F5, with REDcode main | New colors (M6), after 0.4.0 (branch `next`) | 2026-12-20 | **Partly run**: NC1 to NC3 and NC7 as expected; NC4 and NC5 failed in the 3D view and NC6 logged a wrong line, all fixed the same day. NC4 to NC6 to run again (EDGEweb's script) |
 | [New colors in the game](#new-colors-in-the-game) | In the game, with REDnode | New colors (M6): the hand check first | 2026-12-18 | **Passed** (NG3 the owner's yes: the game reads a mod's copied surface and its new color) |
 | [Hair check](#hair-check) | From `npm run hair-check`, then in the game | HV4's fix, before 0.4.0 | 2026-12-16 | **Built, not run in the game yet** (Claude: the files read back right, packed) |
 | [Skin view check](#skin-view-check) | From `npm run skin-view-check` | M5 step 4 (skin) | 2026-12-12 | **Passed** (Claude, outside the game, all 3 steps, with the multiply and senna between pale and dark) |
@@ -1331,9 +1331,11 @@ Added 2026-12-18 (design, "New colors"; M6's first step, on branch `next`): a co
 3. The dumpster's setup with layer 0 (its green paint) on the copy and the new color, saved into the scratch project with the mesh pointed at it, opened again: the color is known (no "draws it white" warning), named from the picked color, and layer 0's finish and bumps are as before.
 4. View in 3D's bake of that mesh: where layer 0 shows alone, the mean color is within 0.08 of the beige picked.
 5. A second copy (another project, "tan") merged into the first (`mergeOwnSurface`, as adding the Desk to a project does): both colors there.
+6. The dumpster on a scratch Desk, its setup saved there on a new color, put into a project (`toProject`): the surface copy is among the files written, and no note says it is missing.
 
 | Run | Result |
 |---|---|
+| 2026-12-20, Claude, dev PC, `main` | **Passed**, all 6 steps. Step 6: 3 files written, the surface copy with them, no note that it is missing |
 | 2026-12-18, Claude, dev PC, game 2.51, branch `next` | **Passed**, all 5 steps. Step 2: 905 colors (the game's 904), `edgemat_d8c8a0` = 0.688 0.586 0.349. Step 4: 44,950 mask pixels, mean #d8c8a0, 0 apart. Step 5: 906 colors. Smoke, unit tests, the live check and the MCP annotations check pass |
 
 ### EDGEmat on Linux
@@ -1366,10 +1368,14 @@ Added 2026-12-18 (design, "Compose a material"; on branch `next`): a whole layer
 6. The same recipe on the part itself (`onPart`), twice: the part's own entry wears the three layers; no look and no material entry is added.
 7. `useSurface` in beige with `newColor`: the part wears the exact color on a copy of the painted iron, and the composed mask is gone; without `newColor` it takes the closest preset, as before.
 8. Neither a name nor `onPart`, and both together: refused before a file is written.
-9. Nothing is left that the results do not name (EDGEfab relies on it): no flat mask in `source\raw`, and in `source\archive` only files the calls listed in `written`. Steps 6 to 9 run without `--project` only.
+9. Nothing is left that the results do not name (EDGEfab relies on it): no flat mask in `source\raw`, and in `source\archive` only files the calls listed in `written`.
+10. A texture written into the same project (`writeTexture`) imports. Steps 6 to 10 run without `--project` only.
+
+With `-- --long` the scratch project sits in folders so deep that every file's path passes 260 characters.
 
 | Run | Result |
 |---|---|
+| 2026-12-20, Claude, dev PC, `main`, pictures imported through a short folder | **Passed**, all 10 steps, and again with `--long` (the texture at 362 characters). Measured first: the import reads a picture at 259 characters and fails at 260, masks and textures alike. The smoke test, unit tests and the Desk parts, parts and layer checks pass |
 | 2026-12-19, Claude, dev PC, `main`, the flat masks now deleted after their import | **Passed**, all 9 steps. Step 9: 0 mask files, 0 unlisted files |
 | 2026-12-19, Claude, dev PC, `main` | **Passed**, all 8 steps. Step 6: 3 looks and 6 entries before and after. Step 7: `edgemat_d8c8a0`, against `53e3a1_null` without it. The smoke test, unit tests, the new color, layer, parts and Desk parts checks and the annotations check pass |
 | 2026-12-18, Claude, dev PC, game 2.51, branch `next` | **Passed**, all 5 steps. Step 2: masks 1, 0.757 and 0.249; rust covers 15% of 15%, dirt 30% of 30%. Step 3: shares 60%, 10%, 29% against about 60%, 10%, 30%. Step 4: mean 173,155,123, varied by 41.9. Looked at: beige paint, fine rust scratches through it, dark dirt patches. Smoke, unit tests, the layer check (all 9 steps, on a copy of EDGEmat_PropParts) and the MCP annotations check pass |
@@ -1386,11 +1392,12 @@ Added 2026-12-18 (Compose a material, on branch `next`): **Compose a Material...
 | CM4 | **Add a layer over it...** › `dirt universal` › any dark color › **Patches** › `dirt stains`; then **Compose it as a new look... (3 layers)**, and Enter on the name `composed` | A progress note, then "rich_airconditioner_a.mesh has a new look, composed: ...". **Output › EDGEmat**: each layer's "covers N% (asked N%...)", light wear about 15%, patches about 30% |
 | CM5 | On the Desk, the air conditioner now lists the look `composed`: its eye (**View in 3D**) | REDcode's 3D view: the body beige, with fine rust scratches and dark dirt patches; the other parts as on the first look |
 | CM6 | The message's **Open Setup** (or click the composed material under `composed`) | The setup editor: 3 layers (iron cast painted in a light muted yellow swatch, rust, dirt), no warnings, the map beige with rust specks and dirt patches |
-| CM7 | On the Desk, under the first look again, right-click `rich_airconditioner_a_material_masksset` › **Compose a Material...** › `iron cast painted 01 300` › any color › **Add a layer over it...** › `rust thick flaky` › its own color › **Patches** › `scratches and flakes a` › **Compose it on the part (2 layers)** | "rich_airconditioner_a_material_masksset now wears iron cast painted 01 300, ...". No look is added. The first look's eye (**View in 3D**) shows its body in the new paint with rust; the look `composed` stays as it was |
-| CM8 | Right-click the same part › **Use a Game Surface...** › `iron cast painted 01 300` › **New Color...** › `beige`, Enter | "... now wears iron cast painted 01 300, beige." with a tiling. The first look's body is plain beige paint, no rust. Afterwards: the Desk line › **Remove** |
+| CM7 | On the Desk, under the first look again, right-click `rich_airconditioner_a_material_masksset` › **Compose a Material...** › `iron cast painted 01 300` › any color › **Add a layer over it...** › `rust thick flaky` › its own color › **Patches** › `scratches and flakes a` (type its name: it is not among the ones marked "fits" at this share) › **Compose it on the part (2 layers)** | "rich_airconditioner_a_material_masksset now wears iron cast painted 01 300, ...". No look is added. The first look's eye (**View in 3D**) shows its body in the new paint with rust; the look `composed` stays as it was |
+| CM8 | Right-click the same part › **Use a Game Surface...** › `iron cast painted 01 300` › **New Color...** › `beige`, Enter | "... now wears iron cast painted 01 300, beige." with a tiling. The first look's body is plain beige paint, no rust. Afterwards: the Desk line › **Remove**: it asks first, naming the changed parts |
 
 | Run | Result |
 |---|---|
+| 2026-12-20, EDGEweb by script, `edgemat-main-1d1c218.vsix`, REDcode 0.10.19 (b68046b), REDbridge 0.24.0 | **Partly run.** CM1 to CM3, CM7 and CM8 as expected. **CM4 failed** three times of three: "[RedImage] ... contains invalid data or has an invalid color space!". The mask's picture had a path of 260 characters or more, which WolvenKit's image reader cannot open; the part itself (CM7) has shorter names and got through. Fixed 2026-12-20 (pictures go through a short folder); CM4 to CM6 to run again. Also seen: **Remove** did not ask about an entry with a changed part; it does now |
 
 ### Composed wear in the game
 
@@ -1414,15 +1421,16 @@ Added 2026-12-18 (New colors, on branch `next`): **New Color...** beside a layer
 | # | Do | Expect |
 |---|---|---|
 | NC1 | EDGEmat's activity bar icon › **Find** › the magnifier › type `medium_dumpster_a`, Enter. On the line `medium_dumpster_a.mesh`, its **+** (**Add to Desk**). On the **Desk**, under the dumpster, the look `appearance_4` › click its layered material `ml_medium_dumpsters_masksset_all` | The setup editor opens on the dumpster's 11 layers; layer 0 is "iron cast painted 01 300", very dark greyish green |
-| NC2 | Click layer 0 to open its details. In its color filter (**Filter: red, dark blue, grey...**), type `beige` | A note: "None is beige; the closest of this surface's colors first. New Color... adds beige to this surface; Change... picks a surface with more colors.", then greys. A **New Color...** button beside "904 colors on this surface" |
+| NC2 | Click layer 0 to open its details. In its color filter (**Filter: red, dark blue, grey...**), type `beige` | A note: "None is beige; the closest of this surface's colors first. New Color... adds beige to this surface; Change... picks a surface with more colors.", then greys and light greens. A **New Color...** button beside "904 colors on this surface" |
 | NC3 | Click **New Color...**. The box at the top shows `beige`: press Enter | A short progress note, then layer 0's color is a light muted yellow swatch (#d8c8a0), chosen; the map's large green areas turn beige; layer 0 still says "iron cast painted 01 300" with its finish and bumps as before, and no warning. **Output › EDGEmat**: "New color, layer 0: Copied into the project with the color edgemat_d8c8a0 ..." |
-| NC4 | On the Desk, the look `appearance_4` › its eye (**View in 3D**) | REDcode's 3D view: the dumpster's body beige, with its rust, scratches, black paint and graffiti as on the green one |
+| NC4 | With both setup tabs still open (Add to Desk opened the first look's, NC1 opened `appearance_4`'s; they are the same setup): on the Desk, the look `appearance_4` › its eye (**View in 3D**) | REDcode's 3D view: the dumpster's body beige, with its rust, scratches, black paint and graffiti as on the green one |
 | NC5 | Back in the setup editor: Ctrl+Z, then Ctrl+Y | Ctrl+Z: layer 0 green again, map and 3D view too. Ctrl+Y: beige again |
-| NC6 | Close the setup editor's tab › **Save**. On the Desk, the dumpster's **+** (**Add to Project**) › a scratch project (a new empty one) | The project gets the dumpster's setup under a new name, the dumpster mesh pointed at it, and `base\surfaces\materials\metal\iron_cast_painted\edgemat\iron_cast_painted_01_300.mltemplate` (in **Output › EDGEmat**, or right-click a project file › **Reveal in File Explorer** and look under `source\archive\base\surfaces\...`) |
+| NC6 | Close the setup editor's tab › **Save**. On the Desk, the dumpster's **+** (**Add to Project**) › a scratch project (a new empty one) | The project gets the dumpster's setup under a new name, the dumpster mesh pointed at it, and `base\surfaces\materials\metal\iron_cast_painted\edgemat\iron_cast_painted_01_300.mltemplate` (in **Output › EDGEmat**, or right-click a project file › **Reveal in File Explorer** and look under `source\archive\base\surfaces\...`). **Output › EDGEmat** does not say the surface "is not in the project". The other setup tab, still open, now shows layer 0 beige too |
 | NC7 | Afterwards: the Desk's dumpster line › **Remove**; delete the scratch project | |
 
 | Run | Result |
 |---|---|
+| 2026-12-20, EDGEweb by script, `edgemat-main-1d1c218.vsix`, REDcode 0.10.19 (b68046b), REDbridge 0.24.0 | **Partly run.** NC1 to NC3 and NC7 as expected. **NC4 and NC5 failed:** REDcode's 3D view stayed green through New Color, Ctrl+Z, Ctrl+Y and Save. Add to Desk had opened the first look's setup; `appearance_4` uses the same setup in a tab of its own, and EDGEmat gave the 3D view the first tab, the one with no edits. Any edit did this, not only a new color. NC6: the files as expected, but the log said the surface copy was not in the project while it was. Both fixed 2026-12-20; NC4 to NC6 to run again |
 
 ### New colors in the game
 
@@ -1588,6 +1596,7 @@ The dumpster: EDGEmat's **Find** view (EDGEmat's activity bar icon › **Find**)
 
 | Run | Result |
 |---|---|
+| 2026-12-20, EDGEweb by script, `edgemat-main-1d1c218.vsix`, REDcode 0.10.19 (b68046b), REDbridge 0.24.0 | DB1 as expected (all three hinges yellow brass). DB2 as expected (a line about 45 px wide, soft smooth edges). DB3's pictures taken for the owner: small specks over the green, and larger dark brown patches along the right edge and lower left |
 
 ### Coat check
 
@@ -1853,7 +1862,11 @@ Added 2026-12-19 (the owner's ask, through EDGEweb). The buttons' states are `ex
 | BT2 | **Find** › `t2_078` › a setup row: the setup editor. Point at **Copy path**, then at **Save to Project** | **Copy path**: yellow border and words, a faint yellow fill. **Save to Project**: its words stay readable on its own color, with a yellow edge |
 | BT3 | In the setup editor press **Selected layer**, then **All layers**, then a layer's **Open** beside its surface | Each flashes once, then rests; nothing moves. The view pressed last stays marked as on. **Open** opens the surface page |
 | BT4 | On the surface page press **Copy path**, then a color swatch | Both answer: **Copy path** flashes; the swatch gets a yellow border for a moment (its own color stays its fill), then the selected outline |
-| BT5 | **Game Materials** › the sparkle (**New Material...**): point at **Generate**, then press **From an image file** | The tab pressed flashes, then stays marked with a yellow border. A button that cannot be used is faded and does not answer |
+| BT5 | **Game Materials** › the sparkle (**New Material...**): point at **Generate**, then press **From an image file** | The tab pressed flashes, then stays marked with a yellow border |
+
+| Run | Result |
+|---|---|
+| 2026-12-20, EDGEweb by script, `edgemat-main-1d1c218.vsix`, REDcode 0.10.19 (b68046b), REDbridge 0.24.0 | **Passed**, all 5 steps. BT1: the item opens the same four-row list as Game Materials'. BT2 to BT4: yellow when pointed at, the flash (`hit`) gone 0.4 s later, a swatch keeps its own fill. BT5: **Generate** pointed at only. A faded button does not show on that page before a Generate, so its line was dropped here; it is checked outside VS Code |
 
 ### Connect an assistant
 

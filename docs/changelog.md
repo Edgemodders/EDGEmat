@@ -31,6 +31,9 @@ How to keep it (the same way as [REDnode's](https://edgemodders.github.io/REDnod
 
 - Recolored graffiti in View in 3D has smooth edges up close, as in the game, not steps along the texture's pixels (#29).
 - Layered materials drawn live in View in 3D show every layer on the parts of a mesh whose texture repeats, as in the game. Before, those parts showed only the base layer: two of a dumpster's three brass hinges, and its scratches and rust there, were plain paint (#29).
+- View in 3D shows your edits when a mesh's looks share one setup and it is open in two tabs, as after **Add to Desk** and a click on another look. Before, it could show the tab without edits. A save on the Desk also reaches the other tab.
+- New materials and textures are written however long their folder's path is. Past 259 characters the import failed with "contains invalid data or has an invalid color space".
+- **Remove** on the Desk asks first when parts of the mesh were given other materials there, since those go with it.
 
 ## 0.4.0 (2026-12-18)
 

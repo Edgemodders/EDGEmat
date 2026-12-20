@@ -603,8 +603,11 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
       const edits = desk.edited(entry).length;
       // Setups open from it with edits not saved yet count too (EDGEweb's run of 2026-11-30: none was asked).
       const unsaved = setupEditor.unsavedOnDesk([entry.id]);
-      if (edits || unsaved.length) {
-        const saved = edits ? `Its ${edits === 1 ? "edit" : `${edits} edited setups`} on the Desk ${edits === 1 ? "is" : "are"} deleted. ` : "";
+      // So do parts given another material there (EDGEweb's run of 2026-12-20: an entry with a changed part went unasked).
+      const parts = entry.parts?.length ?? 0;
+      if (edits || parts || unsaved.length) {
+        const saved = (edits ? `Its ${edits === 1 ? "edit" : `${edits} edited setups`} on the Desk ${edits === 1 ? "is" : "are"} deleted. ` : "")
+          + (parts ? `The new material${parts === 1 ? "" : "s"} of ${parts === 1 ? "its changed part is" : `its ${parts} changed parts are`} deleted. ` : "");
         const open = unsaved.length ? `${unsaved.join(", ")} ${unsaved.length === 1 ? "has" : "have"} edits not saved yet, which are dropped and ${unsaved.length === 1 ? "its tab" : "their tabs"} closed. ` : "";
         const go = await vscode.window.showWarningMessage(`EDGEmat: Remove ${deskLabel(entry)} from the Desk?`, { modal: true, detail: `${saved}${open}Your projects keep what you added to them.` }, "Remove");
         if (!go) return;

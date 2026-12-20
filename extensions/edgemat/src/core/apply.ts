@@ -6,6 +6,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { PNG } from "pngjs";
 import type { BridgeClient } from "./bridgeClient";
+import { importTexture } from "./importImage";
 import { jsonValue } from "./library";
 import { localMaterial, onDisk, readJson, writeJson } from "./project";
 
@@ -44,8 +45,7 @@ export async function writeTexture(bridge: BridgeClient, archive: string, gamePa
   fs.mkdirSync(path.dirname(xbm), { recursive: true });
   fs.writeFileSync(pngFile, png);
   if (!fs.existsSync(xbm)) await bridge.extract(TextureTemplates[kind], xbm);
-  const r = await bridge.importFile(pngFile, raw, archive, true);
-  if (!r.ok) throw new Error(`REDbridge could not import ${pngFile} as a texture.`);
+  if (!(await importTexture(bridge, pngFile, raw, archive, xbm))) throw new Error(`REDbridge could not import ${pngFile} as a texture.`);
   return [gamePath];
 }
 

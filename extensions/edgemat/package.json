@@ -814,7 +814,7 @@
     "watch": "node esbuild.mjs --watch",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "smoke": "node scripts/smoke.mjs",
-    "test:unit": "node --test scripts/project-files.test.mjs",
+    "test:unit": "node --test scripts/project-files.test.mjs scripts/newest-edit.test.mjs",
     "tiling-check": "node scripts/tiling-check.mjs",
     "paint-check": "node scripts/paint-check.mjs",
     "reshape-check": "node scripts/reshape-check.mjs",

@@ -10,9 +10,12 @@
 // recipe on the part itself (onPart), twice, adds no look and no entry. 7. useSurface with newColor puts the exact
 // color on a copy of the surface, and takes the composed mask away. 8. A name and onPart together, or neither: refused.
 // 9. No flat mask stays in source\raw, and source\archive holds only files the calls listed in `written`.
+// 10. A texture written into the same project imports.
 // Run `npm run build` first. Steps: docs/testing.md, "Compose check".
 //
-//   node scripts/compose-check.mjs [--project <folder>]   (--project: into that project, packed, for the game)
+//   node scripts/compose-check.mjs [--project <folder>] [--long]
+//     --project: into that project, packed, for the game. --long: in a scratch folder so deep that every path
+//     passes 260 characters, where WolvenKit's image reader stops (EDGEweb's CM4, 2026-12-20).
 
 import * as fs from "node:fs";
 import { createRequire } from "node:module";
@@ -47,7 +50,8 @@ const check = (ok, line) => {
 const pct = (v) => `${Math.round(v * 100)}%`;
 const nameOf = (v) => (v && typeof v === "object" ? v.$value : v);
 
-const root = projectArg ?? fs.mkdtempSync(path.join(os.tmpdir(), "edgemat-compose-"));
+const scratch = projectArg ?? fs.mkdtempSync(path.join(os.tmpdir(), "edgemat-compose-"));
+const root = process.argv.includes("--long") && !projectArg ? path.join(scratch, ...Array(5).fill("a_folder_name_of_fifty_characters_for_a_long_path_")) : scratch;
 const archive = path.join(root, "source", "archive"), raw = path.join(root, "source", "raw");
 for (const d of [archive, raw, path.join(root, "source", "resources")]) fs.mkdirSync(d, { recursive: true });
 if (projectArg) {
@@ -146,6 +150,13 @@ try {
     const unlisted = filesUnder(archive).filter((f) => !listed.has(f.toLowerCase()));
     check(!masksLeft.length && !unlisted.length, `9 nothing left unlisted: ${masksLeft.length} mask files in source\\raw, ${unlisted.length} unlisted in source\\archive${unlisted.length ? ` (${unlisted.join(", ")})` : ""}`);
 
+    // 10. A texture written into the same project (New Material's and EDGEfab's way).
+    const tile = new PNG({ width: 64, height: 64 });
+    tile.data.fill(200);
+    const tex = "edgemat\\tests\\compose\\a_texture_d01.xbm";
+    const wrote = await core.writeTexture(bridge, archive, tex, PNG.sync.write(tile), "color").then((w) => w.length === 1 && exists(tex), (e) => e.message);
+    check(wrote === true, `10 a texture imported at ${path.join(raw, tex).length} characters: ${wrote === true ? "written" : wrote}`);
+
     // 8. Refused before any file is written: neither a name nor onPart, or both.
     const said = async (more) => core.composeMaterial(bridge, lib, dir, archive, raw, { ...recipe, ...more }).then(() => "accepted!", (e) => e.message);
     const [none, both] = [await said({}), await said({ onPart: true, appearance: "x" })];
@@ -157,6 +168,6 @@ try {
   await bridge.stopAndWait?.().catch(() => undefined);
 }
 if (projectArg) console.log(`project: ${projectArg}`);
-else fs.rmSync(root, { recursive: true, force: true });
+else fs.rmSync(scratch, { recursive: true, force: true });
 console.log(failed ? "FAIL" : "PASS");
 process.exit(failed ? 1 : 0);
