@@ -1780,7 +1780,7 @@ Added 2026-12-04 ([EDGEmat #21](https://github.com/Edgemodders/EDGEmat/issues/21
 
 | # | Do | Expect |
 |---|---|---|
-| 1 | EDGEmat's activity bar icon › **Game Materials** › its **...** (More Actions) › **Connect an Assistant (MCP)...** | The list's fourth line is **Reveal in File Explorer** with the open-folder icon, the server file's path beside it (`...\EDGEmat\mcp\edgemat-mcp.cjs`) |
+| 1 | EDGEmat's activity bar icon › **Game Materials** › its **...** (More Actions) › **Connect an Assistant (MCP)...** | The list's fourth line is **Reveal the server file** with the file icon, the server file's path beside it (`...\EDGEmat\mcp\edgemat-mcp.cjs`). (It read **Reveal in File Explorer** with the open-folder icon until 2026-12-21, when every tool's Connect list took EDGEfx's wording) |
 | 2 | Pick **Reveal in File Explorer** | File Explorer opens on `%LOCALAPPDATA%\EDGEmat\mcp` with `edgemat-mcp.cjs` selected |
 | 3 | **Game Materials** › **...** › **Set Game Folder** | The list ends with **Browse...** with a plain (closed) folder icon, not the open one |
 | 4 | Press Escape. On the Desk, a setup's line (any, or put one there with Find's **+**) › open it; in the setup editor, the line that starts "Mask set:" › its **Change** button | The list's last line, **A .mlmask file on disk...**, has the plain folder icon. Press Escape |
