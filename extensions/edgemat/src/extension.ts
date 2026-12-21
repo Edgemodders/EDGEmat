@@ -154,6 +154,7 @@ async function bridgeNow(): Promise<BridgeClient | undefined> {
 function show(library: Library | undefined): void {
   view.set(library, cacheDir);
   tree.message = view.summary() || undefined;
+  tree.description = view.header();
 }
 
 /** Shows the cached library, then checks it against the game and rebuilds it in the background when needed. */
@@ -342,6 +343,39 @@ async function finishProjectOpen(context: vscode.ExtensionContext): Promise<void
   if (choice === "Pack and Play" && pack) await pack();
 }
 
+/** The Filter's box (the funnel): what it matches, and the filter in force to change; empty clears it. Undefined when cancelled. */
+function askFilter(where: string, line: string, example: string, value: string): Thenable<string | undefined> {
+  return vscode.window.showInputBox({
+    title: `Filter ${where}`,
+    prompt: `Narrows what ${where} shows, in place: each ${line} whose name or path holds every word you type, such as ${example}. Empty clears the filter.`,
+    value,
+  });
+}
+
+/**
+ * Filter... and Clear the Filter for a side bar view (`edgemat.filter<View>`, `edgemat.clear<View>Filter`), with the
+ * view's header naming the filter in force and the context key `edgemat.<view>Filtered` for its Clear button.
+ */
+function filterCommands(
+  key: string, where: string, line: string, example: string,
+  provider: { filter: string; setFilter(text: string): void; header(): string | undefined },
+  view: vscode.TreeView<unknown>,
+): vscode.Disposable[] {
+  const name = key[0].toUpperCase() + key.slice(1);
+  const set = (text: string) => {
+    provider.setFilter(text);
+    view.description = provider.header();
+    void vscode.commands.executeCommand("setContext", `edgemat.${key}Filtered`, provider.filter !== "");
+  };
+  return [
+    vscode.commands.registerCommand(`edgemat.filter${name}`, async () => {
+      const q = await askFilter(where, line, example, provider.filter);
+      if (q !== undefined) set(q);
+    }),
+    vscode.commands.registerCommand(`edgemat.clear${name}Filter`, () => set("")),
+  ];
+}
+
 /**
  * Opens a mesh in REDcode's 3D view, which asks EDGEmat for its materials (renderMaterials below), on the
  * look asked for through REDcode's openMesh (REDcode #38). An older REDcode opens it at the mesh's first
@@ -442,8 +476,9 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
   const deskView = new DeskView(desk, bridgeNow, () => cacheDir, log);
   const deskTree = vscode.window.createTreeView("edgemat.desk", { treeDataProvider: deskView, showCollapseAll: true });
   const projectView = new ProjectView(context);
+  const projectTree = vscode.window.createTreeView("edgemat.project", { treeDataProvider: projectView, showCollapseAll: true });
   context.subscriptions.push(
-    vscode.window.createTreeView("edgemat.project", { treeDataProvider: projectView, showCollapseAll: true }),
+    projectTree,
     vscode.commands.registerCommand("edgemat.refreshProject", () => projectView.refresh()),
     vscode.commands.registerCommand("edgemat.revealProjectFile", (node) => {
       const file = ProjectView.fileOf(node);
@@ -537,14 +572,16 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
     vscode.commands.registerCommand("edgemat.showLog", () => output.show()),
     // A filter, not a search: it narrows the Game Materials list in place (ids kept from when it was called Search).
     vscode.commands.registerCommand("edgemat.searchLibrary", async () => {
-      const q = await vscode.window.showInputBox({ title: "Filter Game Materials", prompt: "Plain words, each in the name, such as leather, worn chrome or denim. Empty shows everything.", value: view.query });
+      const q = await askFilter("Game Materials", "surface or microblend", "leather, chrome or car_paint", view.query);
       if (q === undefined) return;
       view.setFilter(q);
       tree.message = view.summary() || undefined;
+      tree.description = view.header();
     }),
     vscode.commands.registerCommand("edgemat.clearSearch", () => {
       view.setFilter("");
       tree.message = view.summary() || undefined;
+      tree.description = view.header();
     }),
     vscode.workspace.registerFileSystemProvider(GameScheme, new GameFiles(bridgeNow, () => cacheDir), { isCaseSensitive: false }),
     vscode.window.registerCustomEditorProvider(SetupEditor.viewType, setupEditor, { supportsMultipleEditorsPerDocument: true }),
@@ -556,13 +593,18 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
       if (subject) void pages.show(subject);
     }),
     findTree,
+    // Search (the magnifier) decides what the Find view holds; its Filter narrows that (the EDGE tools' rule of 2026-12-20).
     vscode.commands.registerCommand("edgemat.find", async () => {
-      const q = await vscode.window.showInputBox({ title: "Find", prompt: "A garment's in-game name, such as punk jeans or Sunny Ammo, or part of a mesh path, such as s1_055" });
+      const q = await vscode.window.showInputBox({ title: "Search", prompt: "A garment's in-game name, such as punk jeans or Sunny Ammo, or part of a mesh path, such as s1_055. A filter in force stays on." });
       if (!q?.trim()) return;
-      await vscode.window.withProgress({ location: { viewId: "edgemat.find" }, title: "Finding" }, () => find.search(q));
+      await vscode.window.withProgress({ location: { viewId: "edgemat.find" }, title: "Searching" }, () => find.search(q));
       findTree.message = find.summary || undefined;
+      findTree.description = find.header();
       void vscode.commands.executeCommand("setContext", "edgemat.findActive", true);
     }),
+    ...filterCommands("find", "Find", "line the search found", "an item's name, its record id, or part of a mesh path", find, findTree),
+    ...filterCommands("desk", "the Desk", "line", "part of a mesh's or setup's path, or a name you gave a line", deskView, deskTree),
+    ...filterCommands("project", "the Project view", "file", "part of a file's name or folder", projectView, projectTree),
     // Open in EDGEmat, from REDcode's Game Assets and Project views and its 3D view: a mesh or a setup goes on
     // the Desk, shown there with the look on screen open; a setup opens too, and a surface opens on its page.
     vscode.commands.registerCommand("edgemat.openMesh", async (arg?: OpenMeshRequest) => {
@@ -580,7 +622,10 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
       const there = desk.matching(req.mesh, kind).length;
       const { node, entry, created } = deskView.put(kind, req.mesh, req.appearance);
       await vscode.commands.executeCommand("edgemat.desk.focus");
-      if (node) await deskTree.reveal(node, { select: true, focus: true, expand: true });
+      // A line the Desk's Filter hides cannot be shown: say where it is, with the way to see it.
+      if (node && !(await deskView.shows(node))) {
+        void vscode.window.showInformationMessage(`EDGEmat: ${deskLabel(entry)} is on the Desk, hidden by the filter "${deskView.filter}".`, "Clear the Filter").then((pick) => pick && vscode.commands.executeCommand("edgemat.clearDeskFilter"));
+      } else if (node) await deskTree.reveal(node, { select: true, focus: true, expand: true });
       if (created && there) vscode.window.setStatusBarMessage(`$(layers) EDGEmat: the Desk had this one edited already; this is a fresh copy, ${deskLabel(entry)}`, 10000);
       if (node?.kind === "setupFile") await openFoundSetup(entry.path, undefined, "the Desk", entry.root, entry.id);
       else if (node?.kind === "meshFile") await openLookSetup(node);
@@ -646,6 +691,7 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
     vscode.commands.registerCommand("edgemat.clearFind", () => {
       find.clear();
       findTree.message = undefined;
+      findTree.description = find.header();
       void vscode.commands.executeCommand("setContext", "edgemat.findActive", false);
     }),
     vscode.commands.registerCommand("edgemat.openFoundSetup", (setup: string, mask?: string, via?: string, root?: string, deskId?: string, mesh?: string, look?: string) =>

@@ -68,6 +68,7 @@ Last updated 2026-10-26.
 | [Cover check](#cover-check) | From `npm run cover-check` | #28, before 0.4.0 | 2026-12-16 | **Passed** (Claude, outside the game, all 3 steps). The Avenger's look: CC3 |
 | [New color check](#new-color-check) | From `npm run new-color-check` | New colors (M6), after 0.4.0 (branch `next`) | 2026-12-20 | **Passed** (Claude, outside the game, all 6 steps). In the game: "New colors in the game" |
 | [EDGEmat on Linux](#edgemat-on-linux) | By hand, on the Linux laptop | #27, after 0.4.0 (branch `next`), with EDGEkit #11 | | **Not run** (needs REDbridge's Linux artifact and a `linux-x64` VSIX from a build-only run on `next`; L1 to L6 the owner's) |
+| [Search and Filter](#search-and-filter) | By hand, Ctrl+F5 | The EDGE tools' rule for side bar views (2026-12-20), after 0.5.0 | | **Not run** (SF1 to SF8 for EDGEweb's script). Outside VS Code: the filter's unit tests pass |
 | [Compose check](#compose-check) | From `npm run compose-check` | Compose a material (M4), after 0.4.0 | 2026-12-20 | **Passed** (Claude, outside the game, all 10 steps, also in folders past 260 characters with `--long`) |
 | [Compose a Material on the Desk](#compose-a-material-on-the-desk) | By hand, Ctrl+F5, with REDcode main | Compose a material (M4), after 0.4.0 | 2026-12-20 | **Passed** (EDGEweb by script: CM1 to CM6 on 801c5d3, CM7 and CM8 on 1d1c218; CM4 found a fault there, fixed the same day) |
 | [Composed wear in the game](#composed-wear-in-the-game) | In the game, with REDnode | Compose a material: wear placed by flat masks | 2026-12-18 | **Passed** (CW3 the owner's yes; the dirt lighter in the game than in the bake, to measure) |
@@ -1352,6 +1353,24 @@ Before: the owner's Linux laptop (Pop!_OS 22.04, Flatpak Steam, game 2.51 under 
 | L4 | Layer 0's color: another swatch; then Ctrl+S | The map changes. The Desk entry's folder (`~/.cache/EDGEmat/desk/items/<id>/source/archive`) holds `base/environment/decoration/garbage/bins/medium_dumpster/textures/ml_medium_dumpsters.mlsetup` as real folders, not one file whose name has backslashes |
 | L5 | The Desk line's **+** (**Add to Project**) › a new empty project folder | The project's `source/archive` has the setup and the mesh in real folders |
 | L6 | **Reveal in File Explorer** on the project's setup (EDGEmat's **Project** view, right-click) | The system's file manager opens on that folder |
+
+| Run | Result |
+|---|---|
+
+### Search and Filter
+
+Added 2026-12-20 (the owner's rule for every EDGE tool's side bar views, EDGEweb's `CLAUDE.md`, Conventions): **Search** (the magnifier) decides what a view holds; **Filter** (the funnel) narrows what it shows, in place, by exactly what was typed in a line's name or path, every word, in any order. Start: Ctrl+F5, no game needed for SF1 to SF4 and SF7. For EDGEweb's script. The matcher is core `filter.ts`, with unit tests (`scripts/filter.test.mjs`).
+
+| # | Do | Expect |
+|---|---|---|
+| SF1 | EDGEmat's activity bar icon. Point at each view's header in turn: **Desk**, **Project**, **Game Materials**, **Find** | Each has a funnel (**Filter...**). Find also has a magnifier (**Search...**); no button says Find |
+| SF2 | **Game Materials** › the funnel › `car_paint metallic`, Enter | The list narrows to the car paint metallic surfaces, their groups open. The header reads **Filter: "car_paint metallic"**, and a filled funnel (**Clear the Filter**) appears |
+| SF3 | The funnel again › `nothing_like_this`, Enter | The list is empty, and its message says the filter "nothing_like_this" hides every surface and microblend. **Clear the Filter**: the whole list is back, and the header is plain |
+| SF4 | **Find** › the magnifier › `slim-fits`, Enter. Then its funnel › `aramid`, Enter | The search's items and meshes, then only the lines with "aramid" in their name or path, each group saying "N of M". The header reads **Search: "slim-fits" · Filter: "aramid"**, with two Clears in the title bar |
+| SF5 | Press **Clear the Filter** (the filled funnel), then filter again with `aramid` and press **Clear the Search** (the magnifier with a stop) | After the first: every hit of the search is back, the search unchanged. After the second: the hits are gone and the header reads **Filter: "aramid"** alone; a new search is narrowed by it at once |
+| SF6 | Put two meshes on the **Desk** (Find's **+**). The Desk's funnel › part of one mesh's file name | Only that line shows, with its looks. The header reads **Filter: "..."** |
+| SF7 | The Desk's funnel › `nothing_like_this` | One line: the filter hides all the Desk's lines; the Desk's welcome text does not show. **Clear the Filter** brings every line back |
+| SF8 | With a filter on the Desk that hides it, put another mesh on the Desk from Find | A message: it is on the Desk, hidden by the filter, with **Clear the Filter**. Pressing it shows the line |
 
 | Run | Result |
 |---|---|

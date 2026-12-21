@@ -12,6 +12,14 @@ How to keep it (the same way as [REDnode's](https://edgemodders.github.io/REDnod
 
 ## Unreleased
 
+**Changed**
+
+- **Search and Filter**, as in every EDGE tool: the magnifier searches (**Search...** in Find, which was **Find...**), and the funnel filters what a view shows, in place. Every view has **Filter...** now: the Desk, Project, Game Materials and Find, where it narrows the search's hits. A filter matches what you typed in a line's name or path, every word, in any order, and stays on until **Clear the Filter**. The view's header names the search and the filter in force, each with its own Clear, and a list a filter empties says so.
+
+**Fixed**
+
+- Game Materials' filter finds a path as you type it, such as `car_paint_metallic` or `s1_055`; before, a word with an underscore found nothing.
+
 ## 0.5.0 (2026-12-20)
 
 <!-- nexus

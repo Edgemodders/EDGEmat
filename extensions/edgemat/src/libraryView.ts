@@ -41,12 +41,19 @@ export class LibraryView implements vscode.TreeDataProvider<Node> {
     this.changed.fire();
   }
 
+  /** The view's header while the Filter is on. */
+  header(): string | undefined {
+    return this.filter ? `Filter: "${this.filter}"` : undefined;
+  }
+
   /** A one-line summary for the view's message. */
   summary(): string {
     const lib = this.library;
     if (!lib) return "";
     if (this.filter) {
       const t = searchTemplates(lib, this.filter).length, m = searchMicroblends(lib, this.filter).length;
+      // Emptied by the Filter: the view's welcome text says so (package.json), so no message beside it.
+      if (!t && !m) return "";
       return `"${this.filter}": ${plural(t, "surface")}, ${plural(m, "microblend")}`;
     }
     return `${plural(lib.counts.templates, "surface")} · ${plural(lib.counts.microblends, "microblend")} · built ${lib.builtAt.slice(0, 10)}`;

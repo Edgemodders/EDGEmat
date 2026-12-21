@@ -104,7 +104,7 @@
       },
       {
         "view": "edgemat.find",
-        "contents": "Find a garment by its in-game name, such as punk jeans or Sunny Ammo, or a mesh by part of its path. Then open its materials: each multilayered one opens in the setup editor with its own mask set.\n[Find...](command:edgemat.find)"
+        "contents": "Search for a garment by its in-game name, such as punk jeans or Sunny Ammo, or a mesh by part of its path. Then open its materials: each multilayered one opens in the setup editor with its own mask set.\n[Search...](command:edgemat.find)"
       },
       {
         "view": "edgemat.library",
@@ -128,7 +128,7 @@
       },
       {
         "view": "edgemat.library",
-        "contents": "Nothing in Game Materials matches your filter.\n[Clear Filter](command:edgemat.clearSearch)",
+        "contents": "The filter hides every surface and microblend in Game Materials.\n[Clear the Filter](command:edgemat.clearSearch)",
         "when": "edgemat.state == ready && edgemat.filtered"
       }
     ],
@@ -150,15 +150,15 @@
     "commands": [
       {
         "command": "edgemat.find",
-        "title": "Find...",
+        "title": "Search...",
         "category": "EDGEmat",
         "icon": "$(search)"
       },
       {
         "command": "edgemat.clearFind",
-        "title": "Clear Find",
+        "title": "Clear the Search",
         "category": "EDGEmat",
-        "icon": "$(clear-all)"
+        "icon": "$(search-stop)"
       },
       {
         "command": "edgemat.openFoundSetup",
@@ -173,15 +173,51 @@
       },
       {
         "command": "edgemat.searchLibrary",
-        "title": "Filter Game Materials",
+        "title": "Filter...",
         "category": "EDGEmat",
         "icon": "$(filter)"
       },
       {
         "command": "edgemat.clearSearch",
-        "title": "Clear Filter",
+        "title": "Clear the Filter",
         "category": "EDGEmat",
-        "icon": "$(clear-all)"
+        "icon": "$(filter-filled)"
+      },
+      {
+        "command": "edgemat.filterFind",
+        "title": "Filter...",
+        "category": "EDGEmat",
+        "icon": "$(filter)"
+      },
+      {
+        "command": "edgemat.clearFindFilter",
+        "title": "Clear the Filter",
+        "category": "EDGEmat",
+        "icon": "$(filter-filled)"
+      },
+      {
+        "command": "edgemat.filterDesk",
+        "title": "Filter...",
+        "category": "EDGEmat",
+        "icon": "$(filter)"
+      },
+      {
+        "command": "edgemat.clearDeskFilter",
+        "title": "Clear the Filter",
+        "category": "EDGEmat",
+        "icon": "$(filter-filled)"
+      },
+      {
+        "command": "edgemat.filterProject",
+        "title": "Filter...",
+        "category": "EDGEmat",
+        "icon": "$(filter)"
+      },
+      {
+        "command": "edgemat.clearProjectFilter",
+        "title": "Clear the Filter",
+        "category": "EDGEmat",
+        "icon": "$(filter-filled)"
       },
       {
         "command": "edgemat.rebuildLibrary",
@@ -403,6 +439,16 @@
           "group": "navigation@1"
         },
         {
+          "command": "edgemat.filterProject",
+          "when": "view == edgemat.project",
+          "group": "navigation@2"
+        },
+        {
+          "command": "edgemat.clearProjectFilter",
+          "when": "view == edgemat.project && edgemat.projectFiltered",
+          "group": "navigation@3"
+        },
+        {
           "command": "edgemat.deskToProject",
           "when": "view == edgemat.desk",
           "group": "navigation@1"
@@ -411,6 +457,16 @@
           "command": "edgemat.clearDesk",
           "when": "view == edgemat.desk && !edgemat.deskEmpty",
           "group": "navigation@2"
+        },
+        {
+          "command": "edgemat.filterDesk",
+          "when": "view == edgemat.desk",
+          "group": "navigation@3"
+        },
+        {
+          "command": "edgemat.clearDeskFilter",
+          "when": "view == edgemat.desk && edgemat.deskFiltered",
+          "group": "navigation@4"
         },
         {
           "command": "edgemat.connectAssistant",
@@ -431,6 +487,16 @@
           "command": "edgemat.clearFind",
           "when": "view == edgemat.find && edgemat.findActive",
           "group": "navigation@2"
+        },
+        {
+          "command": "edgemat.filterFind",
+          "when": "view == edgemat.find",
+          "group": "navigation@3"
+        },
+        {
+          "command": "edgemat.clearFindFilter",
+          "when": "view == edgemat.find && edgemat.findFiltered",
+          "group": "navigation@4"
         },
         {
           "command": "edgemat.openSetup",
@@ -665,7 +731,7 @@
         },
         {
           "command": "edgemat.clearSearch",
-          "when": "edgemat.filtered"
+          "when": "false"
         },
         {
           "command": "edgemat.viewIn3D",
@@ -742,6 +808,34 @@
         {
           "command": "edgemat.wiki.editor",
           "when": "false"
+        },
+        {
+          "command": "edgemat.searchLibrary",
+          "when": "false"
+        },
+        {
+          "command": "edgemat.filterFind",
+          "when": "false"
+        },
+        {
+          "command": "edgemat.clearFindFilter",
+          "when": "false"
+        },
+        {
+          "command": "edgemat.filterDesk",
+          "when": "false"
+        },
+        {
+          "command": "edgemat.clearDeskFilter",
+          "when": "false"
+        },
+        {
+          "command": "edgemat.filterProject",
+          "when": "false"
+        },
+        {
+          "command": "edgemat.clearProjectFilter",
+          "when": "false"
         }
       ],
       "explorer/context": [
@@ -814,7 +908,7 @@
     "watch": "node esbuild.mjs --watch",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "smoke": "node scripts/smoke.mjs",
-    "test:unit": "node --test scripts/project-files.test.mjs scripts/newest-edit.test.mjs",
+    "test:unit": "node --test scripts/project-files.test.mjs scripts/newest-edit.test.mjs scripts/filter.test.mjs",
     "tiling-check": "node scripts/tiling-check.mjs",
     "paint-check": "node scripts/paint-check.mjs",
     "reshape-check": "node scripts/reshape-check.mjs",

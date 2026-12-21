@@ -5,12 +5,13 @@
 
 import * as fs from "node:fs";
 import * as vscode from "vscode";
-import { deskLabel, deskPartFolder, deskProjectName, isFilePath, itemMaterials, itemsWearing, loadItems, meshMaterials, onDisk, propRecord, searchItems, type BridgeClient, type Desk, type DeskEntry, type ItemEntry, type ItemLook, type MaterialTarget, type MaterialUse, type MeshLook, type WornBy } from "./core";
+import { deskLabel, deskPartFolder, deskProjectName, filterMatches, filterWords, isFilePath, itemMaterials, itemsWearing, loadItems, meshMaterials, onDisk, propRecord, searchItems, type BridgeClient, type Desk, type DeskEntry, type ItemEntry, type ItemLook, type MaterialTarget, type MaterialUse, type MeshLook, type WornBy } from "./core";
 import { gameUri, optionsQuery, SetupEditor } from "./setupEditor";
 import { appendPaths } from "./tips";
 
 export type Node =
-  | { kind: "group"; label: string; children: Node[] }
+  // `of`: under a filter, how many lines the group holds in all.
+  | { kind: "group"; label: string; children: Node[]; of?: number }
   | { kind: "item"; item: ItemEntry }
   | { kind: "look"; item: ItemEntry; look: ItemLook }
   // On the Desk: `entry` is its line in desk.json; `root` the project's source\archive when the mesh is a
@@ -37,7 +38,11 @@ export class FindView implements vscode.TreeDataProvider<Node> {
   readonly onDidChangeTreeData = this.changed.event;
   protected roots: Node[] = [];
   private query = "";
+  /** The Filter (the funnel): narrows the lines at the top of the view, and a search's hits, by name and path. */
+  private filterText = "";
   private readonly walks = new Map<string, Promise<ItemLook[] | string>>();
+  /** The items walked so far, for the Filter, which matches their looks. */
+  private readonly walked = new Map<string, ItemLook[]>();
 
   /** `desk`: the Desk, whose edited setups are marked and open from it (the Desk view). */
   constructor(protected readonly bridge: () => Promise<BridgeClient | undefined>, private readonly cacheDir: () => string, private readonly log: (line: string) => void, protected readonly desk?: Desk) {}
@@ -53,7 +58,7 @@ export class FindView implements vscode.TreeDataProvider<Node> {
     this.query = query.trim();
     const bridge = await this.bridge();
     if (!bridge) {
-      this.roots = [{ kind: "message", text: "Finding needs REDbridge: set the game folder first." }];
+      this.roots = [{ kind: "message", text: "Searching needs REDbridge: set the game folder first." }];
       this.changed.fire();
       return;
     }
@@ -80,6 +85,102 @@ export class FindView implements vscode.TreeDataProvider<Node> {
     this.changed.fire();
   }
 
+  get filter(): string {
+    return this.filterText;
+  }
+
+  /** Sets the Filter; empty clears it. The search, and what it found, stay. */
+  setFilter(text: string): void {
+    this.filterText = text.trim();
+    this.changed.fire();
+  }
+
+  /** The view's header: the search and the filter in force, each said once. */
+  header(): string | undefined {
+    const parts = [this.query ? `Search: "${this.query}"` : "", this.filterText ? `Filter: "${this.filterText}"` : ""].filter(Boolean);
+    return parts.length ? parts.join(" · ") : undefined;
+  }
+
+  /** The words a line is filtered by: its name, path or id, as the line shows them. */
+  private filterTexts(n: Node): (string | undefined)[] {
+    switch (n.kind) {
+      case "item": return [n.item.name ?? undefined, n.item.id];
+      case "look": return [n.look.body, n.look.app, n.look.appAppearance];
+      case "meshFile": return [n.path, n.entry ? deskLabel((this.desk?.get(n.entry.id)) ?? n.entry) : undefined];
+      case "setupFile": return [n.entry.path, deskLabel(n.entry)];
+      case "mesh": return [n.mesh.mesh, n.mesh.appearance];
+      case "material": return [n.use.name, n.use.setup, n.use.base, ...n.use.instances];
+      default: return [];
+    }
+  }
+
+  /** Lines shown whole under the Filter: a matching line keeps everything under it. */
+  private whole = new WeakSet<Node>();
+
+  /** Whether a line at the top of the view shows under the Filter: by its own words, or a line under it. */
+  shows(n: Node): Promise<boolean> {
+    const words = filterWords(this.filterText);
+    return words.length ? this.matches(n, words) : Promise.resolve(true);
+  }
+
+  /**
+   * Whether a line or a line under it matches the Filter, as far as their words are known: a found item's looks
+   * once walked, a look's meshes and a mesh's materials, and a mesh file's looks on the Desk (read for it; a
+   * search's mesh hits are matched by their own path, not read one by one).
+   */
+  private async matches(n: Node, words: string[]): Promise<boolean> {
+    if (filterMatches(words, ...this.filterTexts(n))) return true;
+    const any = async (children: Node[]) => {
+      for (const c of children) if (await this.matches(c, words)) return true;
+      return false;
+    };
+    switch (n.kind) {
+      case "item": {
+        const walked = this.walked.get(n.item.id);
+        return walked ? any(walked.map((look): Node => ({ kind: "look", item: n.item, look }))) : false;
+      }
+      case "look": return any(n.look.meshes.map((mesh): Node => ({ kind: "mesh", mesh, via: "", label: "file" })));
+      case "mesh": return any(n.mesh.materials.map((use): Node => ({ kind: "material", use, via: "", mesh: n.mesh.mesh, look: n.mesh.appearance, targets: [] })));
+      case "meshFile": return n.entry ? any(await this.childrenOf(n)) : false;
+      default: return false;
+    }
+  }
+
+  /** Lines under the Filter: all of them under a matching line, else those that match or hold a match. */
+  private async narrowed(parent: Node | undefined, children: Node[]): Promise<Node[]> {
+    const words = filterWords(this.filterText);
+    if (!words.length) return children;
+    if (parent && (this.whole.has(parent) || filterMatches(words, ...this.filterTexts(parent)))) {
+      for (const c of children) this.whole.add(c);
+      return children;
+    }
+    const out: Node[] = [];
+    for (const c of children) if (c.kind === "message" || (await this.matches(c, words))) out.push(c);
+    return out;
+  }
+
+  /** The lines at the top of the view under the Filter: a group keeps its matching lines; a message (a search's own) stays. */
+  private async filtered(): Promise<Node[]> {
+    if (!filterWords(this.filterText).length) return this.roots;
+    const out: Node[] = [];
+    let lines = 0;
+    for (const n of this.roots) {
+      if (n.kind === "group") {
+        lines += n.children.length;
+        const children = await this.narrowed(undefined, n.children);
+        if (children.length) out.push({ ...n, children, of: n.children.length });
+      } else if (n.kind === "message") {
+        out.push(n);
+      } else {
+        lines++;
+        if ((await this.narrowed(undefined, [n])).length) out.push(n);
+      }
+    }
+    // Emptied by the Filter, not by the search: say so, or the Desk's welcome would show as if it were empty.
+    if (lines && !out.some((n) => n.kind !== "message")) return [{ kind: "message", text: `The filter "${this.filterText}" hides all ${lines} line${lines === 1 ? "" : "s"}${this.query ? " the search found" : ""}. Clear the Filter to see them.` }];
+    return out;
+  }
+
   private walk(item: ItemEntry): Promise<ItemLook[] | string> {
     if (!this.walks.has(item.id)) {
       this.walks.set(item.id, (async () => {
@@ -88,6 +189,7 @@ export class FindView implements vscode.TreeDataProvider<Node> {
         try {
           const m = await itemMaterials(bridge, item);
           for (const w of m.warnings) this.log(`Find ${item.id}: ${w}`);
+          this.walked.set(item.id, m.looks);
           return m.looks;
         } catch (e) {
           const message = e instanceof Error ? e.message : String(e);
@@ -101,7 +203,12 @@ export class FindView implements vscode.TreeDataProvider<Node> {
   }
 
   async getChildren(node?: Node): Promise<Node[]> {
-    if (!node) return this.roots;
+    if (!node) return this.filtered();
+    return this.narrowed(node, await this.childrenOf(node));
+  }
+
+  /** A line's lines, before the Filter. */
+  private async childrenOf(node: Node): Promise<Node[]> {
     switch (node.kind) {
       case "group":
         return node.children;
@@ -189,7 +296,7 @@ export class FindView implements vscode.TreeDataProvider<Node> {
       case "group": {
         const t = new vscode.TreeItem(node.label, vscode.TreeItemCollapsibleState.Expanded);
         t.iconPath = new vscode.ThemeIcon(node.label.startsWith("Items") ? "tag" : "symbol-structure");
-        t.description = String(node.children.length);
+        t.description = node.of !== undefined ? `${node.children.length} of ${node.of}` : String(node.children.length);
         return t;
       }
       case "item": {

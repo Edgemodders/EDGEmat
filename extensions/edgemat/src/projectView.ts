@@ -5,7 +5,7 @@
 
 import * as path from "node:path";
 import * as vscode from "vscode";
-import { projectAt, projectMaterialFiles, ProjectFileKinds, type ProjectFile, type ProjectFileKind } from "./core";
+import { filterMatches, filterWords, projectAt, projectMaterialFiles, ProjectFileKinds, type ProjectFile, type ProjectFileKind } from "./core";
 
 /** The part of REDcode's API (version 1, docs/api.md there) the view reads. */
 interface REDcodeProjectApi {
@@ -15,7 +15,7 @@ interface REDcodeProjectApi {
 }
 
 type Where = { name: string; dir: string; archive: string };
-type Node = { kind: "group"; group: ProjectFileKind; files: ProjectFile[] } | (ProjectFile & { node: "file" });
+type Node = { kind: "group"; group: ProjectFileKind; files: ProjectFile[]; of?: number } | (ProjectFile & { node: "file" }) | { kind: "message"; text: string };
 
 const REDcodeId = "edgemodders.redcode-cyberpunk";
 const Pattern = "source/archive/**/*.{mesh,mlsetup,mi,mlmask}";
@@ -28,6 +28,8 @@ export class ProjectView implements vscode.TreeDataProvider<Node> {
   private redcodeProject: Where | undefined;
   private watcher: vscode.FileSystemWatcher | undefined;
   private timer: NodeJS.Timeout | undefined;
+  /** The Filter (the funnel): the files whose name or folder holds every typed word. */
+  private filterText = "";
 
   constructor(private readonly context: vscode.ExtensionContext) {
     context.subscriptions.push(this.changed, { dispose: () => this.watcher?.dispose() });
@@ -79,20 +81,44 @@ export class ProjectView implements vscode.TreeDataProvider<Node> {
     this.changed.fire();
   }
 
+  get filter(): string {
+    return this.filterText;
+  }
+
+  /** Sets the Filter; empty clears it. */
+  setFilter(text: string): void {
+    this.filterText = text.trim();
+    this.changed.fire();
+  }
+
+  /** The view's header while the Filter is on. */
+  header(): string | undefined {
+    return this.filterText ? `Filter: "${this.filterText}"` : undefined;
+  }
+
   getChildren(node?: Node): Node[] {
-    if (node) return node.kind === "group" ? node.files.map((f) => ({ ...f, node: "file" as const })) : [];
+    if (node) return "kind" in node && node.kind === "group" ? node.files.map((f) => ({ ...f, node: "file" as const })) : [];
     const w = this.where();
     const files = w ? projectMaterialFiles(w.archive) : [];
     void vscode.commands.executeCommand("setContext", "edgemat.project", !w ? "none" : files.length ? "files" : "empty");
+    const words = filterWords(this.filterText);
+    const shown = files.filter((f) => filterMatches(words, path.basename(f.file), f.rel));
+    // Emptied by the Filter: say so, not the welcome text that the project has nothing.
+    if (files.length && !shown.length) return [{ kind: "message", text: `The filter "${this.filterText}" hides all ${files.length} files. Clear the Filter to see them.` }];
     // An empty group is left out; with nothing at all, the welcome text says why.
-    return ProjectFileKinds.map((k) => ({ kind: "group" as const, group: k.kind, files: files.filter((f) => f.kind === k.kind) })).filter((g) => g.files.length);
+    return ProjectFileKinds.map((k) => ({ kind: "group" as const, group: k.kind, files: shown.filter((f) => f.kind === k.kind), ...(words.length ? { of: files.filter((f) => f.kind === k.kind).length } : {}) })).filter((g) => g.files.length);
   }
 
   getTreeItem(n: Node): vscode.TreeItem {
-    if (n.kind === "group") {
+    if ("kind" in n && n.kind === "message") {
+      const item = new vscode.TreeItem(n.text, vscode.TreeItemCollapsibleState.None);
+      item.iconPath = new vscode.ThemeIcon("filter");
+      return item;
+    }
+    if ("kind" in n && n.kind === "group") {
       const item = new vscode.TreeItem(ProjectFileKinds.find((k) => k.kind === n.group)!.group, vscode.TreeItemCollapsibleState.Expanded);
       item.id = `group:${n.group}`;
-      item.description = `${n.files.length}`;
+      item.description = n.of !== undefined ? `${n.files.length} of ${n.of}` : `${n.files.length}`;
       item.iconPath = new vscode.ThemeIcon(Icons[n.group]);
       item.tooltip = this.where() ? `In ${this.where()!.name}: source\\archive` : undefined;
       return item;

@@ -22,6 +22,7 @@ export { asGamePath, isGameFile, meshesToPoint, meshesUsing, meshUses, newPathFo
 export { blockSide, compositeSetup, coverage, CutSoftness, loadMaskSet, microblendCover, smoothBlocks, maskSetsBeside, rankMaskSets, MaskSize, PickSize, type Composite, type MaskSet, type MaskSource } from "./masks";
 export { loadMicroblends, readMicroblend, type MicroblendMask } from "./microblend";
 export { bakeColor, bakeNormal, bakeShine, BakeSize, isFlatNormal, loadSurfaceTextures } from "./bake";
+export { filterMatches, filterWords } from "./filter";
 export { projectMaterialFiles, ProjectFileKinds, type ProjectFile, type ProjectFileKind } from "./projectFiles";
 export { gamePathInProject, inOwnArchive, newestEdit, openSetup, readSetup, withSetup, type OpenedSetup, type SetupSource } from "./openSetup";
 export { composeMaterial, coverageShare, coveredShare, maskForShare, type ComposeLayer, type ComposeRequest, type ComposeResult, type ComposedLayer } from "./compose";

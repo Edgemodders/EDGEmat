@@ -6,6 +6,7 @@ import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { BridgeClient } from "./bridgeClient";
+import { filterMatches, filterWords } from "./filter";
 import { writeThumbnail } from "./thumbnail";
 
 /** Raised when the cached file's layout changes, so an old cache is rebuilt rather than misread. */
@@ -320,18 +321,14 @@ export async function buildLibrary(bridge: BridgeClient, dir: string, progress: 
 
 /** Templates whose path or name holds every word of `query` (case-insensitive). An empty query matches all. */
 export function searchTemplates(lib: Library, query: string): Template[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.length) return lib.templates;
-  return lib.templates.filter((t) => {
-    const hay = `${t.path} ${t.title}`.toLowerCase().replace(/[\\_]/g, " ");
-    return words.every((w) => hay.includes(w));
-  });
+  const words = filterWords(query);
+  return words.length ? lib.templates.filter((t) => filterMatches(words, t.title, t.path)) : lib.templates;
 }
 
-/** Microblends whose name holds every word of `query`. */
+/** Microblends whose name or file name holds every word of `query` (not the folder, which every microblend shares). */
 export function searchMicroblends(lib: Library, query: string): Microblend[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  return words.length ? lib.microblends.filter((m) => words.every((w) => m.name.toLowerCase().replace(/_/g, " ").includes(w))) : lib.microblends;
+  const words = filterWords(query);
+  return words.length ? lib.microblends.filter((m) => filterMatches(words, m.name, path.win32.basename(m.path))) : lib.microblends;
 }
 
 /** The templates grouped by category, in order, for views. */
