@@ -68,7 +68,7 @@ Last updated 2026-10-26.
 | [Cover check](#cover-check) | From `npm run cover-check` | #28, before 0.4.0 | 2026-12-16 | **Passed** (Claude, outside the game, all 3 steps). The Avenger's look: CC3 |
 | [New color check](#new-color-check) | From `npm run new-color-check` | New colors (M6), after 0.4.0 (branch `next`) | 2026-12-20 | **Passed** (Claude, outside the game, all 6 steps). In the game: "New colors in the game" |
 | [EDGEmat on Linux](#edgemat-on-linux) | By hand, on the Linux laptop | #27, after 0.4.0 (branch `next`), with EDGEkit #11 | | **Not run** (needs REDbridge's Linux artifact and a `linux-x64` VSIX from a build-only run on `next`; L1 to L6 the owner's) |
-| [Search and Filter](#search-and-filter) | By hand, Ctrl+F5 | The EDGE tools' rule for side bar views (2026-12-20), after 0.5.0 | | **Not run** (SF1 to SF8 for EDGEweb's script). Outside VS Code: the filter's unit tests pass |
+| [Search and Filter](#search-and-filter) | By hand, Ctrl+F5 | The EDGE tools' rule for side bar views (2026-12-20), after 0.5.0 | | **Partly run** (EDGEweb by script on 065a895: SF1 to SF3 and SF6 to SF8 as expected; SF4 and SF5 not run, the game's TweakDB missing that night; two faults its run found, fixed on f64fbe2) |
 | [Compose check](#compose-check) | From `npm run compose-check` | Compose a material (M4), after 0.4.0 | 2026-12-20 | **Passed** (Claude, outside the game, all 10 steps, also in folders past 260 characters with `--long`) |
 | [Compose a Material on the Desk](#compose-a-material-on-the-desk) | By hand, Ctrl+F5, with REDcode main | Compose a material (M4), after 0.4.0 | 2026-12-20 | **Passed** (EDGEweb by script: CM1 to CM6 on 801c5d3, CM7 and CM8 on 1d1c218; CM4 found a fault there, fixed the same day) |
 | [Composed wear in the game](#composed-wear-in-the-game) | In the game, with REDnode | Compose a material: wear placed by flat masks | 2026-12-18 | **Passed** (CW3 the owner's yes; the dirt lighter in the game than in the bake, to measure) |
@@ -1374,6 +1374,7 @@ Added 2026-12-20 (the owner's rule for every EDGE tool's side bar views, EDGEweb
 
 | Run | Result |
 |---|---|
+| 2026-12-21, EDGEweb by script, `edgemat-main-065a895.vsix` in EDGEkit, REDbridge 0.24.0, HUD theme | **Partly run.** SF1 to SF3 and SF6 to SF8 as expected; also two words in either order, capitals, a misspelt word, a folder word in Project. SF4 and SF5 not run: the game folder had lost its TweakDB, so Search failed. Found and fixed on f64fbe2: a failed search left its words in the header with no **Clear the Search** (it now stays in force with its Clear, and without the item list meshes are still searched, with a line saying why there are no items); Game Materials' empty message did not name the filter (it does now, in place of the welcome text). Open for the owner: the view is still named Find; the header is cut at the side bar's narrow width |
 
 ### Compose check
 
