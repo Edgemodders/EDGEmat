@@ -69,7 +69,7 @@ Last updated 2026-10-26.
 | [New color check](#new-color-check) | From `npm run new-color-check` | New colors (M6), after 0.4.0 (branch `next`) | 2026-12-20 | **Passed** (Claude, outside the game, all 6 steps). In the game: "New colors in the game" |
 | [EDGEmat on Linux](#edgemat-on-linux) | By hand, on the Linux laptop | #27, after 0.4.0 (branch `next`), with EDGEkit #11 | | **Not run** (needs REDbridge's Linux artifact and a `linux-x64` VSIX from a build-only run on `next`; L1 to L6 the owner's) |
 | [Looks check](#looks-check) | From `npm run looks-check` | The Looks editor (M4), branch `looks`, after 0.5.0 | 2026-12-20 | **Passed** (Claude, outside the game, all 10 steps) |
-| [The Looks editor](#the-looks-editor) | By hand, Ctrl+F5, with REDcode main | The Looks editor (M4), branch `looks`, after 0.5.0 | | **Not run** (LK1 to LK12 for EDGEweb's script). Outside VS Code, 2026-12-20: the page drawn and every control pressed in headless Chrome |
+| [The Looks editor](#the-looks-editor) | By hand, Ctrl+F5, with REDcode main | The Looks editor (M4), branch `looks`, after 0.5.0 | 2026-12-21 | **Partly run**: EDGEweb by script on 765ffb4, beside REDcode 0.10.13: LK2 to LK5, LK8 to LK10 and LK12 as expected; LK11's Edit Looks in the Project view failed and LK12's Desk mark stayed, both fixed; LK6 and LK7's 3D halves need REDcode 0.10.18 or later; LK1's Find half not run (no TweakDB that night) |
 | [Looks in the game](#looks-in-the-game) | In the game, with REDnode | The Looks editor: added looks, a look's own materials, hidden parts | | **Not run** (LG3 the owner's look) |
 | [Compose check](#compose-check) | From `npm run compose-check` | Compose a material (M4), after 0.4.0 | 2026-12-20 | **Passed** (Claude, outside the game, all 10 steps, also in folders past 260 characters with `--long`) |
 | [Compose a Material on the Desk](#compose-a-material-on-the-desk) | By hand, Ctrl+F5, with REDcode main | Compose a material (M4), after 0.4.0 | 2026-12-20 | **Passed** (EDGEweb by script: CM1 to CM6 on 801c5d3, CM7 and CM8 on 1d1c218; CM4 found a fault there, fixed the same day) |
@@ -1380,7 +1380,7 @@ Added 2026-12-20 (design, "The Looks editor"; on branch `looks`): a game mesh's 
 
 ### The Looks editor
 
-Added 2026-12-20, on branch `looks`. Start: Ctrl+F5 with **Run EDGEmat with REDcode main**, or the branch's VSIX. No game needed. For EDGEweb's script.
+Added 2026-12-20, on branch `looks`. Start: Ctrl+F5 with **Run EDGEmat with REDcode main**, or the branch's VSIX beside REDcode 0.10.18 or later (REDcode main): an older REDcode, such as EDGEkit's built-in 0.10.13, opens a mesh on its first look and draws hidden parts white, so LK6 and LK7 need the newer one. No game needed. For EDGEweb's script.
 
 | # | Do | Expect |
 |---|---|---|
@@ -1390,15 +1390,16 @@ Added 2026-12-20, on branch `looks`. Start: Ctrl+F5 with **Run EDGEmat with REDc
 | LK4 | **In this look only** | The body is now `ml_medium_dumpsters_masksset_all_mine`, "Worn in this look only", and a menu opens: **Edit Its Layers**, **Use a Game Surface...**, **Use a Game Material...**, **Compose a Material...**. No New Material Here |
 | LK5 | **Use a Game Surface...** › `iron cast painted 01 300` › a red | "... now wears iron cast painted 01 300, ...". The page's body says that surface and color |
 | LK6 | **View in 3D** on the page | REDcode's 3D view on the look `mine`: the body red. In its look list, `appearance_4` is green as before |
-| LK7 | Back on the page: `xdecal`'s **Hide**, then **View in 3D** | The part moves to "Not drawn in this look". The 3D view opens anew on `mine`, without the graffiti `xdecal` draws |
+| LK7 | Back on the page: `xdecal`'s **Hide**, then **View in 3D** | The part moves to "Not drawn in this look". The 3D view opens anew on `mine`. Submesh 1, the small dark tech marks `xdecal` draws on the body, is not drawn; the large graffiti stay, since they are other parts (`z_decals_a`, `_f`, `_e`) |
 | LK8 | Press **Undo** once | `xdecal` is back among the parts |
 | LK9 | Press **Undo** again | A message: not undone, the mesh or its materials changed since in another way (LK5's surface came after). Nothing changes; Undo is faded |
 | LK10 | Choose `appearance_4`. Its body's **Wears** list › the material of `appearance_1` (`ml_medium_dumpster_masksset_a_appearance_1`); then **Undo** | The body changes, and `appearance_4` is marked "changed"; after Undo both are as before |
-| LK11 | The Desk line's **+** (**Add to Project**) › a scratch project. Then in the **Project** view right-click the dumpster › **Edit Looks** | The project gets the mesh and, under `edgemat\medium_dumpster_a\`, the look's `.mi` and `.mlsetup`. The Looks tab of the project's mesh shows `mine` with the red body, and says changes go to the project |
-| LK12 | On the Desk's Looks tab choose `mine` › **Remove**. Then the Desk line › **Remove** | `mine` is gone from the page and the Desk. **Remove** on the Desk asks first when something is still changed, and closes the Looks tab |
+| LK11 | The Desk line's new-file icon (**Add to Project...**) › a scratch project. Then in the **Project** view right-click the dumpster › **Edit Looks** | The project gets the mesh and, under `edgemat\medium_dumpster_a\`, the look's `.mi` and `.mlsetup`. The Looks tab of the project's mesh shows `mine` with the red body, and says changes go to the project |
+| LK12 | On the Desk's Looks tab choose `mine` › **Remove**. Then the Desk line › **Remove** | `mine` is gone from the page and the Desk, and the Desk line no longer reads "edited on the Desk" (unless a setup was edited there too). **Remove** on the Desk asks first when something is still changed, and closes the Looks tab |
 
 | Run | Result |
 |---|---|
+| 2026-12-21, EDGEweb by script, `edgemat-looks-765ffb4.vsix`, EDGEkit's built-in REDcode 0.10.13, REDbridge 0.24.0, HUD theme | **Partly run.** LK1's second half, LK2 to LK5, LK8 to LK10 and LK12 as expected (LK9 refused as written). LK6 and LK7: the page as expected, but the 3D view opened on `default` and drew the hidden part white: REDcode 0.10.13 has neither `openMesh` with a look nor cut-outs, so they need REDcode 0.10.18 or later; LK7's wording also corrected (`xdecal` draws small tech marks, not the large graffiti). LK11: the project got the mesh and the look's `.mi` and `.mlsetup`, but **Edit Looks** in the Project view failed ("Cannot read properties of undefined (reading 'mesh')"): fixed. LK12: the Desk line still read "edited on the Desk" after `mine` went: fixed. LK1's Find half not run: the game folder had lost its TweakDB that night |
 
 ### Looks in the game
 

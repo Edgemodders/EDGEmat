@@ -159,9 +159,14 @@ export class LooksPages {
 
   private async after(page: Page, bridge: BridgeClient): Promise<void> {
     const { target } = page;
-    if (target.onDesk && target.desk) this.host.desk.markLooks(target.desk, await changedLooks(bridge, target.archive, target.mesh));
-    this.host.changed(target);
     await this.refresh(page);
+    if (target.onDesk && target.desk) {
+      this.host.desk.markLooks(target.desk, await changedLooks(bridge, target.archive, target.mesh));
+      // A part's material made for a look that went with it (Remove, Undo) is no change of the Desk's any more.
+      const names = new Set((page.looks?.materials ?? []).map((m) => m.name.toLowerCase()));
+      for (const p of this.host.desk.get(target.desk)?.parts ?? []) if (page.looks && !names.has(p.toLowerCase())) this.host.desk.markPart(target.desk, p, false);
+    }
+    this.host.changed(target);
   }
 
   private async handle(page: Page, m: LooksRequest): Promise<void> {

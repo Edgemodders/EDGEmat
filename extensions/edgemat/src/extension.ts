@@ -736,9 +736,10 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
       await viewIn3D(target);
     }),
     vscode.commands.registerCommand("edgemat.editLooks", async (node) => {
-      const look = FindView.meshOf(node)?.appearance;
+      // A Project view row is a file; FindView's helpers read only Find's and the Desk's lines.
       const file = ProjectView.fileOf(node);
-      const entry = desk.get(FindView.deskOf(node));
+      const look = file ? undefined : FindView.meshOf(node)?.appearance;
+      const entry = file ? undefined : desk.get(FindView.deskOf(node));
       const root = file ? projectArchive(file) : entry?.root;
       const mesh = file ? gamePathInProject(file) : entry?.path;
       if (!mesh || isFilePath(mesh) || (entry && entry.kind !== "mesh")) {
