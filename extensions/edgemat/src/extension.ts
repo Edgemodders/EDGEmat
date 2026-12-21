@@ -564,6 +564,19 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
       looksPages.deskChanged();
     },
   };
+  /**
+   * Closes every tab of Desk entries as they leave the Desk: their setups (unsaved edits dropped), their Looks
+   * editors, and REDcode's tabs of their files, such as a 3D view of the entry's copy of a mesh, which would
+   * otherwise stay on a file that is gone (EDGEweb's run of 2026-12-21). A REDcode tab with unsaved edits stays.
+   */
+  const closeDeskTabs = async (ids: string[]) => {
+    await setupEditor.closeDesk(ids);
+    looksPages.closeDesk(ids);
+    const folders = ids.map((id) => path.dirname(path.dirname(desk.archiveOf({ id }))).toLowerCase() + path.sep);
+    const theirs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) =>
+      t.input instanceof vscode.TabInputCustom && t.input.viewType.startsWith("redcode.") && !t.isDirty && folders.some((f) => (t.input as vscode.TabInputCustom).uri.fsPath.toLowerCase().startsWith(f)));
+    if (theirs.length) await vscode.window.tabGroups.close(theirs);
+  };
   /** The trees and REDcode's views after a mesh copy changed: a Desk entry's (`deskId`) or a project's. */
   const meshChangedOn = (archive: string, mesh: string, deskId?: string) => {
     find.refresh();
@@ -711,8 +724,7 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
         const go = await vscode.window.showWarningMessage(`EDGEmat: Remove ${deskLabel(entry)} from the Desk?`, { modal: true, detail: `${saved}${open}Your projects keep what you added to them.` }, "Remove");
         if (!go) return;
       }
-      await setupEditor.closeDesk([entry.id]);
-      looksPages.closeDesk([entry.id]);
+      await closeDeskTabs([entry.id]);
       if (!deskView.remove([entry])) heldNote();
       materialsChanged.fire({ materials: [] });
     }),
@@ -738,7 +750,7 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
         "Clear the Desk",
       );
       if (!go) return;
-      looksPages.closeDesk(desk.entries().map((e) => e.id));
+      await closeDeskTabs(desk.entries().map((e) => e.id));
       if (!desk.clear()) heldNote();
       deskView.load();
       materialsChanged.fire({ materials: [] });
@@ -949,7 +961,7 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
       for (const n of r.notes) log(`  ${n}`);
       if (go === clearWord) {
         const cleared = desk.entries().filter((e) => r.added.includes(e.id) && !r.kept.includes(e.id));
-        await setupEditor.closeDesk(cleared.map((e) => e.id));
+        await closeDeskTabs(cleared.map((e) => e.id));
         if (!deskView.remove(cleared)) heldNote();
       }
       materialsChanged.fire({ materials: [] });
