@@ -471,7 +471,7 @@
         {
           "command": "edgemat.connectAssistant",
           "when": "view == edgemat.desk",
-          "group": "more@1"
+          "group": "z_assistant"
         },
         {
           "command": "edgemat.newMaterial",
@@ -531,7 +531,7 @@
         {
           "command": "edgemat.connectAssistant",
           "when": "view == edgemat.library",
-          "group": "more@3"
+          "group": "z_assistant"
         },
         {
           "command": "edgemat.wiki.desk",
