@@ -68,6 +68,7 @@ Last updated 2026-10-26.
 | [Cover check](#cover-check) | From `npm run cover-check` | #28, before 0.4.0 | 2026-12-16 | **Passed** (Claude, outside the game, all 3 steps). The Avenger's look: CC3 |
 | [New color check](#new-color-check) | From `npm run new-color-check` | New colors (M6), after 0.4.0 (branch `next`) | 2026-12-20 | **Passed** (Claude, outside the game, all 6 steps). In the game: "New colors in the game" |
 | [EDGEmat on Linux](#edgemat-on-linux) | By hand, on the Linux laptop | #27, after 0.4.0 (branch `next`), with EDGEkit #11 | | **Not run** (needs REDbridge's Linux artifact and a `linux-x64` VSIX from a build-only run on `next`; L1 to L6 the owner's) |
+| [Actions on a part in the 3D view](#actions-on-a-part-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main (07a504b or later) | REDcode #57 for EDGEmat, after 0.5.0 | | **Not run** (AP1 to AP7 for EDGEweb's script). Built 2026-12-21; typecheck and unit tests pass |
 | [Search and Filter](#search-and-filter) | By hand, Ctrl+F5 | The EDGE tools' rule for side bar views (2026-12-20), after 0.5.0 | 2026-12-21 | **Partly run**: SF1 to SF8 passed (EDGEweb by script, on 065a895 and f64fbe2); SF9, a folder keeping its state through a filter (added 2026-12-21 from EDGEfx's finding, built the same day), for EDGEweb's script |
 | [Looks check](#looks-check) | From `npm run looks-check` | The Looks editor (M4), branch `looks`, after 0.5.0 | 2026-12-20 | **Passed** (Claude, outside the game, all 10 steps) |
 | [The Looks editor](#the-looks-editor) | By hand, Ctrl+F5, with REDcode main | The Looks editor (M4), branch `looks`, after 0.5.0 | 2026-12-21 | **Passed** (EDGEweb by script, beside REDcode main: every step over three runs, LK1 whole on main 9b5efca after the merge; the looks of LK6 and LK7 also put to the owner) |
@@ -1356,6 +1357,23 @@ Before: the owner's Linux laptop (Pop!_OS 22.04, Flatpak Steam, game 2.51 under 
 | L4 | Layer 0's color: another swatch; then Ctrl+S | The map changes. The Desk entry's folder (`~/.cache/EDGEmat/desk/items/<id>/source/archive`) holds `base/environment/decoration/garbage/bins/medium_dumpster/textures/ml_medium_dumpsters.mlsetup` as real folders, not one file whose name has backslashes |
 | L5 | The Desk line's **+** (**Add to Project**) › a new empty project folder | The project's `source/archive` has the setup and the mesh in real folders |
 | L6 | **Reveal in File Explorer** on the project's setup (EDGEmat's **Project** view, right-click) | The system's file manager opens on that folder |
+
+| Run | Result |
+|---|---|
+
+### Actions on a part in the 3D view
+
+Added 2026-12-21 (the owner's go): REDcode #57 lets the tool that opened a model offer its own actions on a right-click of a part. EDGEmat's **View in 3D** opens a mesh file on disk (a Desk entry's copy, a project's mesh) with five actions, which run the Desk's part commands on the part clicked. Start: Ctrl+F5 with **Run EDGEmat with REDcode main** (REDcode 07a504b or later; #57 is not in 0.10.20 released). No game needed. For EDGEweb's script.
+
+| # | Do | Expect |
+|---|---|---|
+| AP1 | **Find** › **Search...** › `medium_dumpster_a`, Enter › **+** on `medium_dumpster_a.mesh`. On the Desk, the look `appearance_4` › its eye (**View in 3D**) | REDcode's 3D view on `appearance_4` |
+| AP2 | Right-click the dumpster's green body without dragging | A small menu at the pointer: the part's material name on top (`ml_medium_dumpsters_masksset_all`), then **Use a Game Surface...**, **Use a Game Material...**, **Compose a Material...**, **Edit Looks...**, **More for This Part...**. The body is outlined. Escape closes it |
+| AP3 | Right-click the body › **Use a Game Surface...** › `iron cast painted 01 300` › a red | "... now wears iron cast painted 01 300, ..." as on the Desk. The 3D view draws the body red; on the Desk the dumpster reads "edited on the Desk" |
+| AP4 | Right-click the body › **Edit Looks...** | The Looks tab of the dumpster, on `appearance_4`, the body's new material on it |
+| AP5 | Right-click a graffiti patch (`z_decals_a`) › **More for This Part...** | The menu of what can go on it, titled with `z_decals_a`, as a click on its row on the Desk gives |
+| AP6 | Open the same dumpster from **Find** by its eye on the mesh line (the game's file), and right-click a part | No EDGEmat actions: a game file opened by path cannot change; the right button pans as before |
+| AP7 | With REDcode 0.10.20 (released, no #57), View in 3D on the Desk's dumpster | It opens on the look clicked, as before, with no error; a right-click pans |
 
 | Run | Result |
 |---|---|

@@ -298,6 +298,8 @@ A mesh in the game carries several looks (the game says appearances). A look nam
 
 **For assistants:** `mat_looks` (list, add, rename, remove, wear, hide, own). The core is `looks.ts`.
 
+**From the 3D view (built 2026-12-21):** a right-click on a part in REDcode's 3D view of a mesh file on disk offers Use a Game Surface, Use a Game Material, Compose a Material, Edit Looks and More for This Part, through REDcode #57's part actions; EDGEmat runs the Desk's part commands on the part picked.
+
 **Not built:** thumbnails of the looks; the looks of every body's mesh of a garment at once; Generate straight into a Desk look (New Material goes into a project).
 
 ### Compose a material: a planner chooses or makes the layers (proposed)

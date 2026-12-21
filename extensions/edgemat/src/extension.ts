@@ -6,7 +6,7 @@ import * as vscode from "vscode";
 import type { EDGEmatApi, MaterialsChange } from "./api";
 import * as path from "node:path";
 import * as fs from "node:fs";
-import { addToInventory, itemsWearing, projectArchive, backToModel, BridgeClient, buildLibrary, defaultCacheDir, Desk, deskLabel, deskProjectName, findGames, findTemplate, gamePathInProject, isCurrent, isFilePath, isGameFolder, layerPart, loadLibrary, meshDecal, onDisk, partsOf, projectAt, liveUniforms, materialsFromModel, renderMaterials, resolveBridge, resolveGame, suffixFor, useGameMaterial, useSurface, type DeskConflict, type GameChoice, type Library, type OpenedSetup, type Project } from "./core";
+import { addToInventory, itemsWearing, namedMaterials, projectArchive, propRecord, backToModel, BridgeClient, buildLibrary, defaultCacheDir, Desk, deskLabel, deskProjectName, findGames, findTemplate, gamePathInProject, isCurrent, isFilePath, isGameFolder, layerPart, loadLibrary, meshDecal, onDisk, partsOf, projectAt, liveUniforms, materialsFromModel, renderMaterials, resolveBridge, resolveGame, suffixFor, useGameMaterial, useSurface, type DeskConflict, type GameChoice, type Library, type OpenedSetup, type Project } from "./core";
 import { registerPartCommands } from "./partCommands";
 import { DeskView } from "./deskView";
 import { ProjectView } from "./projectView";
@@ -41,7 +41,40 @@ interface REDcodeApi {
    * REDcode 0.10.16 (on its main 2026-11-28, not released yet).
    */
   openMesh?(path: string, options?: { appearance?: string }): Promise<unknown>;
+  /**
+   * Opens a model in REDcode's 3D view; with partActions (REDcode #57, after 0.10.20) a right-click on a part offers
+   * them, for a file on disk. The same file again keeps its open tab and sets its actions.
+   */
+  openModel?(file: string, options?: { title?: string; partActions?: { id: string; label: string }[] }): Promise<void>;
+  /** An action picked on a part of a model this extension opened with partActions (REDcode #57). */
+  onPartAction?(listener: (e: PartPick) => void): vscode.Disposable;
 }
+
+/** REDcode #57's pick: the file, the action, and the part (its material entry in the look shown). */
+interface PartPick {
+  file: string;
+  action: string;
+  material: string;
+  submesh: number;
+  appearance?: string;
+}
+
+/**
+ * EDGEmat's actions on a part of a mesh in REDcode's 3D view (REDcode #57): the Desk's part commands, from a
+ * right-click on the part itself. Only on a mesh file on disk (a Desk entry's copy, a project's mesh): a game
+ * file opened by path cannot change.
+ */
+const PartActions = [
+  { id: "edgemat.part.surface", label: "Use a Game Surface..." },
+  { id: "edgemat.part.material", label: "Use a Game Material..." },
+  { id: "edgemat.part.compose", label: "Compose a Material..." },
+  { id: "edgemat.part.looks", label: "Edit Looks..." },
+  { id: "edgemat.part.more", label: "More for This Part..." },
+];
+/** What a pick does: set in activate(), where the Desk and the commands are. */
+let onPartPick: ((e: PartPick) => Promise<void>) | undefined;
+/** Whether this REDcode's onPartAction is listened to yet (once per activation). */
+let partListener = false;
 
 /** The part of EDGEdeck's API (version 1) EDGEmat uses. */
 interface EDGEdeckApi {
@@ -406,7 +439,18 @@ async function viewIn3D(target: { mesh: string; appearance?: string } | undefine
     const old = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && t.input.viewType.startsWith("redcode.") && t.input.uri.fsPath.toLowerCase() === target.mesh.toLowerCase() && !t.isDirty);
     if (old.length) await vscode.window.tabGroups.close(old);
   }
-  if (typeof api?.openMesh === "function") return void (await api.openMesh(target.mesh, target.appearance ? { appearance: target.appearance } : undefined));
+  if (typeof api?.openMesh === "function") {
+    await api.openMesh(target.mesh, target.appearance ? { appearance: target.appearance } : undefined);
+    // A mesh file on disk gets EDGEmat's actions on a right-click of its parts (REDcode #57); an older REDcode has no onPartAction.
+    if (isFilePath(target.mesh) && typeof api.onPartAction === "function" && typeof api.openModel === "function") {
+      if (!partListener) {
+        partListener = true;
+        api.onPartAction((e) => void onPartPick?.(e)?.catch((err: unknown) => void vscode.window.showErrorMessage(`EDGEmat: ${err instanceof Error ? err.message : String(err)}`)));
+      }
+      await api.openModel(target.mesh, { partActions: PartActions }).catch((err: unknown) => log(`3D view: part actions not set on ${target.mesh}: ${err instanceof Error ? err.message : String(err)}`));
+    }
+    return;
+  }
   // A project's copy opens as the file; a game mesh through REDcode's game files.
   const uri = isFilePath(target.mesh) ? vscode.Uri.file(target.mesh) : vscode.Uri.from({ scheme: "redcode-game", path: "/" + target.mesh.replace(/\\/g, "/") });
   await vscode.commands.executeCommand("vscode.openWith", uri, "redcode.cr2w");
@@ -593,6 +637,30 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
   const looksChanged = (archive: string, mesh: string) => {
     staleLooks.add(onDisk(archive, mesh).toLowerCase());
     for (const e of desk.entries()) if (e.kind === "mesh" && e.root && path.resolve(e.root).toLowerCase() === path.resolve(archive).toLowerCase() && e.path.toLowerCase() === mesh.toLowerCase()) staleLooks.add(onDisk(desk.archiveOf(e), mesh).toLowerCase());
+  };
+  onPartPick = async (e) => {
+    if (!e.action.startsWith("edgemat.part.")) return;
+    // The file: a Desk entry's copy of its mesh (of the game's mesh, or of a project's), or a project's own mesh.
+    const at = desk.entryAt(e.file);
+    const entry = at?.entry.kind === "mesh" ? at.entry : undefined;
+    const root = entry ? entry.root : projectArchive(e.file);
+    const mesh = entry ? at!.gamePath : gamePathInProject(e.file);
+    const bridge = await bridgeNow();
+    if (!mesh || !bridge || (!entry && !root)) return void vscode.window.showInformationMessage("EDGEmat: that part is not in a project or on the Desk, so it cannot change here.");
+    const deskArchive = entry && !root ? desk.archiveOf(entry) : undefined;
+    const look = e.appearance ?? "";
+    if (e.action === "edgemat.part.looks") {
+      return looksPages.open(root ? { archive: root, mesh, desk: entry?.id, onDesk: false } : { archive: await desk.partArchive(bridge, entry!), mesh, desk: entry!.id, onDesk: true }, look || undefined);
+    }
+    const use = (await namedMaterials(bridge, mesh, [e.material], root ?? deskArchive))[0];
+    if (!use || (!use.base && !use.instances.length)) return void vscode.window.showInformationMessage(`EDGEmat: ${path.win32.basename(mesh)} has no material named "${e.material}" to change.`);
+    const node: Node = {
+      kind: "material", use, via: `${path.win32.basename(mesh)}, ${look}`, mesh, look, targets: [{ mesh, material: use.name }],
+      root, desk: entry?.id, deskArchive, model: root ? propRecord(root, mesh)?.materials.find((m) => m.name.toLowerCase() === use.name.toLowerCase())?.mi : undefined,
+      changed: !!entry?.parts?.some((p) => p.toLowerCase() === use.name.toLowerCase()),
+    };
+    const command = { "edgemat.part.surface": "edgemat.useGameSurface", "edgemat.part.material": "edgemat.useGameMaterial", "edgemat.part.compose": "edgemat.composeMaterial", "edgemat.part.more": "edgemat.changePart" }[e.action];
+    if (command) await vscode.commands.executeCommand(command, node);
   };
   const looksPages = new LooksPages({
     extensionUri: context.extensionUri,
