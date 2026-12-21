@@ -1876,7 +1876,7 @@ Added 2026-11-11 ([EDGEmat #10](https://github.com/Edgemodders/EDGEmat/issues/10
 
 ### Buttons and the Desk's menu
 
-Added 2026-12-19 (the owner's ask, through EDGEweb). The buttons' states are `extensions/edgemat/media/buttons.css`, EDGEfx's file taken as it is (its commit `06cac81`): copy it again from there, never edit it here. The click script is `src/webview/buttons.ts`. **Ctrl+F5**, REDcode on, no game needed. A script's click flashes as a hand's does (the class `hit` on the button for 0.1 s).
+Added 2026-12-19 (the owner's ask, through EDGEweb). The buttons' states are `extensions/edgemat/media/buttons.css`, EDGEfx's file taken as it is (its commit `f48c8db` since 2026-12-21, with the keyboard's focus ring in cyan at the owner's word; `06cac81` before): copy it again from there, never edit it here. The click script is `src/webview/buttons.ts`. **Ctrl+F5**, REDcode on, no game needed. A script's click flashes as a hand's does (the class `hit` on the button for 0.1 s).
 
 | Step | Do | Should see |
 |---|---|---|
