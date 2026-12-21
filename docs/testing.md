@@ -1898,11 +1898,11 @@ Added for 0.3.1, when the MCP server came into the extension. In a normal VS Cod
 | Step | Do | Expect |
 |---|---|---|
 | 1 | Check `%LOCALAPPDATA%\EDGEmat\mcp\` | `edgemat-mcp.cjs` is there, made when EDGEmat started |
-| 2 | Game Materials › **...** (top right of the view) › **Connect an Assistant (MCP)...** (after 0.4.0 also in the Desk's **...**) | Four choices; the hint at the top says whether agents inside this editor already see EDGEmat |
+| 2 | Game Materials › **...** (top right of the view) › **Connect an Assistant (MCP)...** (after 0.4.0 also in the Desk's **...**) | Four choices. The hint at the top: in VS Code 1.101 or later with its chat on, "VS Code's own chat already sees EDGEmat's tools. For any other assistant, pick one below."; in EDGEkit (whose chat is off) or an older editor, "Pick how to connect an assistant to EDGEmat's tools." (since 2026-12-21; before, it said agents in this editor saw the tools, which was untrue in EDGEkit and for Claude Code) |
 | 3 | **Connect Claude Code**; with a key set, answer the key question | "EDGEmat is connected to Claude Code". Also where `claude` is only in `%USERPROFILE%\.local\bin` (Claude Code's own installer) and not on the Windows PATH: the log says `MCP: claude is not on the PATH; using "...claude.exe"`, then connects (fixed 2026-11-25) |
 | 4 | In a terminal: `claude mcp list` | `edgemat` points at the file from step 1, connected |
 | 5 | A new Claude Code session: "Which EDGEmat tools do you have?", then "Describe the Comfy rocker slim-fits' materials" | The 14 `mat_` tools (since 0.3.1: `mat_desk`, `mat_from_model`, `mat_reshape`, `mat_restyle` added to the 10); `mat_find` and `mat_describe` answer. With the EDGE plugin for Claude Code installed, its own EDGEmat server (from npm) is listed too: two sets of tools until the plugin's copy is the same version |
-| 6 | VS Code 1.101 or later: open the editor's own agent chat and its tools list | EDGEmat and its tools are listed |
+| 6 | Only in VS Code 1.101 or later with its AI features on (not EDGEkit, which turns its chat off; not by script there): open the editor's own agent chat and its tools list | EDGEmat and its tools are listed |
 
 **Scripted run of 0.3.4, 2026-11-24** (the EDGEweb session, in EDGEkit 1.143.1, not a normal VS Code; fresh scratch profile and extensions folder; `LOCALAPPDATA`, `APPDATA` and `CLAUDE_CONFIG_DIR` scratch; no game folder; the other EDGE extensions off):
 

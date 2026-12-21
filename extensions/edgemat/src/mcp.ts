@@ -117,7 +117,10 @@ export async function connectAssistant(context: vscode.ExtensionContext, keys: K
   }
   const run = await runner();
   const args = [file];
-  const inEditor = editorMcp() ? "Agents inside this editor already see EDGEmat's tools." : "This editor has no MCP support of its own (VS Code 1.101 or later has), so connect an assistant here.";
+  // Only VS Code's own chat reads the editor's MCP registration, and EDGEkit turns that chat off (chat.disableAIFeatures);
+  // Claude Code never reads it. So the line names VS Code's chat, and only when it is on (EDGEfx's pattern, 1cd8735).
+  const chatOn = !!editorMcp() && vscode.workspace.getConfiguration("chat").get<boolean>("disableAIFeatures") !== true;
+  const inEditor = chatOn ? "VS Code's own chat already sees EDGEmat's tools. For any other assistant, pick one below." : "Pick how to connect an assistant to EDGEmat's tools.";
   const picked = await vscode.window.showQuickPick(
     [
       { label: "$(plug) Connect Claude Code", description: "claude mcp add edgemat ...", detail: "Registers EDGEmat for every Claude Code session, replacing an older registration. Then start a new Claude Code session.", action: "claude" as const },
