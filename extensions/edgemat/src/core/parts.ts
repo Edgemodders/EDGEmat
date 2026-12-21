@@ -145,7 +145,7 @@ export async function partsOf(bridge: BridgeClient, lib: Library | undefined, ar
     const model = record?.materials.find((m) => m.name.toLowerCase() === name.toLowerCase())?.mi;
     const local = Number(e.isLocalInstance) === 1 || e.isLocalInstance === true;
     const inst = local ? localMaterial(root, e.index) : undefined;
-    const mi: string | undefined = local ? jsonValue(inst?.baseMaterial) : jsonValue(root.externalMaterials?.[e.index]);
+    const mi: string | undefined = local ? jsonValue(inst?.baseMaterial) : externalOf(root, e.index);
     const ownValues = !!inst?.values?.length;
     const appearances = apps.filter((a: { uses: Set<string> }) => a.uses.has(name.toLowerCase())).map((a: { name: string }) => a.name);
     parts.push({ name, model, appearances, wears: await wearOf(bridge, lib, archive, mesh, name, mi, ownValues, model) });
@@ -225,29 +225,51 @@ export function oneLayer(): Setup {
 
 /** A .mi on multilayered.mt naming a setup and a mask, with nothing embedded. */
 export function layeredMaterialJson(setup: string, mask: string = AnyMask): Json {
+  return materialFileJson({
+    $type: "CMaterialInstance",
+    audioTag: { $type: "CName", $storage: "string", $value: "None" },
+    baseMaterial: ref("engine\\materials\\multilayered.mt"),
+    cookingPlatform: "PLATFORM_PC",
+    enableMask: 0,
+    metadata: null,
+    resourceVersion: 4,
+    values: [
+      { $type: "rRef:Multilayer_Setup", MultilayerSetup: ref(setup) },
+      { $type: "rRef:Multilayer_Mask", MultilayerMask: ref(mask) },
+    ],
+  });
+}
+
+/** A material instance (a CMaterialInstance, as a mesh holds its own) as an .mi file of its own. */
+export function materialFileJson(instance: Json): Json {
   return {
     Header: { WolvenKitVersion: "9.1.0", WKitJsonVersion: "0.0.9", GameVersion: 2310, DataType: "CR2W" },
     Data: {
       Version: 195,
       BuildVersion: 0,
-      RootChunk: {
-        $type: "CMaterialInstance",
-        audioTag: { $type: "CName", $storage: "string", $value: "None" },
-        baseMaterial: ref("engine\\materials\\multilayered.mt"),
-        cookingPlatform: "PLATFORM_PC",
-        enableMask: 0,
-        metadata: null,
-        resourceVersion: 4,
-        values: [
-          { $type: "rRef:Multilayer_Setup", MultilayerSetup: ref(setup) },
-          { $type: "rRef:Multilayer_Mask", MultilayerMask: ref(mask) },
-        ],
-      },
+      RootChunk: { ...instance, cookingPlatform: "PLATFORM_PC" },
       // A game ml_*.mi embeds its setup (EmbeddedFiles, Flags Embedded) and keeps that look over the one it
       // names: EDGEmat writes its own, with nothing embedded (EDGEmat #12).
       EmbeddedFiles: [],
     },
   };
+}
+
+/** The .mi an external material entry names: in the mesh's external list, else its preload list. */
+export const externalOf = (root: Json, index: number): string | undefined => jsonValue(root.externalMaterials?.[index]) ?? jsonValue(root.preloadExternalMaterials?.[index]);
+
+/**
+ * Adds a material entry to a mesh that names an .mi file: an external material, so the mesh's local material
+ * buffer is left as it is. A mesh that keeps its external materials in the preload list alone (the game's hair
+ * caps) gets the new one there, since an index means one list or the other.
+ */
+export function addExternal(root: Json, name: string, mi: string): Json {
+  const preload = !root.externalMaterials?.length && !!root.preloadExternalMaterials?.length;
+  const list: Json[] = preload ? root.preloadExternalMaterials : (root.externalMaterials ??= []);
+  list.push(ref(mi));
+  const entry = { $type: "CMeshMaterialEntry", index: list.length - 1, isLocalInstance: 0, name: cname(name) };
+  (root.materialEntries ??= []).push(entry);
+  return entry;
 }
 
 /**
@@ -391,8 +413,8 @@ export const layeredEntryName = (part: string, appearance: string) => `${part}_$
 /** The name of layerPart's files, without an ending: one per appearance, or the part's own (onPart, as useSurface's). */
 export const layeredFileName = (part: string, appearance?: string) => (appearance ? `${slug(part)}__${slug(appearance)}` : slug(part));
 
-const cname = (s: string) => ({ $type: "CName", $storage: "string", $value: s });
-const appearanceName = (a: Json) => String(jsonValue((a.Data ?? a).name) ?? "");
+export const cname = (s: string) => ({ $type: "CName", $storage: "string", $value: s });
+export const appearanceName = (a: Json) => String(jsonValue((a.Data ?? a).name) ?? "");
 
 /**
  * A part's material as several layers, each cut by a mask, as a new appearance (EDGEmat #22): a setup of
@@ -495,8 +517,7 @@ export async function layerPart(bridge: BridgeClient, lib: Library, archive: str
   if (had && !(Number(had.isLocalInstance) === 1 || had.isLocalInstance === true) && external[had.index]) external[had.index] = { ...external[had.index], ...ref(mi) };
   else {
     if (had) entries.splice(entries.indexOf(had), 1);
-    external.push(ref(mi));
-    entries.push({ $type: "CMeshMaterialEntry", index: external.length - 1, isLocalInstance: 0, name: cname(entryName) });
+    addExternal(root, entryName, mi);
   }
 
   // The appearance: `from`'s submeshes, the part's on the new entry.
@@ -628,7 +649,7 @@ export function materialOf(root: Json, material: string): string | undefined {
   const e = (root.materialEntries ?? []).find((x: Json) => String(jsonValue(x.name)).toLowerCase() === material.toLowerCase());
   if (!e) return undefined;
   const local = Number(e.isLocalInstance) === 1 || e.isLocalInstance === true;
-  return local ? jsonValue(localMaterial(root, e.index)?.baseMaterial) : jsonValue(root.externalMaterials?.[e.index]);
+  return local ? jsonValue(localMaterial(root, e.index)?.baseMaterial) : externalOf(root, e.index);
 }
 
 // ---------- the game's materials that suit any shape ----------

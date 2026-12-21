@@ -68,7 +68,10 @@ Last updated 2026-10-26.
 | [Cover check](#cover-check) | From `npm run cover-check` | #28, before 0.4.0 | 2026-12-16 | **Passed** (Claude, outside the game, all 3 steps). The Avenger's look: CC3 |
 | [New color check](#new-color-check) | From `npm run new-color-check` | New colors (M6), after 0.4.0 (branch `next`) | 2026-12-20 | **Passed** (Claude, outside the game, all 6 steps). In the game: "New colors in the game" |
 | [EDGEmat on Linux](#edgemat-on-linux) | By hand, on the Linux laptop | #27, after 0.4.0 (branch `next`), with EDGEkit #11 | | **Not run** (needs REDbridge's Linux artifact and a `linux-x64` VSIX from a build-only run on `next`; L1 to L6 the owner's) |
-| [Search and Filter](#search-and-filter) | By hand, Ctrl+F5 | The EDGE tools' rule for side bar views (2026-12-20), after 0.5.0 | | **Partly run** (EDGEweb by script on 065a895: SF1 to SF3 and SF6 to SF8 as expected; SF4 and SF5 not run, the game's TweakDB missing that night; two faults its run found, fixed on f64fbe2) |
+| [Search and Filter](#search-and-filter) | By hand, Ctrl+F5 | The EDGE tools' rule for side bar views (2026-12-20), after 0.5.0 | 2026-12-21 | **Passed** (EDGEweb by script: SF1 to SF3 and SF6 to SF8 on 065a895, SF4, SF5 as reworded and SF3's message on f64fbe2) |
+| [Looks check](#looks-check) | From `npm run looks-check` | The Looks editor (M4), branch `looks`, after 0.5.0 | 2026-12-20 | **Passed** (Claude, outside the game, all 10 steps) |
+| [The Looks editor](#the-looks-editor) | By hand, Ctrl+F5, with REDcode main | The Looks editor (M4), branch `looks`, after 0.5.0 | 2026-12-21 | **Partly run**: every step as expected but LK1's first half (Find), not run: the branch did not have main's Search, and the game had no TweakDB. Since the merge into main Search works without it; LK1's first half to run once more |
+| [Looks in the game](#looks-in-the-game) | In the game, with REDnode | The Looks editor: added looks, a look's own materials, hidden parts | | **Not run** (LG3 the owner's look) |
 | [Compose check](#compose-check) | From `npm run compose-check` | Compose a material (M4), after 0.4.0 | 2026-12-20 | **Passed** (Claude, outside the game, all 10 steps, also in folders past 260 characters with `--long`) |
 | [Compose a Material on the Desk](#compose-a-material-on-the-desk) | By hand, Ctrl+F5, with REDcode main | Compose a material (M4), after 0.4.0 | 2026-12-20 | **Passed** (EDGEweb by script: CM1 to CM6 on 801c5d3, CM7 and CM8 on 1d1c218; CM4 found a fault there, fixed the same day) |
 | [Composed wear in the game](#composed-wear-in-the-game) | In the game, with REDnode | Compose a material: wear placed by flat masks | 2026-12-18 | **Passed** (CW3 the owner's yes; the dirt lighter in the game than in the bake, to measure) |
@@ -1366,15 +1369,72 @@ Added 2026-12-20 (the owner's rule for every EDGE tool's side bar views, EDGEweb
 | SF1 | EDGEmat's activity bar icon. Point at each view's header in turn: **Desk**, **Project**, **Game Materials**, **Find** | Each has a funnel (**Filter...**). Find also has a magnifier (**Search...**); no button says Find |
 | SF2 | **Game Materials** › the funnel › `car_paint metallic`, Enter | The list narrows to the car paint metallic surfaces, their groups open. The header reads **Filter: "car_paint metallic"**, and a filled funnel (**Clear the Filter**) appears |
 | SF3 | The funnel again › `nothing_like_this`, Enter | The list is empty, and its message says the filter "nothing_like_this" hides every surface and microblend. **Clear the Filter**: the whole list is back, and the header is plain |
-| SF4 | **Find** › the magnifier › `slim-fits`, Enter. Then its funnel › `aramid`, Enter | The search's items and meshes, then only the lines with "aramid" in their name or path, each group saying "N of M". The header reads **Search: "slim-fits" · Filter: "aramid"**, with two Clears in the title bar |
-| SF5 | Press **Clear the Filter** (the filled funnel), then filter again with `aramid` and press **Clear the Search** (the magnifier with a stop) | After the first: every hit of the search is back, the search unchanged. After the second: the hits are gone and the header reads **Filter: "aramid"** alone; a new search is narrowed by it at once |
+| SF4 | **Find** › the magnifier › `dumpster`, Enter. Then its funnel › `lid`, Enter | The search's meshes (about 86), then only those with "lid" in their path: **Meshes 18 of 86**. The header reads **Search: "dumpster" · Filter: "lid"**, with two Clears in the title bar. (A mesh search, which needs no item list; an item search, such as `slim-fits`, works the same with the game's TweakDB) |
+| SF5 | Press **Clear the Filter** (the filled funnel), then filter again with `lid` and press **Clear the Search** (the magnifier with a stop), then search `medium_dumpster` | After the first: every hit of the search is back, the search unchanged. After the second: the hits are gone and the header reads **Filter: "lid"** alone. The new search is narrowed by it at once: **Meshes 4 of 18** |
 | SF6 | Put two meshes on the **Desk** (Find's **+**). The Desk's funnel › part of one mesh's file name | Only that line shows, with its looks. The header reads **Filter: "..."** |
 | SF7 | The Desk's funnel › `nothing_like_this` | One line: the filter hides all the Desk's lines; the Desk's welcome text does not show. **Clear the Filter** brings every line back |
 | SF8 | With a filter on the Desk that hides it, put another mesh on the Desk from Find | A message: it is on the Desk, hidden by the filter, with **Clear the Filter**. Pressing it shows the line |
 
 | Run | Result |
 |---|---|
+| 2026-12-21, EDGEweb by script, the rerun, `edgemat-main-f64fbe2.vsix` in EDGEkit, REDbridge 0.24.0, HUD theme | **SF4 and SF5 as reworded (a mesh search), and SF3's message, as expected, so the test passed.** `dumpster`: 0 items, 86 meshes, the line saying the item list could not be read; `lid`: **Meshes 18 of 86**; Clear the Filter keeps the hits, Clear the Search keeps the filter, `medium_dumpster` then **Meshes 4 of 18**; an emptied list names the filter; Game Materials' message reads "The filter "nothing_like_this" hides every surface and microblend. Clear the Filter to see them." The item search itself (`slim-fits`) waits on the game's TweakDB |
 | 2026-12-21, EDGEweb by script, `edgemat-main-065a895.vsix` in EDGEkit, REDbridge 0.24.0, HUD theme | **Partly run.** SF1 to SF3 and SF6 to SF8 as expected; also two words in either order, capitals, a misspelt word, a folder word in Project. SF4 and SF5 not run: the game folder had lost its TweakDB, so Search failed. Found and fixed on f64fbe2: a failed search left its words in the header with no **Clear the Search** (it now stays in force with its Clear, and without the item list meshes are still searched, with a line saying why there are no items); Game Materials' empty message did not name the filter (it does now, in place of the welcome text). Open for the owner: the view is still named Find; the header is cut at the side bar's narrow width |
+
+### Looks check
+
+Added 2026-12-20 (design, "The Looks editor"; on branch `looks`): a game mesh's looks read and changed on a scratch copy. `npm run build` in `extensions\edgemat`, then `npm run looks-check` (`-- --project <folder>` builds the game's check project instead).
+
+1. The dumpster (`medium_dumpster_a.mesh`): 6 looks, 11 materials, 22 submeshes; the body is submeshes 0, 8 and 15 at three distances, shared with two other looks than the one read; `off` reads as hidden.
+2. A new look from `appearance_4` wears the same materials; the same name again, and a name with a space, are refused.
+3. `ownMaterial` on the body: a new entry on all three submeshes with an `.mi` and a setup of its own, drawn byte for byte the same; the other looks keep theirs; asked again, nothing is written.
+4. A dark red game surface on that copy shows in the new look only.
+5. Another of the mesh's materials on the part, and on submesh 8 alone; a part, a material and a submesh that are not there are refused.
+6. A part hidden with the game's invisible material, which the game has.
+7. Undo: the mesh byte for byte as before, the new `.mi` gone; refused once another change came after.
+8. Rename, then remove: the look's own material and files go with it. The game's own looks are refused.
+9. A Desk entry with an added look goes into a project with its mesh and files; a project with its own copy of the mesh is asked about; the dumpster put on the Desk again is a new variation.
+10. Takemura's hair, whose external material is in the mesh's preload list: hiding the cap and giving the cards their own material leaves the cap's own entry as it was.
+
+| Run | Result |
+|---|---|
+| 2026-12-20, Claude, dev PC, game 2.51, branch `looks` | **Passed**, all 10 steps. The smoke test, unit tests, the compose, layer, Desk parts and MCP annotations checks pass; `mat_looks` list, add, own, hide and its refusals over stdio |
+
+### The Looks editor
+
+Added 2026-12-20, on branch `looks`. Start: Ctrl+F5 with **Run EDGEmat with REDcode main**, or the branch's VSIX beside REDcode 0.10.18 or later (REDcode main): an older REDcode, such as EDGEkit's built-in 0.10.13, opens a mesh on its first look and draws hidden parts white, so LK6 and LK7 need the newer one. No game needed. For EDGEweb's script.
+
+| # | Do | Expect |
+|---|---|---|
+| LK1 | EDGEmat's activity bar icon › **Find** › the magnifier › `medium_dumpster_a`, Enter; the line `medium_dumpster_a.mesh` › **+** (**Add to Desk**). On the **Desk**, point at the look `appearance_4` › the palette icon (**Edit Looks**) | A tab **Looks: medium_dumpster_a.mesh**: 6 looks at the left, `appearance_4` chosen; at the right its parts, the body as "Layers: medium dumpsters", "Also worn in default, appearance_3", and a dashed box "Hidden: not drawn" |
+| LK2 | **New Look...** › the name `mine`, Enter | `mine` at the bottom of the list, chosen, marked "yours", with the same parts. **Rename...** and **Remove** appear. On the Desk the dumpster lists `mine` and says "edited on the Desk" |
+| LK3 | The body's **Change...** | A question: "In this look only" (default, appearance_3, appearance_4 stay as they are) or "In every look that wears it (4)" |
+| LK4 | **In this look only** | The body is now `ml_medium_dumpsters_masksset_all_mine`, "Worn in this look only", and a menu opens: **Edit Its Layers**, **Use a Game Surface...**, **Use a Game Material...**, **Compose a Material...**. No New Material Here |
+| LK5 | **Use a Game Surface...** › `iron cast painted 01 300` › a red | "... now wears iron cast painted 01 300, ...". The page's body says that surface and color |
+| LK6 | **View in 3D** on the page | REDcode's 3D view on the look `mine`: the body red. In its look list, `appearance_4` is green as before |
+| LK7 | Back on the page: `xdecal`'s **Hide**, then **View in 3D** | The part moves to "Not drawn in this look". The 3D view opens anew on `mine`. Submesh 1, the small dark tech marks `xdecal` draws on the body, is not drawn; the large graffiti stay, since they are other parts (`z_decals_a`, `_f`, `_e`) |
+| LK8 | Press **Undo** once | `xdecal` is back among the parts |
+| LK9 | Press **Undo** again | A message: not undone, the mesh or its materials changed since in another way (LK5's surface came after). Nothing changes; Undo is faded |
+| LK10 | Choose `appearance_4`. Its body's **Wears** list › the material of `appearance_1` (`ml_medium_dumpster_masksset_a_appearance_1`); then **Undo** | The body changes, and `appearance_4` is marked "changed"; after Undo both are as before |
+| LK11 | The Desk line's new-file icon (**Add to Project...**) › a scratch project. Then in the **Project** view right-click the dumpster › **Edit Looks** | The project gets the mesh and, under `edgemat\medium_dumpster_a\`, the look's `.mi` and `.mlsetup`. The Looks tab of the project's mesh shows `mine` with the red body, and says changes go to the project |
+| LK12 | On the Desk's Looks tab choose `mine` › **Remove**. Then the Desk line › **Remove** | `mine` is gone from the page and the Desk, and the Desk line no longer reads "edited on the Desk" (unless a setup was edited there too). **Remove** on the Desk asks first when something is still changed, and closes the Looks tab |
+
+| Run | Result |
+|---|---|
+| 2026-12-21, EDGEweb by script, the rerun, `edgemat-looks-bd5ad79.vsix` beside a scratch build of REDcode main 87b912b (0.10.20), REDbridge 0.24.0, HUD theme | **As expected:** LK1's second half, LK2 to LK8, LK11 (Edit Looks in the Project view opens the project's Looks tab, no error) and LK12 (the Desk line no longer reads "edited on the Desk" after `mine` went). LK6: the 3D view opens on `mine`, the body red; `appearance_4` green with rust. LK7: submesh 1 listed "off", the small dark marks gone (434 pixels differ, all at those marks), the large graffiti unchanged. Seen: the 3D view follows a pick in its look list about 5 s late. **Not run:** LK1's first half. Looks of LK6 and LK7 put to the owner on EDGEweb's page |
+| 2026-12-21, EDGEweb by script, `edgemat-looks-765ffb4.vsix`, EDGEkit's built-in REDcode 0.10.13, REDbridge 0.24.0, HUD theme | **Partly run.** LK1's second half, LK2 to LK5, LK8 to LK10 and LK12 as expected (LK9 refused as written). LK6 and LK7: the page as expected, but the 3D view opened on `default` and drew the hidden part white: REDcode 0.10.13 has neither `openMesh` with a look nor cut-outs, so they need REDcode 0.10.18 or later; LK7's wording also corrected (`xdecal` draws small tech marks, not the large graffiti). LK11: the project got the mesh and the look's `.mi` and `.mlsetup`, but **Edit Looks** in the Project view failed ("Cannot read properties of undefined (reading 'mesh')"): fixed. LK12: the Desk line still read "edited on the Desk" after `mine` went: fixed. LK1's Find half not run: the game folder had lost its TweakDB that night |
+
+### Looks in the game
+
+Added 2026-12-20. The questions: does the game draw a look EDGEmat added, a look's own copy of a layered material with one layer recolored, and a part hidden in a look? The project `E:\Modding\Cyberpunk 2077\Projects\EDGEmat_LooksCheck` (made by `npm run looks-check -- --project <folder>`, packed) holds the dumpster at a path of its own, `edgemat\tests\looks\dumpster_looks.mesh`, with three added looks. Nothing of the game's is replaced.
+
+| # | Do | Expect |
+|---|---|---|
+| LG1 | With the game closed: the project's archive (`packed\archive\pc\mod\EDGEmat_LooksCheck.archive`) installed through EDGEdeck (the owner's yes first). Start the game, load a save in daylight | |
+| LG2 | Claude, through REDnode: `world_spawn` the mesh four times in a row before V: `appearance_4`, `red_body`, `recolored`, `no_graffiti`; `game_image` of them | Four dumpsters side by side |
+| LG3 | **Look** (the owner), from the left: the first is the game's green one | Yes or no for each: the second plain dark red with no rust; the third blue where the first is green, with the same rust and scratches; the fourth green like the first, with no graffiti or stickers on it? |
+
+| Run | Result |
+|---|---|
 
 ### Compose check
 

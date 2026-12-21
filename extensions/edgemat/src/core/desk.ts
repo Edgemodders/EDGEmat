@@ -14,7 +14,8 @@ import { sameSetup, setupToJson } from "./edit";
 import { isFilePath } from "./find";
 import { isOwnSurfacePath, mergeOwnSurface } from "./newColor";
 import { readSetup } from "./openSetup";
-import { deskPartFolder, materialOf } from "./parts";
+import { jsonValue } from "./library";
+import { appearanceName, deskPartFolder, materialOf } from "./parts";
 import { asGamePath, meshUses, newPathFor, onDisk, projectArchive, readJson, saveToProject, type Project } from "./project";
 import type { Setup } from "./setup";
 
@@ -37,7 +38,15 @@ export interface DeskEntry {
    * copy of the mesh): Add to Project carries that copy and the files written for them.
    */
   parts?: string[];
+  /**
+   * A game mesh's looks changed or added on the Desk (the Looks editor), in the entry's copy of the mesh: Add to
+   * Project carries that copy, as for parts.
+   */
+  looks?: string[];
 }
+
+/** Whether a game mesh entry's own copy of the mesh differs from the game's: materials or looks changed on it. */
+export const meshChanged = (e: DeskEntry): boolean => !!(e.parts?.length || e.looks?.length);
 
 export interface DeskResult {
   /** Files written into the project, relative to its source\archive. */
@@ -57,7 +66,7 @@ export interface DeskConflict {
   mesh: string;
   /** The entry's edited setups its mesh uses and the project's copy does not. */
   setups: string[];
-  /** The materials changed on the entry (parts) that the project's copy has otherwise. */
+  /** The materials and looks changed on the entry that the project's copy has otherwise. */
   parts: string[];
 }
 
@@ -71,6 +80,12 @@ interface DeskEdit {
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const sameDir = (a?: string, b?: string) => (a ? path.resolve(a).toLowerCase() : "") === (b ? path.resolve(b).toLowerCase() : "");
+
+/** The materials a mesh's look wears, submesh by submesh, to compare two copies of the mesh. */
+function wornBy(root: Record<string, any>, look: string): string {
+  const a = (root.appearances ?? []).map((x: any) => x.Data ?? x).find((x: any) => same(appearanceName(x), look));
+  return (a?.chunkMaterials ?? []).map((c: any) => String(jsonValue(c)).toLowerCase()).join("|");
+}
 
 /** A game path as it is; a file in a project's source\archive as its game path and that folder. */
 function where(p: string): { path: string; root?: string } {
@@ -188,7 +203,7 @@ export class Desk {
    */
   open(kind: DeskEntry["kind"], p: string): { entry: DeskEntry; created: boolean } {
     const there = this.matching(p, kind);
-    const fresh = there.find((e) => !this.edited(e).length && !e.parts?.length);
+    const fresh = there.find((e) => !this.edited(e).length && !meshChanged(e));
     if (fresh || (there.length && isFilePath(p) && this.entryAt(p))) return { entry: fresh ?? there[0], created: false };
     const w = where(p);
     const entry: DeskEntry = { id: newId(), kind, ...w, variation: Math.max(0, ...there.map((e) => e.variation)) + 1, added: new Date().toISOString() };
@@ -284,6 +299,11 @@ export class Desk {
       const parts = changed ? [...rest, material] : rest;
       return { ...e, parts: parts.length ? parts : undefined };
     }));
+  }
+
+  /** Sets which looks of a game mesh entry are changed or added on the Desk (the Looks editor, and its Undo). */
+  markLooks(id: string, looks: string[]): void {
+    this.write(this.entries().map((e) => (e.id === id ? { ...e, looks: looks.length ? looks : undefined } : e)));
   }
 
   /** The files written for a game mesh entry's parts (surface setups and their .mi), by game path. */
@@ -386,12 +406,13 @@ export class Desk {
       if (!fs.existsSync(onDisk(project.archive, e.path))) continue;
       const setups: string[] = [];
       const parts: string[] = [];
-      if (!e.root && e.parts?.length) {
+      if (!e.root && meshChanged(e)) {
         // A part changed on the Desk that the project's copy has otherwise.
         try {
           const mine = (await readJson(bridge, this.archiveOf(e), e.path)).json.Data.RootChunk;
           const theirs = (await readJson(bridge, project.archive, e.path)).json.Data.RootChunk;
-          for (const m of e.parts) if ((materialOf(mine, m) ?? "").toLowerCase() !== (materialOf(theirs, m) ?? "").toLowerCase()) parts.push(m);
+          for (const m of e.parts ?? []) if ((materialOf(mine, m) ?? "").toLowerCase() !== (materialOf(theirs, m) ?? "").toLowerCase()) parts.push(m);
+          for (const l of e.looks ?? []) if (wornBy(mine, l) !== wornBy(theirs, l)) parts.push(`the look ${l}`);
         } catch {
           // An unreadable mesh is reported by toProject.
         }
@@ -444,10 +465,10 @@ export class Desk {
       if (result.kept.includes(e.id)) continue;
       const ownProject = sameDir(e.root, project.archive);
       const replace = opts.replace && conflicted.has(e.id);
-      // A game mesh whose parts changed on the Desk comes over as the entry's copy, with the files written for its parts.
-      const changed = !e.root && e.parts?.length ? onDisk(this.archiveOf(e), e.path) : undefined;
+      // A game mesh whose parts or looks changed on the Desk comes over as the entry's copy, with the files written for its parts.
+      const changed = !e.root && meshChanged(e) ? onDisk(this.archiveOf(e), e.path) : undefined;
       if (changed && !fs.existsSync(changed)) {
-        result.notes.push(`${deskLabel(e)}: its changed copy is missing, so the game's mesh goes in without the parts' changes.`);
+        result.notes.push(`${deskLabel(e)}: its changed copy is missing, so the game's mesh goes in without its changes.`);
       }
       const copy = changed && fs.existsSync(changed) ? changed : undefined;
       if (!ownProject && (replace || !fs.existsSync(into(e.path)))) {

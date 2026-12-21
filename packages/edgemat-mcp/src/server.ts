@@ -22,6 +22,7 @@ import {
   saveToProject, searchItems, isCurrent, isGameFolder, loadLibrary, loadMicroblends, nearestColors, parseColor, plainColorName, resolveBridge, resolveGame, searchMicroblends, searchTemplates, suffixFor, vscodeUserSettings, withSetup,
   applyMaterial, materialsFromModel, applyPatterns, applyRecipe, describeLook, RestyleBrief, generateTexture, envKey, imageAsPng, keysBridgeExe, KeysBridge, McpKeyCaller, type KeyService, makeMaterial, materialSlug, texturePrompt, Services,
   bridgeOver, loadReshape, readPng, reshapeBack, reshapeChange, reshapeFit, reshapeModel, reshapeViews, resize, Tripo, writePng,
+  addLook, changedLooks, hidePart, ownMaterial, readLooks, removeLook, renameLook, setLookMaterial, type LookResult,
   backToGame, backToModel, deskPartFolder, dropPartFiles, gameMaterials, layerPart, partsOf, searchGameMaterials, useGameMaterial, useSurface, meshDecal,
   type ColorInfo, type DeskEntry, type LayerInfo, type Library, type MaterialResult, type PatternImage, type MaterialUse, type MeshLook, type MeshSearch, type ServiceId, type SettingsReader, type Template,
 } from "../../../extensions/edgemat/src/core";
@@ -1053,6 +1054,71 @@ server.registerTool(
 );
 
 server.registerTool(
+  "mat_looks",
+  {
+    annotations: Annotations.local,
+    description:
+      "A mesh's looks (the game's appearances): for each submesh, which of the mesh's materials it wears. action 'list' (the default, writes nothing): each look with its parts (a part is every submesh, near and far, wearing one material), what each material wears in words, and which looks share it. " +
+      "'add': a new look copied from `look` (default the first), named `name`. 'rename' (look, name) and 'remove' (look): added looks only; the game's own are found by name in the game, so they stay. " +
+      "'wear': a part of a look wears another of the mesh's materials (look, part, material). 'hide': a part is not drawn in that look (look, part), as the game's meshes do it. " +
+      "'own': gives the look its own copy of a part's material (look, part), a layered one with its own setup, so that mat_apply, mat_compose or mat_edit on the new material name changes this look alone; do this first when a part's material is shared. " +
+      "part is the material the part wears now; submeshes (indexes from list) in its place picks single ones, but the far versions (distance 2 and up) are submeshes of their own. " +
+      "project: the mesh in a WolvenKit project (it must be there, or the game's is copied in when a change is made); desk_id in its place: a game mesh on the Desk. " +
+      "A changed game look shows on what wears it in the game; an added one shows where something names it (a placed object, an item made for it).",
+    inputSchema: {
+      action: z.enum(["list", "add", "rename", "remove", "wear", "hide", "own"]).default("list"),
+      project: z.string().optional().describe("The WolvenKit project folder; or desk_id"),
+      desk_id: z.string().optional().describe("A game mesh's Desk entry (mat_desk list), in place of project"),
+      mesh: z.string().optional().describe("The mesh's game path; with desk_id, the entry's mesh"),
+      look: z.string().optional().describe("The look to change; for add, the one to copy"),
+      name: z.string().optional().describe("add and rename: the new name (letters, digits and _)"),
+      part: z.string().optional().describe("wear, hide, own: the material the part wears now (list)"),
+      submeshes: z.array(z.number().int().min(0)).optional().describe("wear, hide, own: single submeshes, in place of part"),
+      material: z.string().optional().describe("wear: the material to put on, by its name in the mesh (list)"),
+    },
+  },
+  async ({ action, project, desk_id, mesh, look, name, part, submeshes, material }) => {
+    try {
+      const b = await getBridge();
+      const p = await partPlace(project, desk_id, b);
+      const m = mesh ?? p.entry?.path;
+      if (!m) throw new Error("Pass mesh: the mesh's game path.");
+      if (p.entry && p.entry.path.toLowerCase() !== m.toLowerCase()) throw new Error(`Desk entry ${p.entry.id} is ${p.entry.path}, not ${m}.`);
+      const need = (v: string | undefined, what: string) => {
+        if (!v?.trim()) throw new Error(`${action} needs ${what}.`);
+        return v;
+      };
+      let done: LookResult | undefined;
+      if (action === "add") done = await addLook(b, p.archive, m, need(name, "name, the new look's"), look);
+      else if (action === "rename") done = await renameLook(b, p.archive, m, need(look, "look"), need(name, "name, the new one"));
+      else if (action === "remove") done = await removeLook(b, p.archive, m, need(look, "look"));
+      else if (action !== "list") {
+        const at = { look: need(look, "look"), part, submeshes };
+        done = action === "wear" ? await setLookMaterial(b, p.archive, m, at, need(material, "material"))
+          : action === "hide" ? await hidePart(b, p.archive, m, at)
+          : await ownMaterial(b, p.archive, m, at, p.entry ? deskPartFolder(m) : undefined);
+      }
+      if (done && p.entry) desk.markLooks(p.entry.id, await changedLooks(b, p.archive, m));
+      const read = await readLooks(b, await library(), p.archive, m);
+      const shown = done ? read.looks.filter((l) => l.name === done.look) : read.looks;
+      return text({
+        mesh: m,
+        ...(p.entry ? { desk: p.entry.id } : {}),
+        ...(done ? { done: { action, look: done.look, material: done.material, files: done.written, deleted: done.deleted?.length ? done.deleted : undefined, notes: done.notes.length ? done.notes : undefined } } : {}),
+        looks: shown.map((l) => ({
+          look: l.name, ...(l.game ? {} : { added: true }),
+          parts: l.parts.map((x) => ({ part: x.material, wears: read.materials.find((y) => y.name === x.material)?.plain, submeshes: x.submeshes, ...(x.hidden ? { hidden: true } : {}), ...(x.sharedWith.length ? { sharedWith: x.sharedWith } : {}) })),
+        })),
+        ...(done ? {} : { materials: read.materials.map((x) => ({ name: x.name, wears: x.plain, setup: x.setup, mi: x.mi })), submeshes: read.submeshes.map((x) => ({ index: x.index, distances: x.lods, triangles: x.triangles })) }),
+        ...(done ? { next: p.entry ? "It changed on the Desk only: mat_desk to_project with this id puts the changed mesh and its files in a project." : "Pack the project and install it (REDcode: Pack and Play) to see it in the game." } : {}),
+      });
+    } catch (e) {
+      return failure(e);
+    }
+  },
+);
+
+server.registerTool(
   "mat_materials",
   {
     annotations: Annotations.read,
@@ -1168,7 +1234,7 @@ server.registerTool(
   async ({ action, path: p, ids, id, name, project, replace, clear }) => {
     try {
       const list = () => ({
-        entries: desk.entries().map((e) => ({ id: e.id, kind: e.kind, path: e.path, label: deskLabel(e), ...(e.root ? { project: e.root } : {}), edited: desk.edited(e), ...(e.parts?.length ? { parts: e.parts, partFiles: desk.partFiles(e) } : {}) })),
+        entries: desk.entries().map((e) => ({ id: e.id, kind: e.kind, path: e.path, label: deskLabel(e), ...(e.root ? { project: e.root } : {}), edited: desk.edited(e), ...(e.looks?.length ? { changedLooks: e.looks } : {}), ...(e.parts?.length ? { parts: e.parts, partFiles: desk.partFiles(e) } : {}) })),
         folder: desk.dir,
       });
       if (action === "list") return text(list());

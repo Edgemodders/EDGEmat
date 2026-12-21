@@ -19,6 +19,8 @@ export interface PartHost {
   desk: Desk;
   /** After a part changed: the trees and REDcode's 3D view draw it again (`desk`: the Desk entry it changed on). */
   changed(archive: string, mesh: string, material: string, desk?: string): void;
+  /** After the mesh got a new look (Compose as a new look), before `changed`. */
+  looksChanged(archive: string, mesh: string): void;
   /** Shows a project file in REDcode's Project view (#15); undefined when REDcode cannot. */
   reveal?: (file: string) => Promise<void>;
   /** Whether REDcode can reveal a file (0.10.10 and later, active). */
@@ -301,6 +303,7 @@ export function registerPartCommands(host: PartHost): vscode.Disposable[] {
       for (const l of r.layerList) host.log(`  layer ${l.index}: ${path.win32.basename(l.surface, ".mltemplate")}${l.color ? ` ${l.color}` : ""}, covers ${Math.round(l.covers * 100)}% (asked ${Math.round(l.asked * 100)}%, mask ${l.mask})`);
       host.log(`${part.material} on ${file(part.mesh)}${part.onDesk ? " (on the Desk)" : ""}: composed ${r.appearance ? `as the look ${r.appearance}` : "on the part"}; wrote ${r.written.join(", ")}`);
       if (part.onDesk && part.desk) host.desk.markPart(part.desk, r.materialEntry, true);
+      if (r.appearance) host.looksChanged(part.archive, part.mesh);
       host.changed(part.archive, part.mesh, r.materialEntry, part.onDesk ? part.desk : undefined);
       const where = part.onDesk ? "It changed on the Desk: + on the Desk line puts the mesh in a project." : "Pack the project to see it in the game.";
       const what = r.appearance ? `${file(part.mesh)} has a new look, ${r.appearance}: ${said.join(" · ")}. View in 3D on that look shows it.` : `${part.material} now wears ${said.join(" · ")}.`;
@@ -313,15 +316,21 @@ export function registerPartCommands(host: PartHost): vscode.Disposable[] {
 
   /** A click on a material with no layers: there is no setup to open, so a menu of what can go on it, and where that is written. */
   async function plainPart(node: unknown): Promise<void> {
-    const plain = FindView.plainOf(node);
+    if (FindView.plainOf(node)) await changePart(node);
+  }
+
+  /** What can go on a material, layered or not: that menu, and the Looks editor's Change... */
+  async function changePart(node: unknown): Promise<void> {
+    const plain = FindView.wearsOf(node);
     if (!plain) return;
     const part = FindView.partOf(node);
-    type Choice = vscode.QuickPickItem & { command?: string };
+    type Choice = vscode.QuickPickItem & { command?: string; args?: unknown[] };
     const choices: Choice[] = [];
     if (part) {
       const where = part.onDesk ? "Changes this Desk entry" : `Changes the project ${path.basename(path.resolve(part.archive, "..", ".."))}`;
       choices.push(
         { label: where, kind: vscode.QuickPickItemKind.Separator },
+        ...(plain.setup ? [{ label: "$(edit) Edit Its Layers", detail: "Opens its setup: each layer's surface, color and finish.", command: "edgemat.openFoundSetup", args: plain.setup }] : []),
         { label: "$(symbol-color) Use a Game Surface...", detail: "In a color you pick. Then a click opens its setup.", command: "edgemat.useGameSurface" },
         { label: "$(library) Use a Game Material...", detail: "One of the game's own materials, as it is.", command: "edgemat.useGameMaterial" },
         { label: "$(layers) Compose a Material...", detail: "A base surface, then rust, dirt or wear over it.", command: "edgemat.composeMaterial" },
@@ -329,20 +338,24 @@ export function registerPartCommands(host: PartHost): vscode.Disposable[] {
       if (plain.offModel) choices.push({ label: "$(discard) Back to the Model's Texture", detail: "As the prop was made.", command: "edgemat.backToModel" });
       if (plain.changed) choices.push({ label: "$(discard) Back to the Game's Material", detail: "As the game has it.", command: "edgemat.backToGame" });
     }
-    choices.push(
-      { label: "With an image service, or from a picture", kind: vscode.QuickPickItemKind.Separator },
-      { label: "$(sparkle) New Material Here...", detail: "A new textured material from words or a picture.", command: "edgemat.newMaterialHere" },
-    );
+    // New Material Here goes into a project: a material made for one look on the Desk is not in a project's mesh yet.
+    if (!(plain.added && part?.onDesk)) {
+      choices.push(
+        { label: "With an image service, or from a picture", kind: vscode.QuickPickItemKind.Separator },
+        { label: "$(sparkle) New Material Here...", detail: "A new textured material from words or a picture.", command: "edgemat.newMaterialHere" },
+      );
+    }
     const pick = await vscode.window.showQuickPick(choices, {
-      title: `${plain.material}: ${plain.wears ? `a plain texture, ${file(plain.wears)}` : "a plain material"}`,
+      title: `${plain.material}: ${plain.setup ? `layers, ${file(String(plain.setup[0]))}` : plain.wears ? `a plain texture, ${file(plain.wears)}` : "a plain material"}`,
       // A game mesh that Find shows has no copy to change, so the surface and material rows are missing: say how to get them.
-      placeHolder: part ? "It has no layers, so there is no setup to open. What should go on it?" : "No layers, so no setup to open. For a game surface or material, put the mesh on the Desk first.",
+      placeHolder: plain.setup ? "What should it wear?" : part ? "It has no layers, so there is no setup to open. What should go on it?" : "No layers, so no setup to open. For a game surface or material, put the mesh on the Desk first.",
     });
-    if (pick?.command) await vscode.commands.executeCommand(pick.command, node);
+    if (pick?.command) await vscode.commands.executeCommand(pick.command, ...(pick.args ?? [node]));
   }
 
   return [
     vscode.commands.registerCommand("edgemat.plainPart", plainPart),
+    vscode.commands.registerCommand("edgemat.changePart", changePart),
     vscode.commands.registerCommand("edgemat.backToGame", backToGameHere),
     vscode.commands.registerCommand("edgemat.useGameSurface", useGameSurface),
     vscode.commands.registerCommand("edgemat.useGameMaterial", useGameMaterialHere),

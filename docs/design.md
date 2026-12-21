@@ -196,7 +196,7 @@ The owner, 2026-12-02: an accurate view of a material is key, so a modder sees a
 | **Materials from a textured model** | Turns a model's PBR textures (base color, normal, metallic-roughness, emissive) into the game's material for plain textured assets: a `.mi` on `engine\materials\metal_base.remt` (the usual choice for custom assets, unverified for all cases), with the images imported as `.xbm`. Handles the format gaps: glTF packs roughness and metalness in one image; normal-map conventions may differ (unverified). **Built 2026-11-04** for EDGEfab (#4, with glow from #6): core `materialsFromModel` (`fromModel.ts`), MCP `mat_from_model`, the API's `materialsFromModel`. metal_base takes every map glTF has: the packed map is split (green Roughness, blue Metalness), a flat channel becomes a value, the color factor is BaseColorScale; glow is Emissive (the map, or the game's `white.xbm` for a whole part), EmissiveColor and EmissiveEV = 1 + log2(strength), never below 1 ("How glow works in the game"). Left out and said: ambient occlusion, transparency, texture transforms, a second UV set | M4 |
 | **Generate a material** | A new material from words ("brown leather") through an AI image service the modder chose, or from a photo. [Below](#generate-a-material) | M4 |
 | **Game materials on a new mesh** | A surface and color, or a game `.mi`, picked from the game and put on a new mesh. [Below](#game-materials-on-a-new-mesh) | M4 |
-| **Looks editor** | A mesh's appearances: list them, see each on the model, pick the material for each submesh, add a look, duplicate a look as a variant. Writes the mesh's `appearances` and `materialEntries` | M4 (recolor's "save as new look" in M3) |
+| **Looks editor** | A mesh's appearances: list them, see each on the model, pick the material for each submesh, add a look, duplicate a look as a variant. Writes the mesh's `appearances` and `materialEntries`. **Built 2026-12-20** on the branch `looks`. [Below](#the-looks-editor) | M4 |
 | **Layered materials for new assets** | A multilayered material with several layers on a custom model needs masks painted for its UVs: mask painting (a later feature in the behavior spec) becomes how a modder makes one | M6 |
 
 **For EDGEfab** (owner, 2026-10-19): EDGEfab makes clothes and objects, and gets their materials from EDGEmat in one of two ways: a new material made by Generate (EDGEmat calls the image service), or an existing game material picked and applied. It calls EDGEmat's API from its extension, and an assistant calls EDGEmat's MCP tools (`mat_generate`, `mat_find`, `mat_colors`, `mat_apply`). Fitting clothes to the body is EDGEfab's and Blender's ([EDGEfab design, "Clothing"](https://edgemodders.github.io/EDGEfab/design.html#clothing-fitting-to-the-body)).
@@ -269,6 +269,36 @@ The list of models comes from the key's own account (Gemini's `models` list, the
 | "Spends your credits" in the dialog | The same |
 
 **MCP.** `mat_from_image` makes a material from an image file. `mat_generate` asks a service. The MCP server reads each key at each call: the service's environment variable (`GEMINI_API_KEY`, `OPENAI_API_KEY`, and `TRIPO_API_KEY` for `mat_reshape`) when it is set, else REDcode's Keys through a REDbridge of its own started with `--keys` and no game (`keys.get`, tool `EDGEmat MCP`; EDGEmat #18). So a key set or removed in REDcode's Keys counts at once, VS Code's MCP registration and **Connect an Assistant** put no key in the server's environment or a client's settings file, and a plugin such as EDGEchat or REDnode's in-game copy (E1) may still pass one. With a REDcode that has no Keys, VS Code's registration and Connect pass the keys in EDGEmat's secret storage, as in 0.3.3. Wardrobe Designer and the check scripts read the environment only (Wardrobe through REDnode's `secrets.askShared`).
+
+### The Looks editor
+
+Built 2026-12-20 on the branch `looks` (the owner's go that day), for the release after 0.5.0. Not seen in the game yet.
+
+A mesh in the game carries several looks (the game says appearances). A look names, for each submesh, one of the mesh's material entries. Two things make that hard to edit by hand, and the editor takes both away:
+
+| The game's way | What the editor shows |
+|---|---|
+| The far versions of a mesh (LODs) are submeshes of their own, so "the body" is submeshes 0, 8 and 15 of the dumpster | A **part**: every submesh of the look wearing one material, near and far. Single submeshes are one click away |
+| A material entry is shared by every look that names it, so changing it changes them all | Each part says which other looks wear it, and **Change...** asks first: in this look only, or in every look that wears it |
+
+**In this look only** gives the look its own copy: a new entry `<part>_<look>`. The mesh's own material goes out as an `.mi`; a layered one takes a copy of its setup along, because on a shared setup an edit to one look's layers would change the others. Then the part commands that exist already do the rest: edit its layers, a game surface, a game material, Compose, New Material.
+
+| Action | What it writes |
+|---|---|
+| New Look... | A copy of the chosen look, on the same materials until a part changes |
+| Rename..., Remove | The modder's own looks only. The game's looks are found by name, so they stay. Removing takes the look's own materials and files with it |
+| Wears | Another of the mesh's materials on the part, or on one submesh |
+| Hide | The submeshes wear the game's own invisible material (`chunk_invisible.mi`), as its meshes do |
+| Undo | Puts the mesh and the small material files back as they were, change by change; refused once something else changed them |
+| View in 3D | The look in REDcode's 3D view. REDcode reads a mesh's looks when the tab opens, so EDGEmat opens it anew after a look changed ([REDcode #59](https://github.com/Edgemodders/REDcode/issues/59) asks for a refresh in place) |
+
+**Where:** **Edit Looks** on a mesh or a look on the Desk, and on a mesh in the Project view. A game mesh changes in its Desk entry's copy, and Add to Project carries it; a project's mesh changes in the project.
+
+**When it shows in the game:** a changed game look shows on everything that wears it. A new look shows only where something names it: an object placed with it, or an item made for it (EDGEfab).
+
+**For assistants:** `mat_looks` (list, add, rename, remove, wear, hide, own). The core is `looks.ts`.
+
+**Not built:** thumbnails of the looks; the looks of every body's mesh of a garment at once; Generate straight into a Desk look (New Material goes into a project).
 
 ### Compose a material: a planner chooses or makes the layers (proposed)
 

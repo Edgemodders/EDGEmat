@@ -12,6 +12,10 @@ How to keep it (the same way as [REDnode's](https://edgemodders.github.io/REDnod
 
 ## Unreleased
 
+**New**
+
+- **The Looks editor.** A mesh's looks in one tab: which materials each look wears, part by part. Make a new look from another, change a part in one look only or in every look that wears it, put another of the mesh's materials on it, or hide it, with Undo. **Edit Looks** on a mesh or a look on the Desk, or on a mesh in the Project view; `mat_looks` for assistants.
+
 **Changed**
 
 - **Search and Filter**, as in every EDGE tool: the magnifier searches (**Search...** in Find, which was **Find...**), and the funnel filters what a view shows, in place. Every view has **Filter...** now: the Desk, Project, Game Materials and Find, where it narrows the search's hits. A filter matches what you typed in a line's name or path, every word, in any order, and stays on until **Clear the Filter**. The view's header names the search and the filter in force, each with its own Clear, and a list a filter empties says so.

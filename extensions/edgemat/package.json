@@ -285,6 +285,12 @@
         "icon": "$(sparkle)"
       },
       {
+        "command": "edgemat.editLooks",
+        "title": "Edit Looks",
+        "category": "EDGEmat",
+        "icon": "$(symbol-color)"
+      },
+      {
         "command": "edgemat.useGameSurface",
         "title": "Use a Game Surface...",
         "category": "EDGEmat",
@@ -641,6 +647,21 @@
           "group": "make@4"
         },
         {
+          "command": "edgemat.editLooks",
+          "when": "view == edgemat.desk && viewItem =~ /^edgemat\\.mesh/",
+          "group": "inline@7"
+        },
+        {
+          "command": "edgemat.editLooks",
+          "when": "view == edgemat.desk && viewItem =~ /^edgemat\\.mesh/",
+          "group": "view@2"
+        },
+        {
+          "command": "edgemat.editLooks",
+          "when": "view == edgemat.project && viewItem =~ /^edgemat\\.projectFile mesh/",
+          "group": "2_open@2"
+        },
+        {
           "command": "edgemat.deskEntryToProject",
           "when": "view == edgemat.desk && viewItem =~ /edgemat\\.deskEntry/",
           "group": "inline@8"
@@ -738,6 +759,10 @@
         },
         {
           "command": "edgemat.newMaterialHere",
+          "when": "false"
+        },
+        {
+          "command": "edgemat.editLooks",
           "when": "false"
         },
         {
@@ -924,6 +949,7 @@
     "eye-view-check": "node scripts/eye-view-check.mjs",
     "new-color-check": "node scripts/new-color-check.mjs",
     "compose-check": "node scripts/compose-check.mjs",
+    "looks-check": "node scripts/looks-check.mjs",
     "check:wiki": "node scripts/wiki-check.mjs"
   },
   "dependencies": {
