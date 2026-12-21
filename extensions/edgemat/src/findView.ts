@@ -62,20 +62,36 @@ export class FindView implements vscode.TreeDataProvider<Node> {
       this.changed.fire();
       return;
     }
-    const items = searchItems(await loadItems(bridge, this.cacheDir()), this.query);
+    let items: ItemEntry[] = [];
+    let noItems: string | undefined;
+    try {
+      items = searchItems(await loadItems(bridge, this.cacheDir()), this.query);
+    } catch (e) {
+      // Items come from the game's TweakDB (r6\cache\tweakdb.bin): without it, meshes are still searched.
+      noItems = e instanceof Error ? e.message : String(e);
+      this.log(`Search: no items: ${noItems}`);
+    }
     const words = this.query.toLowerCase().replace(/[.]/g, " ").split(/\s+/).filter(Boolean);
     const longest = [...words].sort((a, b) => b.length - a.length)[0] ?? "";
-    const meshes = longest
-      ? (await bridge.search(longest, 20000)).items
-          .map((i) => i.name)
-          .filter((n) => n.toLowerCase().endsWith(".mesh") && !/\\shadow_meshes\\|_shadow\.mesh$/i.test(n) && words.every((w) => n.toLowerCase().includes(w)))
-      : [];
+    let meshes: string[] = [];
+    try {
+      meshes = longest
+        ? (await bridge.search(longest, 20000)).items
+            .map((i) => i.name)
+            .filter((n) => n.toLowerCase().endsWith(".mesh") && !/\\shadow_meshes\\|_shadow\.mesh$/i.test(n) && words.every((w) => n.toLowerCase().includes(w)))
+        : [];
+    } catch (e) {
+      this.roots = [{ kind: "message", text: `The search failed: ${e instanceof Error ? e.message : String(e)}` }];
+      this.changed.fire();
+      return;
+    }
     const group = (label: string, total: number, children: Node[]): Node => ({ kind: "group", label: total > children.length ? `${label} (first ${children.length} of ${total})` : label, children });
     this.roots = [
       ...(items.length ? [group("Items", items.length, items.slice(0, Limit).map((item): Node => ({ kind: "item", item })))] : []),
       ...(meshes.length ? [group("Meshes", meshes.length, meshes.slice(0, Limit).map((path): Node => ({ kind: "meshFile", path })))] : []),
     ];
-    if (!this.roots.length) this.roots = [{ kind: "message", text: `Nothing matches "${this.query}". Try an in-game name (punk jeans) or part of a mesh path (s1_055).` }];
+    if (noItems) this.roots.unshift({ kind: "message", text: `No items: the game's item list could not be read (${noItems}). Meshes are searched by path.` });
+    else if (!this.roots.length) this.roots = [{ kind: "message", text: `Nothing matches "${this.query}". Try an in-game name (punk jeans) or part of a mesh path (s1_055).` }];
     this.changed.fire();
   }
 

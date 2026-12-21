@@ -597,10 +597,14 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
     vscode.commands.registerCommand("edgemat.find", async () => {
       const q = await vscode.window.showInputBox({ title: "Search", prompt: "A garment's in-game name, such as punk jeans or Sunny Ammo, or part of a mesh path, such as s1_055. A filter in force stays on." });
       if (!q?.trim()) return;
-      await vscode.window.withProgress({ location: { viewId: "edgemat.find" }, title: "Searching" }, () => find.search(q));
-      findTree.message = find.summary || undefined;
-      findTree.description = find.header();
-      void vscode.commands.executeCommand("setContext", "edgemat.findActive", true);
+      // Whatever the search finds, or fails to, it is in force: its words in the header, with Clear the Search.
+      try {
+        await vscode.window.withProgress({ location: { viewId: "edgemat.find" }, title: "Searching" }, () => find.search(q));
+      } finally {
+        findTree.message = find.summary || undefined;
+        findTree.description = find.header();
+        void vscode.commands.executeCommand("setContext", "edgemat.findActive", true);
+      }
     }),
     ...filterCommands("find", "Find", "line the search found", "an item's name, its record id, or part of a mesh path", find, findTree),
     ...filterCommands("desk", "the Desk", "line", "part of a mesh's or setup's path, or a name you gave a line", deskView, deskTree),

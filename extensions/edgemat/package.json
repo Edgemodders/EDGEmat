@@ -125,11 +125,6 @@
         "view": "edgemat.library",
         "contents": "Game Materials could not be built.\n[Show Log](command:edgemat.showLog)\n[Try Again](command:edgemat.rebuildLibrary)",
         "when": "edgemat.state == error"
-      },
-      {
-        "view": "edgemat.library",
-        "contents": "The filter hides every surface and microblend in Game Materials.\n[Clear the Filter](command:edgemat.clearSearch)",
-        "when": "edgemat.state == ready && edgemat.filtered"
       }
     ],
     "customEditors": [
