@@ -6,6 +6,7 @@
 import * as fs from "node:fs";
 import * as vscode from "vscode";
 import { deskLabel, deskPartFolder, deskProjectName, filterMatches, filterWords, isFilePath, itemMaterials, itemsWearing, loadItems, meshChanged, meshMaterials, onDisk, propRecord, searchItems, type BridgeClient, type Desk, type DeskEntry, type ItemEntry, type ItemLook, type MaterialTarget, type MaterialUse, type MeshLook, type WornBy } from "./core";
+import { Folding } from "./folding";
 import { gameUri, optionsQuery, SetupEditor } from "./setupEditor";
 import { appendPaths } from "./tips";
 
@@ -307,7 +308,28 @@ export class FindView implements vscode.TreeDataProvider<Node> {
     return looks.flatMap((l) => l.items).filter((w, i, all) => all.findIndex((x) => x.id === w.id && x.body === w.body) === i);
   }
 
+  /** Which lines the modder opened or closed, given back after a filter or a search hid them (folding.ts). */
+  readonly folding = new Folding<Node>((n) => FindView.keyOf(n));
+
+  /** A line's key, the same while it is hidden: what it is, not where the tree put it. */
+  static keyOf(n: Node): string | undefined {
+    switch (n.kind) {
+      case "group": return `group:${n.label.split(" (")[0]}`;
+      case "item": return `item:${n.item.id}`;
+      case "look": return `look:${n.item.id}:${n.look.body}:${n.look.app}:${n.look.appAppearance}`;
+      case "meshFile": return `meshFile:${n.entry?.id ?? n.root ?? ""}:${n.path}`.toLowerCase();
+      case "mesh": return `mesh:${n.desk ?? n.root ?? ""}:${n.label}:${n.mesh.mesh}:${n.mesh.appearance}`.toLowerCase();
+      default: return undefined;
+    }
+  }
+
   getTreeItem(node: Node): vscode.TreeItem {
+    const item = this.lineOf(node);
+    // A line just put on the Desk opens as asked (`open`); any other keeps what the modder did with it.
+    return "open" in node && node.open ? item : this.folding.apply(node, item);
+  }
+
+  private lineOf(node: Node): vscode.TreeItem {
     const None = vscode.TreeItemCollapsibleState.None, Closed = vscode.TreeItemCollapsibleState.Collapsed;
     switch (node.kind) {
       case "group": {

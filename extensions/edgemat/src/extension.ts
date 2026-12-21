@@ -478,14 +478,17 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
   const library = () => view.current ?? loadLibrary(cacheDir);
   const find = new FindView(bridgeNow, () => cacheDir, log);
   const findTree = vscode.window.createTreeView("edgemat.find", { treeDataProvider: find, showCollapseAll: true });
+  context.subscriptions.push(...find.folding.watch(findTree), ...view.folding.watch(tree as vscode.TreeView<never>));
   const desk = new Desk(cacheDir);
   fs.mkdirSync(desk.dir, { recursive: true });
   desk.sweep(); // folders Windows held when they were removed from the Desk
   const heldNote = () => void vscode.window.showInformationMessage("EDGEmat: removed from the Desk. Some of its files are still open (a setup tab or a 3D view of them), so Windows kept them for now; EDGEmat deletes them when it next starts.");
   const deskView = new DeskView(desk, bridgeNow, () => cacheDir, log);
   const deskTree = vscode.window.createTreeView("edgemat.desk", { treeDataProvider: deskView, showCollapseAll: true });
+  context.subscriptions.push(...deskView.folding.watch(deskTree));
   const projectView = new ProjectView(context);
   const projectTree = vscode.window.createTreeView("edgemat.project", { treeDataProvider: projectView, showCollapseAll: true });
+  context.subscriptions.push(...projectView.folding.watch(projectTree));
   context.subscriptions.push(
     projectTree,
     vscode.commands.registerCommand("edgemat.refreshProject", () => projectView.refresh()),

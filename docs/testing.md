@@ -68,7 +68,7 @@ Last updated 2026-10-26.
 | [Cover check](#cover-check) | From `npm run cover-check` | #28, before 0.4.0 | 2026-12-16 | **Passed** (Claude, outside the game, all 3 steps). The Avenger's look: CC3 |
 | [New color check](#new-color-check) | From `npm run new-color-check` | New colors (M6), after 0.4.0 (branch `next`) | 2026-12-20 | **Passed** (Claude, outside the game, all 6 steps). In the game: "New colors in the game" |
 | [EDGEmat on Linux](#edgemat-on-linux) | By hand, on the Linux laptop | #27, after 0.4.0 (branch `next`), with EDGEkit #11 | | **Not run** (needs REDbridge's Linux artifact and a `linux-x64` VSIX from a build-only run on `next`; L1 to L6 the owner's) |
-| [Search and Filter](#search-and-filter) | By hand, Ctrl+F5 | The EDGE tools' rule for side bar views (2026-12-20), after 0.5.0 | 2026-12-21 | **Passed** (EDGEweb by script: SF1 to SF3 and SF6 to SF8 on 065a895, SF4, SF5 as reworded and SF3's message on f64fbe2) |
+| [Search and Filter](#search-and-filter) | By hand, Ctrl+F5 | The EDGE tools' rule for side bar views (2026-12-20), after 0.5.0 | 2026-12-21 | **Partly run**: SF1 to SF8 passed (EDGEweb by script, on 065a895 and f64fbe2); SF9, a folder keeping its state through a filter (added 2026-12-21 from EDGEfx's finding, built the same day), for EDGEweb's script |
 | [Looks check](#looks-check) | From `npm run looks-check` | The Looks editor (M4), branch `looks`, after 0.5.0 | 2026-12-20 | **Passed** (Claude, outside the game, all 10 steps) |
 | [The Looks editor](#the-looks-editor) | By hand, Ctrl+F5, with REDcode main | The Looks editor (M4), branch `looks`, after 0.5.0 | 2026-12-21 | **Passed** (EDGEweb by script, beside REDcode main: every step over three runs, LK1 whole on main 9b5efca after the merge; the looks of LK6 and LK7 also put to the owner) |
 | [Looks in the game](#looks-in-the-game) | In the game, with REDnode | The Looks editor: added looks, a look's own materials, hidden parts | | **Not run** (LG3 the owner's look) |
@@ -1374,6 +1374,7 @@ Added 2026-12-20 (the owner's rule for every EDGE tool's side bar views, EDGEweb
 | SF6 | Put two meshes on the **Desk** (Find's **+**). The Desk's funnel › part of one mesh's file name | Only that line shows, with its looks. The header reads **Filter: "..."** |
 | SF7 | The Desk's funnel › `nothing_like_this` | One line: the filter hides all the Desk's lines; the Desk's welcome text does not show. **Clear the Filter** brings every line back |
 | SF8 | With a filter on the Desk that hides it, put another mesh on the Desk from Find | A message: it is on the Desk, hidden by the filter, with **Clear the Filter**. Pressing it shows the line |
+| SF9 | Added 2026-12-21 (EDGEfx's finding). On the Desk, open one mesh line and one of its looks, and fold another mesh line. Filter with a word that hides them, then **Clear the Filter**. The same in **Project** with a group folded, in **Game Materials** with a category open, and in **Find** after a search, with an item open | Each line comes back as it was: the open ones open, the folded ones folded. Before, a line a filter had hid came back with VS Code's default (folded, or open for Project's groups) |
 
 | Run | Result |
 |---|---|

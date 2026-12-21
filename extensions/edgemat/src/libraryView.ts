@@ -3,6 +3,7 @@
 
 import * as vscode from "vscode";
 import { byCategory, searchMicroblends, searchTemplates, thumbnailFile, type Library, type Microblend, type Template } from "./core";
+import { Folding } from "./folding";
 import { appendPaths } from "./tips";
 
 type Node =
@@ -82,7 +83,14 @@ export class LibraryView implements vscode.TreeDataProvider<Node> {
     }
   }
 
+  /** Which groups the modder opened or closed without a filter, given back after one (folding.ts). */
+  readonly folding = new Folding<Node>((n) => (this.filter ? undefined : n.kind === "surfaces" ? "surfaces" : n.kind === "category" ? `category:${n.name}` : n.kind === "microblends" ? "microblends" : undefined));
+
   getTreeItem(node: Node): vscode.TreeItem {
+    return this.folding.apply(node, this.lineOf(node));
+  }
+
+  private lineOf(node: Node): vscode.TreeItem {
     const open = this.filter ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed;
     // VS Code keeps a group's folded or open state while its id stays the same, so under a filter each group
     // gets an id of that filter's: they open on what it found, and clearing it brings back the modder's folding.

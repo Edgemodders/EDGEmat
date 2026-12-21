@@ -5,6 +5,7 @@
 
 import * as path from "node:path";
 import * as vscode from "vscode";
+import { Folding } from "./folding";
 import { filterMatches, filterWords, projectAt, projectMaterialFiles, ProjectFileKinds, type ProjectFile, type ProjectFileKind } from "./core";
 
 /** The part of REDcode's API (version 1, docs/api.md there) the view reads. */
@@ -109,7 +110,14 @@ export class ProjectView implements vscode.TreeDataProvider<Node> {
     return ProjectFileKinds.map((k) => ({ kind: "group" as const, group: k.kind, files: shown.filter((f) => f.kind === k.kind), ...(words.length ? { of: files.filter((f) => f.kind === k.kind).length } : {}) })).filter((g) => g.files.length);
   }
 
+  /** Which groups the modder folded, given back after a filter hid them (folding.ts). */
+  readonly folding = new Folding<Node>((n) => ("kind" in n && n.kind === "group" ? `group:${n.group}` : undefined));
+
   getTreeItem(n: Node): vscode.TreeItem {
+    return this.folding.apply(n, this.lineOf(n));
+  }
+
+  private lineOf(n: Node): vscode.TreeItem {
     if ("kind" in n && n.kind === "message") {
       const item = new vscode.TreeItem(n.text, vscode.TreeItemCollapsibleState.None);
       item.iconPath = new vscode.ThemeIcon("filter");

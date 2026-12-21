@@ -1,0 +1,30 @@
+// Which lines of a side bar view are open, kept by the view itself. VS Code forgets a line's open or closed
+// state once a Filter or a search has hidden it, so after Clear the Filter an open folder came back folded
+// (EDGEfx's finding, efccda6; EDGEweb's run of 2026-12-21). Each view records the opens and closes it is told
+// of, by a key that stays the same while the line is hidden, and gives a line its state back when it shows again.
+
+import * as vscode from "vscode";
+
+export class Folding<T> {
+  private readonly open = new Map<string, boolean>();
+
+  constructor(private readonly keyOf: (node: T) => string | undefined) {}
+
+  /** Follows a tree's opens and closes. */
+  watch(view: vscode.TreeView<T>): vscode.Disposable[] {
+    const set = (node: T, open: boolean) => {
+      const k = this.keyOf(node);
+      if (k) this.open.set(k, open);
+    };
+    return [view.onDidExpandElement((e) => set(e.element, true)), view.onDidCollapseElement((e) => set(e.element, false))];
+  }
+
+  /** A folder line's item with the state it last had, when the modder opened or closed it; else as it is. */
+  apply(node: T, item: vscode.TreeItem): vscode.TreeItem {
+    if (item.collapsibleState === undefined || item.collapsibleState === vscode.TreeItemCollapsibleState.None) return item;
+    const k = this.keyOf(node);
+    const open = k ? this.open.get(k) : undefined;
+    if (open !== undefined) item.collapsibleState = open ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed;
+    return item;
+  }
+}
