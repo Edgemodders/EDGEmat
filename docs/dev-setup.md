@@ -127,6 +127,8 @@ From 0.3.0, the first preview (0.2.0 was never released). `.github/workflows/rel
    | Change | EDGEweb pages |
    |---|---|
    | Linux, first stage (#27; only if the next release ships a Linux build, the owner's word) | `install.md`, `troubleshooting.md` |
+   | Search and Filter: Find's button is **Search...**; **Filter...** on the Desk, Project, Game Materials and Find; the header and **Clear the Filter** / **Clear the Search**; Search without the item list | `find.md`, `desk.md` (the Desk and the Project view), `game-materials.md`, `settings.md` (the commands) |
+   | Connect an Assistant's hint names VS Code's own chat, and only when it is on | `assistants.md` ("Connect Claude Code", step 1's hint) |
    | Pictures wanted since 0.5.0: **New Color...** beside the swatches (`setup-editor.md`), the **Compose a Material** list and its result in 3D (`desk.md`) | the owner's or EDGEweb's screenshot run |
    | Screenshots out of date since 0.4.0's wiki (EDGEweb's report): `edgemat/index-overview.png` and `install-first-start.png` (no Project view), `assistants-connect.png` (Reveal the server file), `view-in-3d-sneakers.png` and `view-in-3d-jacket.png` (no shine or bumps; also on `platform.html`) | the owner's or EDGEweb's screenshot run |
 
