@@ -16,7 +16,7 @@ import { importMaskSet } from "./importImage";
 import type { Library, Progress } from "./library";
 import { composeMaterial } from "./compose";
 import { DefaultMicroblend } from "./edit";
-import { lookDistance, lookOf, matchPicture, type DetailLook, type MatchRegion, type MatchRequest, type MatchResult } from "./match";
+import { lookDistance, lookOf, matchPicture, ReliefSeen, type DetailLook, type MatchRegion, type MatchRequest, type MatchResult } from "./match";
 import { loadMicroblends, readMicroblend } from "./microblend";
 import { imageAsPng } from "./material";
 import { colorOrNew } from "./newColor";
@@ -165,7 +165,9 @@ export async function buildFromPicture(bridge: BridgeClient, lib: Library, dir: 
   for (const { region } of far) {
     const r = match.regions[region - 1];
     let bestDistance = best.difference!.regions[region - 1].distance;
-    for (const alt of r.candidates.filter((c) => c.surface !== surfaceOf(region)).slice(0, tries - 1)) {
+    // The bake compared is color only, so it cannot tell that a candidate brings raised shapes: none that has more than the first's.
+    const reliefNow = r.candidates.find((c) => c.surface === surfaceOf(region))?.relief ?? 0;
+    for (const alt of r.candidates.filter((c) => c.surface !== surfaceOf(region) && c.relief <= Math.max(ReliefSeen, reliefNow)).slice(0, tries - 1)) {
       progress(`Region ${region}: trying ${alt.title}`);
       const attempt = await buildOnce(bridge, lib, dir, archive, { ...req, choices: [...[...chosen.values()].filter((c) => c.region !== region), { region, surface: alt.surface }] }, folder, () => undefined, match, map);
       last = attempt;

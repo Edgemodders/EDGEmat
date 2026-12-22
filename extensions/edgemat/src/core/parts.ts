@@ -317,12 +317,15 @@ export async function useSurface(bridge: BridgeClient, lib: Library, archive: st
 
 /**
  * How many metres a part spans across its UV square: the square root of its surface area over its UV
- * area, from WolvenKit's export of the mesh (the part's submeshes, by the first appearance's material names).
+ * area, from WolvenKit's export of the mesh (the part's submeshes, by the material names of the first
+ * appearance that wears it: a part can be worn by a later one only, as each of the game dumpster's paints is).
  */
 async function partSize(bridge: BridgeClient, archive: string, mesh: string, material: string): Promise<number | undefined> {
   const root = (await readJson(bridge, archive, mesh)).json.Data.RootChunk;
-  const app = (root.appearances ?? []).map((a: Json) => a.Data ?? a)[0];
-  const chunkMaterials: string[] = (app?.chunkMaterials ?? []).map((n: Json) => String(jsonValue(n)));
+  const chunkMaterials: string[] | undefined = (root.appearances ?? [])
+    .map((a: Json) => ((a.Data ?? a).chunkMaterials ?? []).map((n: Json) => String(jsonValue(n))))
+    .find((names: string[]) => names.some((n) => n.toLowerCase() === material.toLowerCase()));
+  if (!chunkMaterials) return undefined;
   const scratch = path.join(path.dirname(archive), "raw", "edgemat", "parts", "export");
   const src = onDisk(archive, mesh);
   if (!fs.existsSync(src)) return undefined;

@@ -5,7 +5,8 @@
 // entry, one layer per region. 2. Its bake is close to the picture (mean OKLab distance under 0.1 overall).
 // 3. The setup opens in the setup editor's reader with the mask set and as many layers as regions, each
 // showing. 4. The comparison picture (the picture beside the bake) is written. 5. A choice for region 1 is
-// kept. 6. With three tries, no region comes out farther than with the best alone, and the files are the kept build's. Run `npm run build` first. Steps: docs/testing.md, "Build check".
+// kept. 6. With three tries, no region comes out farther than with the best alone, and the files are the kept build's.
+// 7. A picture that repeats is scattered by microblends. 8. No raised shapes the picture lacks; the part's size is read. Run `npm run build` first. Steps: docs/testing.md, "Build check".
 //
 //   node scripts/build-check.mjs [--keep]
 //   node scripts/build-check.mjs --picture <file> [--words <w>]   builds that picture onto the dumpster's body and prints the answer
@@ -121,6 +122,12 @@ try {
   console.log(`     tile: ${r4.layerList.map((l) => `${path.win32.basename(l.surface, ".mltemplate")} ${Math.round(l.share * 100)}%${l.microblend ? ` by ${path.win32.basename(l.microblend, ".xbm")}` : ""}`).join(" · ")}`);
   check(mbs.length === r4.layerList.length - 1 && mbs.every((m) => m && !/default/i.test(m)) && opened4.info.layers.length === r4.layerList.length && opened4.setup.layers.slice(1).every((l, i) => l.microblend.toLowerCase() === mbs[i].toLowerCase()) && !r4.difference,
     `7. a picture that repeats: ${r4.layerList.length} layers, each above the base scattered by a microblend; not compared with the picture`);
+  // 8. Relief and size (seen in the game, 2026-12-22): on painted metal no layer takes a surface with raised
+  // shapes the picture does not have (studs), and the part's size is read though only a later look wears it.
+  const r5 = await core.buildFromPicture(bridge, lib, dir, archive, { file: picture, words: "metal painted", mesh, part: body, onPart: true, tries: 3 }, undefined, () => undefined);
+  const reliefs = r5.layerList.map((l) => r5.match.regions[l.region - 1].candidates.find((c) => c.surface.toLowerCase() === l.surface.replace(/\\edgemat\\([^\\]+)$/i, "\\$1").toLowerCase()));
+  check(reliefs.every((c) => c && c.relief < 0.06) && !r5.layerList.some((l) => /stud|corrugated/.test(l.surface)) && r5.notes.some((n) => /the part spans about/.test(n)),
+    `8. metal painted: ${reliefs.map((c) => `${c?.title} (relief ${c?.relief})`).join(", ")}; ${r5.difference?.overall} from the picture; ${r5.notes.find((n) => /^Tiling|Tiling \d/.test(n))}`);
 } catch (e) {
   check(false, e instanceof Error ? e.stack ?? e.message : String(e));
 } finally {
