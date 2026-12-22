@@ -69,6 +69,7 @@ Last updated 2026-10-26.
 | [New color check](#new-color-check) | From `npm run new-color-check` | New colors (M6), after 0.4.0 (branch `next`) | 2026-12-20 | **Passed** (Claude, outside the game, all 6 steps). In the game: "New colors in the game" |
 | [EDGEmat on Linux](#edgemat-on-linux) | By hand, on the Linux laptop | #27, after 0.4.0 (branch `next`), with EDGEkit #11 | | **Not run** (needs REDbridge's Linux artifact and a `linux-x64` VSIX from a build-only run on `next`; L1 to L6 the owner's) |
 | [Match check](#match-check) | From `npm run match-check` | Match a picture, T1 (after 0.5.0) | 2026-12-22 | **Passed** (Claude, all 18 checks; also tried on a Tripo texture) |
+| [Color check](#color-check) | `scripts/color-check.mjs --project`, then in the game's Shadow Box | The swatch question (Match a picture), after 0.5.0 | | **Built, not run in the game** (project `EDGEmat_ColorCheck` packed; installing it waits on the owner's yes) |
 | [Match a Picture](#match-a-picture) | By hand, Ctrl+F5, the game folder set | Match a picture, T1 (after 0.5.0) | | **Not run** (MP1 to MP6 for EDGEweb's script; MP7 a look for the owner). Built 2026-12-22 |
 | [Actions on a part in the 3D view](#actions-on-a-part-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main (07a504b or later) | REDcode #57 for EDGEmat, after 0.5.0 | | **Not run** (AP1 to AP7 for EDGEweb's script). Built 2026-12-21; typecheck and unit tests pass |
 | [Search and Filter](#search-and-filter) | By hand, Ctrl+F5 | The EDGE tools' rule for side bar views (2026-12-20), after 0.5.0 | 2026-12-21 | **Partly run**: SF1 to SF8 passed (EDGEweb by script, on 065a895 and f64fbe2); SF9, a folder keeping its state through a filter (added 2026-12-21 from EDGEfx's finding, built the same day), for EDGEweb's script |
@@ -1395,6 +1396,28 @@ Added 2026-12-22 (design, "Match a picture", T1 Suggest). `npm run build`, then 
 | Run | Result |
 |---|---|
 | 2026-12-22, Claude, dev PC | **Passed**, all 18 checks; each surface first in its own list. Found on the way and fixed: a surface's threads and painted-in shading split it into regions (the picture is smoothed first, and regions closer than 0.06 stay one); detail was measured in absolute lightness, so a darker color looked smoother (now over the lightness); one scale only (now 256, 128 and 64 pixels a tile, the closest counts); the word `metal` also matched a fabric called "nylon metallic" (a category word now keeps to its category). Also tried on a Tripo texture (EDGEfab's neon vending box, its largest part, 2048 pixels): 28% black padding left out, two regions (dark navy 74%, lighter blue 26%); with `metal painted`, painted cast iron and painted metal floor in a cool dark grey first. Look is rough on such a texture: its islands' painted shading counts as detail, so words matter most there |
+
+### Color check
+
+Added 2026-12-22 (the owner's go; design, "Match a picture"): how the game draws a layered surface's color preset. EDGEmat's swatches (and `mat_colors`' `near`) show a preset as a screen color; the bake draws it as preset × 2 × the surface texture's mean, in linear light. `npm run build`, then `node scripts/color-check.mjs --project "E:\Modding\Cyberpunk 2077\Projects\EDGEmat_ColorCheck"` makes the project and packs it: three copies of `engine\ink\util\advertisement_plane.mesh` (a 1 m square lying flat) at paths of their own.
+
+| Panel | Mesh | Material |
+|---|---|---|
+| A | `edgemat\tests\color\panel_a_bake.mesh` | Plain textured (metal_base), flat grey 135 of 255: the bake's prediction |
+| B | `edgemat\tests\color\panel_b_surface.mesh` | One layer: `plastic_pattern_bubble_01_30` (its color texture a flat grey, mean 0.5) in preset `7be2de_d42857` (0.241 grey), always rough, not metal, no bumps |
+| C | `edgemat\tests\color\panel_c_swatch.mesh` | Plain textured, flat grey 62 of 255: the swatch's prediction |
+
+All three rough and not metal, so only the color differs. In the game, through REDnode's Shadow Box (same lamp, same view, same tone mapping), with the owner's yes to install the archive:
+
+| # | Do | Expect |
+|---|---|---|
+| CK1 | Shadow Box `show` with the three meshes, A at x −1.2, B at 0, C at +1.2, and the archive in `files`; a view from above (about 60°) | Three grey squares on the floor |
+| CK2 | A picture (`game_image`); the mean grey of the middle of each square | **Look:** does B match A (the bake) or C (the swatch)? Under one lamp the squares can be compared with each other, whatever the exposure |
+| CK3 | Turn the lamp (`light` around 90°, then 180°) and take a picture each time | The same answer each time |
+
+| Run | Result |
+|---|---|
+| 2026-12-22, Claude | Project made and packed (9 files): `packed\archive\pc\mod\EDGEmat_ColorCheck.archive`. Not run in the game yet |
 
 ### Match a Picture
 
