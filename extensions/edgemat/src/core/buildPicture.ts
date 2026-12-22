@@ -48,6 +48,11 @@ export interface BuildRequest extends MatchRequest {
   newColors?: boolean;
   /** How many times each surface repeats across the part's UV square. Default: from the part's size. */
   tile?: number;
+  /**
+   * Surfaces to try per region, 1 to 4 (default 1: the best only). Above 1, a region that comes out far from
+   * the picture tries its next candidates and keeps the closest; each try writes and bakes again (seconds each).
+   */
+  tries?: number;
 }
 
 export interface BuiltLayer {
@@ -130,10 +135,50 @@ async function scaled(bridge: BridgeClient, file: string, w: number, h: number):
  */
 export async function buildFromPicture(bridge: BridgeClient, lib: Library, dir: string, archive: string, req: BuildRequest, folder = partFolder(req.mesh), progress: Progress = () => undefined): Promise<BuildResult> {
   if (!req.onPart && !req.appearance?.trim()) throw new Error("EDGEmat: name the new appearance, or pass onPart to change the part itself.");
-  const notes: string[] = [];
   const match = await matchPicture(bridge, lib, dir, { ...req, labels: true, pictures: false }, progress);
   const map = match.labelMap!;
   delete match.labelMap;
+  let best = await buildOnce(bridge, lib, dir, archive, req, folder, progress, match, map);
+  const tries = Math.max(1, Math.min(4, Math.round(req.tries ?? 1)));
+  if (tries === 1 || !best.difference || match.regions.length < 1) return best;
+
+  // The search: each region that came out far from the picture (and that the caller did not choose) tries its
+  // next candidates, one at a time, the rest as they are; a candidate stays when its region comes out closer.
+  const chosen = new Map<number, RegionChoice>((req.choices ?? []).map((c) => [c.region, c]));
+  const fixed = new Set(chosen.keys());
+  const surfaceOf = (region: number) => chosen.get(region)?.surface ?? match.regions[region - 1].candidates[0].surface;
+  const tried: string[] = [];
+  let last = best;
+  const far = best.difference.regions.filter((r) => r.distance > FarRegion && !fixed.has(r.region)).sort((a, b) => b.distance - a.distance);
+  for (const { region } of far) {
+    const r = match.regions[region - 1];
+    let bestDistance = best.difference!.regions[region - 1].distance;
+    for (const alt of r.candidates.filter((c) => c.surface !== surfaceOf(region)).slice(0, tries - 1)) {
+      progress(`Region ${region}: trying ${alt.title}`);
+      const attempt = await buildOnce(bridge, lib, dir, archive, { ...req, choices: [...[...chosen.values()].filter((c) => c.region !== region), { region, surface: alt.surface }] }, folder, () => undefined, match, map);
+      last = attempt;
+      const d = attempt.difference?.regions[region - 1]?.distance;
+      tried.push(`region ${region}: ${alt.title} ${d ?? "?"}`);
+      if (d !== undefined && d < bestDistance) {
+        bestDistance = d;
+        best = attempt;
+        chosen.set(region, { region, surface: alt.surface });
+      }
+    }
+  }
+  // The files on disk are the last attempt's: write the best again when it was not the last.
+  if (last !== best) best = await buildOnce(bridge, lib, dir, archive, { ...req, choices: [...chosen.values()] }, folder, () => undefined, match, map);
+  if (tried.length) best.notes.push(`Tried other surfaces where a region came out far from the picture (over ${FarRegion}): ${tried.join("; ")}.`);
+  progress("Done");
+  return best;
+}
+
+/** A region this far from the picture (mean OKLab distance) tries other candidates when `tries` allows (**unverified** threshold). */
+const FarRegion = 0.06;
+
+/** One build: each region's surface, the masks, the material, and its bake against the picture. */
+async function buildOnce(bridge: BridgeClient, lib: Library, dir: string, archive: string, req: BuildRequest, folder: string, progress: Progress, match: MatchResult, map: { width: number; height: number; labels: Int16Array }): Promise<BuildResult> {
+  const notes: string[] = [];
   const regions: MatchRegion[] = match.regions;
 
   // Each region's surface: the caller's choice, else the best candidate.

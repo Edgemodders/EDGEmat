@@ -5,7 +5,7 @@
 // entry, one layer per region. 2. Its bake is close to the picture (mean OKLab distance under 0.1 overall).
 // 3. The setup opens in the setup editor's reader with the mask set and as many layers as regions, each
 // showing. 4. The comparison picture (the picture beside the bake) is written. 5. A choice for region 1 is
-// kept. Run `npm run build` first. Steps: docs/testing.md, "Build check".
+// kept. 6. With three tries, no region comes out farther than with the best alone, and the files are the kept build's. Run `npm run build` first. Steps: docs/testing.md, "Build check".
 //
 //   node scripts/build-check.mjs [--keep]
 //   node scripts/build-check.mjs --picture <file> [--words <w>]   builds that picture onto the dumpster's body and prints the answer
@@ -103,6 +103,17 @@ try {
     check(r2.layerList[0].surface.replace(/\\edgemat\\([^\\]+)$/i, "\\$1").toLowerCase() === other.surface.toLowerCase() && layer0.toLowerCase().includes(path.win32.basename(other.surface, ".mltemplate").toLowerCase()),
       `5. region 1 on the second choice, ${other.title}: layer 0 reads ${layer0}`);
   } else check(false, "5. region 1 has no second candidate");
+  // 6. The search: with three tries a region far from the picture tries its next candidates; none comes out
+  // farther than with the best alone, and the files on disk are the kept build's.
+  const r3 = await core.buildFromPicture(bridge, lib, dir, archive, { file: picture, mesh, part: body, onPart: true, tries: 3 }, undefined, () => undefined);
+  const before = r.difference?.regions ?? [], after = r3.difference?.regions ?? [];
+  const noWorse = after.every((a, i) => a.distance <= (before[i]?.distance ?? Infinity) + 0.002);
+  const onDisk = (await core.readSetup(bridge, { file: core.onDisk(archive, r3.setup) })).layers.map((l) => path.win32.basename(l.material, ".mltemplate").toLowerCase());
+  const kept = r3.layerList.map((l) => path.win32.basename(l.surface, ".mltemplate").toLowerCase());
+  const tried = r3.notes.find((n) => n.startsWith("Tried other surfaces"));
+  console.log(`     ${tried ?? "no region over 0.06: nothing tried"}`);
+  check(noWorse && JSON.stringify(onDisk) === JSON.stringify(kept),
+    `6. three tries: ${after.map((a) => `region ${a.region} ${a.distance}`).join(", ")} (with the best alone ${before.map((b) => b.distance).join(", ")}); the setup on disk is the kept build's`);
 } catch (e) {
   check(false, e instanceof Error ? e.stack ?? e.message : String(e));
 } finally {

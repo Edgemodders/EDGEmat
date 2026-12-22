@@ -353,7 +353,7 @@ export function registerPartCommands(host: PartHost): vscode.Disposable[] {
     if (words === undefined) return;
     try {
       const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `EDGEmat: Match a Picture on ${part.material}` }, (progress) =>
-        buildFromPicture(bridge, lib, host.cacheDir(), part.archive, { file: picture!, words: words.trim() || undefined, mesh: part.mesh, part: part.material, onPart: true }, part.onDesk ? deskPartFolder(part.mesh) : undefined, (message, done, total) => progress.report({ message: total ? `${message} (${done} of ${total}; the first time only)` : message })),
+        buildFromPicture(bridge, lib, host.cacheDir(), part.archive, { file: picture!, words: words.trim() || undefined, mesh: part.mesh, part: part.material, onPart: true, tries: 3 }, part.onDesk ? deskPartFolder(part.mesh) : undefined, (message, done, total) => progress.report({ message: total ? `${message} (${done} of ${total}; the first time only)` : message })),
       );
       for (const n of r.notes) host.log(`  ${n}`);
       for (const l of r.layerList) host.log(`  layer ${l.index}: region ${l.region} (${Math.round(l.share * 100)}%), ${path.win32.basename(l.surface, ".mltemplate")} ${l.color ?? ""}${l.newColor ? " (a new color)" : ""}`);
