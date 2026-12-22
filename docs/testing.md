@@ -69,7 +69,7 @@ Last updated 2026-10-26.
 | [New color check](#new-color-check) | From `npm run new-color-check` | New colors (M6), after 0.4.0 (branch `next`) | 2026-12-20 | **Passed** (Claude, outside the game, all 6 steps). In the game: "New colors in the game" |
 | [EDGEmat on Linux](#edgemat-on-linux) | By hand, on the Linux laptop | #27, after 0.4.0 (branch `next`), with EDGEkit #11 | | **Not run** (needs REDbridge's Linux artifact and a `linux-x64` VSIX from a build-only run on `next`; L1 to L6 the owner's) |
 | [Match check](#match-check) | From `npm run match-check` | Match a picture, T1 (after 0.5.0) | 2026-12-22 | **Passed** (Claude, all 18 checks; also tried on a Tripo texture) |
-| [Color check](#color-check) | `scripts/color-check.mjs --project`, then in the game's Shadow Box | The swatch question (Match a picture), after 0.5.0 | | **Built, not run in the game** (project `EDGEmat_ColorCheck` packed; installing it waits on the owner's yes) |
+| [Color check](#color-check) | `scripts/color-check.mjs --project`, then in the game's Shadow Box | The swatch question (Match a picture), after 0.5.0 | 2026-12-22 | **Passed** (Claude in the owner's game, Shadow Box: under an overhead lamp A 212, B 214, C 121: the bake's color math is right, the swatches show presets too dark) |
 | [Match a Picture](#match-a-picture) | By hand, Ctrl+F5, the game folder set | Match a picture, T1 (after 0.5.0) | | **Not run** (MP1 to MP6 for EDGEweb's script; MP7 a look for the owner). Built 2026-12-22 |
 | [Actions on a part in the 3D view](#actions-on-a-part-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main (07a504b or later) | REDcode #57 for EDGEmat, after 0.5.0 | | **Not run** (AP1 to AP7 for EDGEweb's script). Built 2026-12-21; typecheck and unit tests pass |
 | [Search and Filter](#search-and-filter) | By hand, Ctrl+F5 | The EDGE tools' rule for side bar views (2026-12-20), after 0.5.0 | 2026-12-21 | **Partly run**: SF1 to SF8 passed (EDGEweb by script, on 065a895 and f64fbe2); SF9, a folder keeping its state through a filter (added 2026-12-21 from EDGEfx's finding, built the same day), for EDGEweb's script |
@@ -1417,7 +1417,7 @@ All three rough and not metal, so only the color differs. In the game, through R
 
 | Run | Result |
 |---|---|
-| 2026-12-22, Claude | Project made and packed (9 files): `packed\archive\pc\mod\EDGEmat_ColorCheck.archive`. Not run in the game yet |
+| 2026-12-22, Claude, in the owner's game (Shadow Box through REDnode, each call allowed in the game; the archive installed by the box's `files`) | **Passed: the bake is right, the swatches are not.** Mean grey of each square's middle in `game_image` pictures (SDR from HDR, approximate). Lamp from the side (around 65°, above 45°): A 187, B 218, C 107 (A at the edge of the lamp's pool). Lamp overhead (above 88°): **A 212, B 214, C 121**. Which square was C was checked by taking it out of the box. So a preset is drawn as preset × 2 × the surface texture's mean, in linear light, and a swatch showing the preset as a screen color shows it far too dark (here 62 for what the game draws as 135). The archive `EDGEmat_ColorCheck.archive` stays installed in the game until removed |
 
 ### Match a Picture
 
