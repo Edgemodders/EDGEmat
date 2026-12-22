@@ -8,7 +8,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
-import { AnyMask, backToGame, backToModel, composeMaterial, deskPartFolder, describeSurface, dropPartFiles, gameMaterials, materialFit, onDisk, parseColor, searchGameMaterials, useGameMaterial, useSurface, type BridgeClient, type ComposeLayer, type Desk, type GameMaterialList, type Library, type PartResult, type Template } from "./core";
+import { AnyMask, backToGame, backToModel, buildFromPicture, composeMaterial, deskPartFolder, describeSurface, dropPartFiles, gameMaterials, materialFit, onDisk, parseColor, searchGameMaterials, useGameMaterial, useSurface, type BridgeClient, type ComposeLayer, type Desk, type GameMaterialList, type Library, type PartResult, type Template } from "./core";
 import { FindView } from "./findView";
 
 export interface PartHost {
@@ -314,6 +314,63 @@ export function registerPartCommands(host: PartHost): vscode.Disposable[] {
     }
   }
 
+  /**
+   * Match a Picture... on a part (design, "Match a picture", T2): its layered material built from a picture of
+   * its texture: the part's own (a made prop's model texture) or one chosen. buildFromPicture; mat_match_build
+   * for assistants.
+   */
+  async function matchHere(node: unknown): Promise<void> {
+    const got = await ready(node);
+    if (!got) return;
+    const lib = host.library();
+    if (!lib) return void vscode.window.showInformationMessage("EDGEmat: Game Materials is still being built from your game. Try again in a moment.");
+    const { part, bridge } = got;
+    const wears = FindView.wearsOf(node)?.wears;
+    type Source = vscode.QuickPickItem & { go: "own" | "file" };
+    const sources: Source[] = [
+      ...(wears ? [{ label: "$(file-media) Its own texture", detail: file(wears), go: "own" as const }] : []),
+      { label: "$(folder-opened) Choose a picture...", detail: "A PNG, JPG, TGA or DDS laid out for this part's UVs (or a texture that tiles)", go: "file" },
+    ];
+    const source = sources.length === 1 ? sources[0] : await vscode.window.showQuickPick(sources, { title: `Match a Picture on ${part.material}: the picture` });
+    if (!source) return;
+    let picture: string | undefined;
+    if (source.go === "file") {
+      const uris = await vscode.window.showOpenDialog({ title: "Match a Picture: the texture to match", canSelectMany: false, filters: { Pictures: ["png", "jpg", "jpeg", "tga", "dds", "bmp", "tif", "tiff"] } });
+      picture = uris?.[0]?.fsPath;
+    } else if (wears) {
+      // The part's texture as a PNG: its project copy when there is one, else the game's.
+      picture = path.join(host.cacheDir(), "match", `own-${path.win32.basename(wears, ".xbm")}.png`);
+      fs.mkdirSync(path.dirname(picture), { recursive: true });
+      const own = onDisk(part.archive, wears);
+      if (fs.existsSync(own)) await bridge.fileToPng(own, picture);
+      else await bridge.toPng(wears, picture);
+    }
+    if (!picture) return;
+    const words = await vscode.window.showInputBox({
+      title: "Match a Picture: what is it made of? (optional)",
+      prompt: "Words for the material help the most, such as metal painted, leather or concrete. A category word (metal, fabric, plastic...) keeps to that category.",
+    });
+    if (words === undefined) return;
+    try {
+      const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `EDGEmat: Match a Picture on ${part.material}` }, (progress) =>
+        buildFromPicture(bridge, lib, host.cacheDir(), part.archive, { file: picture!, words: words.trim() || undefined, mesh: part.mesh, part: part.material, onPart: true }, part.onDesk ? deskPartFolder(part.mesh) : undefined, (message, done, total) => progress.report({ message: total ? `${message} (${done} of ${total}; the first time only)` : message })),
+      );
+      for (const n of r.notes) host.log(`  ${n}`);
+      for (const l of r.layerList) host.log(`  layer ${l.index}: region ${l.region} (${Math.round(l.share * 100)}%), ${path.win32.basename(l.surface, ".mltemplate")} ${l.color ?? ""}${l.newColor ? " (a new color)" : ""}`);
+      host.log(`${part.material} on ${file(part.mesh)}${part.onDesk ? " (on the Desk)" : ""}: built from ${picture}; wrote ${r.written.join(", ")}`);
+      if (part.onDesk && part.desk) host.desk.markPart(part.desk, r.materialEntry, true);
+      host.changed(part.archive, part.mesh, r.materialEntry, part.onDesk ? part.desk : undefined);
+      const said = r.layerList.map((l) => path.win32.basename(l.surface, ".mltemplate").replace(/_/g, " ")).join(" · ");
+      const close = r.difference ? (r.difference.overall < 0.04 ? "very close to the picture" : r.difference.overall < 0.08 ? "close to the picture" : "not close to the picture: try words for what it is made of") : "";
+      const actions = [...(r.compare ? ["Show the Comparison"] : []), ...(r.setup ? ["Open Setup"] : [])];
+      const pick = await vscode.window.showInformationMessage(`EDGEmat: ${part.material} now wears ${said}${close ? `, ${close}` : ""}.`, ...actions);
+      if (pick === "Show the Comparison" && r.compare) await vscode.commands.executeCommand("vscode.open", vscode.Uri.file(r.compare));
+      if (pick === "Open Setup") await vscode.commands.executeCommand("edgemat.openFoundSetup", r.setup, r.mask || undefined, undefined, part.onDesk ? undefined : part.archive, part.onDesk ? part.desk : undefined, part.mesh, part.look);
+    } catch (e) {
+      fail(e);
+    }
+  }
+
   /** A click on a material with no layers: there is no setup to open, so a menu of what can go on it, and where that is written. */
   async function plainPart(node: unknown): Promise<void> {
     if (FindView.plainOf(node)) await changePart(node);
@@ -334,6 +391,7 @@ export function registerPartCommands(host: PartHost): vscode.Disposable[] {
         { label: "$(symbol-color) Use a Game Surface...", detail: "In a color you pick. Then a click opens its setup.", command: "edgemat.useGameSurface" },
         { label: "$(library) Use a Game Material...", detail: "One of the game's own materials, as it is.", command: "edgemat.useGameMaterial" },
         { label: "$(layers) Compose a Material...", detail: "A base surface, then rust, dirt or wear over it.", command: "edgemat.composeMaterial" },
+        { label: "$(color-mode) Match a Picture...", detail: plain.wears ? "Game surfaces in layers that look like its own texture, or a picture." : "Game surfaces in layers that look like a picture of its texture.", command: "edgemat.matchPicturePart" },
       );
       if (plain.offModel) choices.push({ label: "$(discard) Back to the Model's Texture", detail: "As the prop was made.", command: "edgemat.backToModel" });
       if (plain.changed) choices.push({ label: "$(discard) Back to the Game's Material", detail: "As the game has it.", command: "edgemat.backToGame" });
@@ -360,6 +418,7 @@ export function registerPartCommands(host: PartHost): vscode.Disposable[] {
     vscode.commands.registerCommand("edgemat.useGameSurface", useGameSurface),
     vscode.commands.registerCommand("edgemat.useGameMaterial", useGameMaterialHere),
     vscode.commands.registerCommand("edgemat.composeMaterial", composeHere),
+    vscode.commands.registerCommand("edgemat.matchPicturePart", matchHere),
     vscode.commands.registerCommand("edgemat.backToModel", backToModelHere),
   ];
 }

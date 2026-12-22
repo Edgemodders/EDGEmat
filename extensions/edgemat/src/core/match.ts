@@ -50,7 +50,12 @@ export interface MatchRequest {
   metal?: number;
   /** Writes a picture of the regions and, per region, a strip: the region, then each surface in its color. */
   pictures?: boolean;
+  /** Also returns the region map (labelMap), for building masks (buildFromPicture). */
+  labels?: boolean;
 }
+
+/** Each pixel's region (the index in MatchResult.regions), -1 where the picture is not used; at most 512 a side. */
+export interface LabelMap { width: number; height: number; labels: Int16Array }
 
 export interface MatchColor { name: string; plain: string; hex: string; distance: number; rgb: Rgb }
 
@@ -96,6 +101,8 @@ export interface MatchResult {
   /** How many surfaces were scored. */
   surfaces: number;
   notes: string[];
+  /** With labels: the region map. */
+  labelMap?: LabelMap;
 }
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -359,22 +366,57 @@ const SplitApart = 0.06;
 
 /**
  * The picture's regions: k from 1 up to `most`, each more only while it lowers the spread by at least
- * 30%, leaves no region under 3%, and keeps every two centers SplitApart or more apart (**unverified**
+ * 15% and keeps every two centers SplitApart or more apart; regions under 3% fold into others (**unverified**
  * thresholds). `px` is the smoothed picture, so a texture's fine detail does not split it.
  */
+/**
+ * Folds clusters under 3% into their nearest neighbour (a seed on a few odd pixels, such as specks of
+ * another color), then settles the rest again. Returns the clusters left, renumbered.
+ */
+function pruneSmall(px: Float32Array, n: number, r: { centers: Float32Array; labels: Int32Array; sse: number }): { k: number; centers: Float32Array; labels: Int32Array; sse: number } {
+  const k = r.centers.length / 3;
+  const counts = new Array(k).fill(0);
+  for (let i = 0; i < n; i++) counts[r.labels[i]]++;
+  const keepIdx = counts.map((c, j) => (c >= n * 0.03 ? j : -1)).filter((j) => j >= 0);
+  if (!keepIdx.length) return { k, ...r };
+  let centers = Float32Array.from(keepIdx.flatMap((j) => [r.centers[j * 3], r.centers[j * 3 + 1], r.centers[j * 3 + 2]]));
+  const labels = new Int32Array(n);
+  let sse = 0;
+  // Two rounds: assign to the kept centers, move them, assign again.
+  for (let round = 0; round < 2; round++) {
+    sse = 0;
+    const sum = new Float64Array(keepIdx.length * 3), count = new Float64Array(keepIdx.length);
+    for (let i = 0; i < n; i++) {
+      let bj = 0, bd = Infinity;
+      for (let j = 0; j < keepIdx.length; j++) {
+        const d = (px[i * 3] - centers[j * 3]) ** 2 + (px[i * 3 + 1] - centers[j * 3 + 1]) ** 2 + (px[i * 3 + 2] - centers[j * 3 + 2]) ** 2;
+        if (d < bd) { bd = d; bj = j; }
+      }
+      labels[i] = bj; sse += bd; count[bj]++;
+      for (let c = 0; c < 3; c++) sum[bj * 3 + c] += px[i * 3 + c];
+    }
+    if (round === 0) centers = Float32Array.from({ length: keepIdx.length * 3 }, (_, q) => (count[Math.floor(q / 3)] ? sum[q] / count[Math.floor(q / 3)] : centers[q]));
+  }
+  return { k: keepIdx.length, centers, labels, sse };
+}
+
 function splitRegions(px: Float32Array, n: number, most: number): Split {
-  let chosen = kmeans(px, n, 1), k = 1;
-  for (let next = 2; next <= most; next++) {
-    const r = kmeans(px, n, next);
-    const counts = new Array(next).fill(0);
-    for (let i = 0; i < n; i++) counts[r.labels[i]]++;
+  let chosen = { k: 1, ...kmeans(px, n, 1) };
+  // A few more seeds than regions asked, since a seed can land on specks and be folded away.
+  for (let next = 2; next <= most + 3; next++) {
+    const r = pruneSmall(px, n, kmeans(px, n, next));
+    if (r.k <= chosen.k) continue;
+    if (r.k > most) break;
     let closest = Infinity;
-    for (let a = 0; a < next; a++) for (let b = a + 1; b < next; b++) {
+    for (let a = 0; a < r.k; a++) for (let b = a + 1; b < r.k; b++) {
       closest = Math.min(closest, Math.hypot(r.centers[a * 3] - r.centers[b * 3], r.centers[a * 3 + 1] - r.centers[b * 3 + 1], r.centers[a * 3 + 2] - r.centers[b * 3 + 2]));
     }
-    if (r.sse > chosen.sse * 0.7 || Math.min(...counts) < n * 0.03 || closest < SplitApart) break;
-    chosen = r; k = next;
+    // 15% less spread at least: rust speckled over paint blends into a run of colors once smoothed, so a
+    // stricter rule keeps a dumpster's paint and rust as one (build check, 2026-12-22); SplitApart guards shading.
+    if (r.sse > chosen.sse * 0.85 || closest < SplitApart) break;
+    chosen = r;
   }
+  const k = chosen.k;
   const counts = new Array(k).fill(0);
   for (let i = 0; i < n; i++) counts[chosen.labels[i]]++;
   const centers: Lab[] = [];
@@ -645,13 +687,22 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
   });
 
   const out: MatchResult = { picture: { file: req.file, width: full.width, height: full.height }, regions: result, surfaces: templates.length, notes };
+  if (req.labels) {
+    // For masks: each pixel's region from the picture smoothed one pixel only, so fine detail (rust speckled
+    // over paint) stays in the masks; the regions themselves were found on the picture smoothed more.
+    const order = new Map(regions.map((r, i) => [r.j, i]));
+    const fine = smoothLab(big, 1, (x, y) => isUsed(big, x, y));
+    const labels = new Int16Array(bn);
+    for (let i = 0; i < bn; i++) labels[i] = Number.isNaN(fine[i * 3]) ? -1 : order.get(nearestCenter([fine[i * 3], fine[i * 3 + 1], fine[i * 3 + 2]], split.centers)) ?? -1;
+    out.labelMap = { width: bw, height: bh, labels };
+  }
   if (regions.length === 1 && most > 1) notes.push("The picture reads as one material: one region.");
 
   if (req.pictures) {
     progress("Drawing pictures");
     const folder = path.join(dir, "match");
     fs.mkdirSync(folder, { recursive: true });
-    const id = crypto.createHash("sha1").update(`${req.file}:${fs.statSync(req.file).mtimeMs}:${JSON.stringify(req)}`).digest("hex").slice(0, 12);
+    const id = crypto.createHash("sha1").update(`${req.file}:${fs.statSync(req.file).mtimeMs}:${JSON.stringify({ ...req, labels: undefined })}`).digest("hex").slice(0, 12);
     // The region map: each region painted in its color, the unused parts dark.
     const map = new Uint8Array(bn * 4);
     const colorOf = new Map(regions.map((r) => [r.j, r.rgb]));

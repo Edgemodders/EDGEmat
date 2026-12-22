@@ -315,6 +315,12 @@
         "icon": "$(layers)"
       },
       {
+        "command": "edgemat.matchPicturePart",
+        "title": "Match a Picture...",
+        "category": "EDGEmat",
+        "icon": "$(color-mode)"
+      },
+      {
         "command": "edgemat.backToModel",
         "title": "Back to the Model's Texture",
         "category": "EDGEmat",
@@ -655,6 +661,11 @@
           "group": "make@5"
         },
         {
+          "command": "edgemat.matchPicturePart",
+          "when": "view =~ /^edgemat\\.(find|desk)$/ && viewItem =~ /edgemat\\.part /",
+          "group": "make@6"
+        },
+        {
           "command": "edgemat.backToModel",
           "when": "view =~ /^edgemat\\.(find|desk)$/ && viewItem =~ /edgemat\\.modelPart /",
           "group": "make@4"
@@ -797,6 +808,10 @@
         },
         {
           "command": "edgemat.composeMaterial",
+          "when": "false"
+        },
+        {
+          "command": "edgemat.matchPicturePart",
           "when": "false"
         },
         {

@@ -23,7 +23,7 @@ import {
   applyMaterial, materialsFromModel, applyPatterns, applyRecipe, describeLook, RestyleBrief, generateTexture, envKey, imageAsPng, keysBridgeExe, KeysBridge, McpKeyCaller, type KeyService, makeMaterial, materialSlug, texturePrompt, Services,
   bridgeOver, loadReshape, readPng, reshapeBack, reshapeChange, reshapeFit, reshapeModel, reshapeViews, resize, Tripo, writePng,
   addLook, changedLooks, hidePart, ownMaterial, readLooks, removeLook, renameLook, setLookMaterial, type LookResult,
-  backToGame, backToModel, deskPartFolder, dropPartFiles, gameMaterials, layerPart, partsOf, searchGameMaterials, useGameMaterial, useSurface, meshDecal, matchPicture, loadSurfaceMeans,
+  backToGame, backToModel, deskPartFolder, dropPartFiles, gameMaterials, layerPart, partsOf, searchGameMaterials, useGameMaterial, useSurface, meshDecal, matchPicture, loadSurfaceMeans, buildFromPicture,
   type ColorInfo, type DeskEntry, type LayerInfo, type Library, type MaterialResult, type PatternImage, type MaterialUse, type MeshLook, type MeshSearch, type ServiceId, type SettingsReader, type Template,
 } from "../../../extensions/edgemat/src/core";
 
@@ -1032,6 +1032,66 @@ server.registerTool(
       if (!withPictures) return answer;
       const images = [r.regionMap, ...r.regions.map((g) => g.strip)].filter((f): f is string => !!f && fs.existsSync(f)).map((f) => picture(f, 768));
       return { content: [...answer.content, ...images] };
+    } catch (e) {
+      return failure(e);
+    }
+  },
+);
+
+const ChoiceSchema = z.object({
+  region: z.number().int().min(1).describe("The region, as mat_match numbers them (1 the largest)"),
+  surface: z.string().describe("The surface: a path from mat_match, or words"),
+  color: z.string().optional().describe("A preset's name, words or #rrggbb; default the match's color for that region on that surface"),
+  roughness: z.string().optional(),
+  metal: z.string().optional(),
+  bumps: z.string().optional(),
+});
+
+server.registerTool(
+  "mat_match_build",
+  {
+    annotations: Annotations.local,
+    description:
+      "Builds a prop part's layered material from a picture of its texture (EDGEmat's Match a Picture... on a part): the picture is matched as mat_match does, each region takes its surface (your choices, else the best), the regions become the layers' masks, " +
+      "a color no preset has close is made on a copy of the surface (New colors, unless newColors is false), and the setup, its mask set, its .mi and the part's entry are written (mat_layer_part's rules). " +
+      "The picture must be laid out for the part's UVs, as a Tripo model's texture is: its regions are placed where its colors are. One region puts one surface on the part (onPart only). " +
+      "Call mat_match first, look at its strips, and pass `choices` for the regions where the best is wrong; pass `words` and the model's roughness and metal as for mat_match. " +
+      "Returns the layers, how far the result's bake is from the picture (mean OKLab distance: under 0.02 looks the same, over 0.1 clearly differs, overall and per region) and a picture: the original left, the bake right. " +
+      "desk_id in place of project: a game mesh on the Desk. REDcode's 3D view (View in 3D) shows it; REDnode's Shadow Box shows it in the game's light once packed.",
+    inputSchema: {
+      project: z.string().optional().describe("The WolvenKit project folder; or desk_id"),
+      desk_id: z.string().optional().describe("A game mesh's Desk entry (mat_desk list), in place of project"),
+      mesh: z.string().describe("The mesh's game path"),
+      part: z.string().describe("The material entry the part uses now (mat_parts)"),
+      file: z.string().describe("The picture: a PNG, JPG, TGA or DDS laid out for the part's UVs"),
+      onPart: z.boolean().optional().describe("On the part itself, in every appearance that uses it; else give appearance"),
+      appearance: z.string().optional().describe("A new appearance's name, copied from `from`"),
+      from: z.string().optional(),
+      choices: z.array(ChoiceSchema).optional().describe("Per region, a surface other than the best"),
+      words: z.string().optional(),
+      roughness: z.number().min(0).max(1).optional(),
+      metal: z.number().min(0).max(1).optional(),
+      regions: z.number().int().min(1).max(6).optional(),
+      used: z.string().optional().describe("A PNG, white where the picture is used"),
+      newColors: z.boolean().optional().describe("Make a color no preset has close on a copy of the surface; default true"),
+      tile: z.number().positive().optional().describe("Repeats of each surface across the part's UV square; default from the part's size"),
+    },
+  },
+  async ({ project, desk_id, mesh, part, file, onPart, appearance, from, choices, words, roughness, metal, regions, used, newColors, tile }) => {
+    try {
+      const b = await getBridge();
+      const p = await partPlace(project, desk_id, b);
+      if (p.entry && p.entry.path.toLowerCase() !== mesh.toLowerCase()) throw new Error(`Desk entry ${p.entry.id} is ${p.entry.path}, not ${mesh}.`);
+      const r = await buildFromPicture(b, await library(), cacheDir, p.archive, { file, mesh, part, onPart, appearance, from, choices, words, roughness, metal, regions, used, newColors, tile }, p.entry ? deskPartFolder(mesh) : undefined, (m, d, t) => t && d && d % 100 === 0 && log(`${m} ${d}/${t}`));
+      if (p.entry) desk.markPart(p.entry.id, r.materialEntry, true);
+      const answer = text({
+        saved: { ...(p.entry ? { desk: p.entry.id } : {}), where: p.where, ...(r.appearance ? { appearance: r.appearance } : {}), materialEntry: r.materialEntry, setup: r.setup, mi: r.mi, mask: r.mask || undefined, files: r.written },
+        layers: r.layerList.map((l) => ({ layer: l.index, region: l.region, share: `${Math.round(l.share * 100)}%`, surface: l.surface, color: l.color, newColor: l.newColor })),
+        difference: r.difference,
+        notes: r.notes.length ? r.notes : undefined,
+        next: "Look at the picture (left the original, right the bake). A region far off: call again with a choice for it (mat_match lists more), or words. View in 3D shows it; pack the project to see it in the game.",
+      });
+      return r.compare && fs.existsSync(r.compare) ? { content: [...answer.content, picture(r.compare, 768)] } : answer;
     } catch (e) {
       return failure(e);
     }

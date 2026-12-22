@@ -70,6 +70,7 @@ const PartActions = [
   { id: "edgemat.part.surface", label: "Use a Game Surface..." },
   { id: "edgemat.part.material", label: "Use a Game Material..." },
   { id: "edgemat.part.compose", label: "Compose a Material..." },
+  { id: "edgemat.part.match", label: "Match a Picture..." },
   { id: "edgemat.part.looks", label: "Edit Looks..." },
   { id: "edgemat.part.more", label: "More for This Part..." },
 ];
@@ -663,7 +664,7 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
       root, desk: entry?.id, deskArchive, model: root ? propRecord(root, mesh)?.materials.find((m) => m.name.toLowerCase() === use.name.toLowerCase())?.mi : undefined,
       changed: !!entry?.parts?.some((p) => p.toLowerCase() === use.name.toLowerCase()),
     };
-    const command = { "edgemat.part.surface": "edgemat.useGameSurface", "edgemat.part.material": "edgemat.useGameMaterial", "edgemat.part.compose": "edgemat.composeMaterial", "edgemat.part.more": "edgemat.changePart" }[e.action];
+    const command = { "edgemat.part.surface": "edgemat.useGameSurface", "edgemat.part.material": "edgemat.useGameMaterial", "edgemat.part.compose": "edgemat.composeMaterial", "edgemat.part.match": "edgemat.matchPicturePart", "edgemat.part.more": "edgemat.changePart" }[e.action];
     if (command) await vscode.commands.executeCommand(command, node);
   };
   const looksPages = new LooksPages({

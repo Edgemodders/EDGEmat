@@ -70,7 +70,8 @@ Last updated 2026-10-26.
 | [EDGEmat on Linux](#edgemat-on-linux) | By hand, on the Linux laptop | #27, after 0.4.0 (branch `next`), with EDGEkit #11 | | **Not run** (needs REDbridge's Linux artifact and a `linux-x64` VSIX from a build-only run on `next`; L1 to L6 the owner's) |
 | [Match check](#match-check) | From `npm run match-check` | Match a picture, T1 (after 0.5.0) | 2026-12-22 | **Passed** (Claude, all 18 checks; also tried on a Tripo texture) |
 | [Color check](#color-check) | `scripts/color-check.mjs --project`, then in the game's Shadow Box | The swatch question (Match a picture), after 0.5.0 | 2026-12-22 | **Passed** (Claude in the owner's game, Shadow Box: under an overhead lamp A 212, B 214, C 121: the bake's color math is right, the swatches show presets too dark) |
-| [Match a Picture](#match-a-picture) | By hand, Ctrl+F5, the game folder set | Match a picture, T1 (after 0.5.0) | | **Not run** (MP1 to MP6 for EDGEweb's script; MP7 a look for the owner). Built 2026-12-22 |
+| [Match a Picture](#match-a-picture) | By hand, Ctrl+F5, the game folder set | Match a picture, T1 and T2 (after 0.5.0) | | **Not run** (MP1 to MP6 and MP8 to MP11 for EDGEweb's script; MP7 a look for the owner). Built 2026-12-22 |
+| [Build check](#build-check) | From `node scripts/build-check.mjs` | Match a picture, T2 (after 0.5.0) | 2026-12-22 | **Passed** (Claude, all 5; the dumpster's own material built back from its bake, 0.045 from the picture) |
 | [Actions on a part in the 3D view](#actions-on-a-part-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main (07a504b or later) | REDcode #57 for EDGEmat, after 0.5.0 | | **Not run** (AP1 to AP7 for EDGEweb's script). Built 2026-12-21; typecheck and unit tests pass |
 | [Search and Filter](#search-and-filter) | By hand, Ctrl+F5 | The EDGE tools' rule for side bar views (2026-12-20), after 0.5.0 | 2026-12-21 | **Partly run**: SF1 to SF8 passed (EDGEweb by script, on 065a895 and f64fbe2); SF9, a folder keeping its state through a filter (added 2026-12-21 from EDGEfx's finding, built the same day), for EDGEweb's script |
 | [Looks check](#looks-check) | From `npm run looks-check` | The Looks editor (M4), branch `looks`, after 0.5.0 | 2026-12-20 | **Passed** (Claude, outside the game, all 10 steps) |
@@ -1432,9 +1433,27 @@ Added 2026-12-22 (design, "Match a picture", T1). For EDGEweb's script. Start: C
 | MP5 | The Explorer › right-click `aluminium-brushed.png` (add the check's folder to the workspace first) › **Match a Picture...** | No file dialog: the words box at once. Type `metal`, Enter: one region; every surface listed is a metal (category `metal` on each line) |
 | MP6 | Command Palette › `EDGEmat: Match a Picture...` | The same file dialog as MP1 |
 | MP7 | **Look:** in MP3's list, the small pictures | Does each look like its surface's name (denim like denim, steel like steel) in about the region's color? |
+| MP8 | Added 2026-12-22 (T2). **Find** › **Search...** › `medium_dumpster_a`, Enter › **+** on `medium_dumpster_a.mesh`. On the Desk, open the dumpster › `appearance_4` › right-click the body (`ml_medium_dumpsters_masksset_all`) › **Match a Picture...** | A list: **Choose a picture...** (the body is layered, so it has no texture of its own to offer) |
+| MP9 | Choose a picture: the match check's `two.png`; words `metal painted`, Enter | A progress notice, then "EDGEmat: ml_medium_dumpsters_masksset_all now wears ... · ..., close to the picture" (or "very close"), with **Show the Comparison** and **Open Setup**. On the Desk the dumpster reads "edited on the Desk" |
+| MP10 | **Show the Comparison** | A picture: `two.png` on the left, the built material's bake on the right, its two halves in two metals' colors |
+| MP11 | **View in 3D** on `appearance_4` | The body in two painted metals, split as the picture is laid out over its UVs (the halves fall across the body's UV islands, not as halves of the dumpster) |
 
 | Run | Result |
 |---|---|
+
+### Build check
+
+Added 2026-12-22 (design, "Match a picture", T2 Build). `npm run build`, then `node scripts/build-check.mjs` in `extensions\edgemat` (`--keep` leaves the scratch project; `--picture <file> [--words <w>]` builds any picture onto the dumpster's body and prints the answer). The known answer: the game dumpster's own body material (`ml_medium_dumpsters_appearance_1.mlsetup`, 11 layers) baked as View in 3D draws it, in the mesh's UV space as a Tripo texture is, then built back from that picture onto a copy of the dumpster.
+
+1. Written: the mask set, the setup, its .mi and the mesh; one layer per region.
+2. The result's bake against the picture: under 0.1 mean OKLab distance.
+3. The setup opens with its mask set, every layer showing.
+4. The comparison picture (the picture beside the bake) written.
+5. A choice for region 1 (the second candidate) kept: layer 0 reads that surface.
+
+| Run | Result |
+|---|---|
+| 2026-12-22, Claude, dev PC | **Passed**, all 5. Three regions (red paint 55%, dark 27%, pale grey 18%), three layers, **0.045** from the picture (per region 0.032, 0.055, 0.069). Found on the way and fixed: the split stopped at one region on this picture (a seed on the yellow specks made a cluster under 3%; small clusters now fold into their neighbours, and a step needs 15% less spread, not 30%, since rust speckled over paint blends into a run of colors once smoothed); the masks came from the picture smoothed for splitting and turned the speckle into blobs (they now come from the picture smoothed one pixel; 0.053 before, 0.045 after). Without words it chose fabrics for a metal dumpster, as expected. `mat_match_build` over stdio: the vending box's Tripo texture onto the dumpster's body with `metal painted`: painted cast iron in two colors, 0.061 |
 
 ### Search and Filter
 

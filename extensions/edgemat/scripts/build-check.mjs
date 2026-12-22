@@ -1,0 +1,114 @@
+// The build check (design, "Match a picture", T2 Build): a part's layered material made from a picture of
+// its texture. The known answer: the game dumpster's body, its own layered material baked as View
+// in 3D draws it (a picture in the mesh's UV space, as a Tripo texture is), then built back from that
+// picture onto a copy of the mesh. 1. The build writes the mask set, the setup, its .mi and the part's
+// entry, one layer per region. 2. Its bake is close to the picture (mean OKLab distance under 0.1 overall).
+// 3. The setup opens in the setup editor's reader with the mask set and as many layers as regions, each
+// showing. 4. The comparison picture (the picture beside the bake) is written. 5. A choice for region 1 is
+// kept. Run `npm run build` first. Steps: docs/testing.md, "Build check".
+//
+//   node scripts/build-check.mjs [--keep]
+//   node scripts/build-check.mjs --picture <file> [--words <w>]   builds that picture onto the dumpster's body and prints the answer
+
+import * as fs from "node:fs";
+import { createRequire } from "node:module";
+import * as os from "node:os";
+import * as path from "node:path";
+
+const require = createRequire(import.meta.url);
+const core = require("../dist/core.js");
+const keep = process.argv.includes("--keep");
+const argOf = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined);
+
+const settings = core.vscodeUserSettings();
+const game = await core.resolveGame(settings, {}, true);
+const choice = core.resolveBridge(settings);
+if (!game || !choice) {
+  console.error(`FAIL: ${game ? "REDbridge.exe not found" : "no game folder found"}`);
+  process.exit(1);
+}
+const dir = core.defaultCacheDir();
+const lib = core.loadLibrary(dir);
+if (!lib) {
+  console.error("FAIL: no library in the cache: run npm run smoke first");
+  process.exit(1);
+}
+core.loadSurfaceMeans(dir);
+const bridge = new core.BridgeClient({ exe: choice.exe, gamePath: game.path, dotnetRoot: choice.dotnetRoot });
+bridge.start();
+let failed = false;
+const check = (ok, line) => {
+  console.log(`${ok ? "ok  " : "FAIL"} ${line}`);
+  if (!ok) failed = true;
+};
+const nameOf = (v) => (v && typeof v === "object" ? v.$value : v);
+let last = "";
+const progress = (m, d, t) => {
+  if (t && d % 50 !== 0 && d !== t) return;
+  const line = t ? `${m} ${d}/${t}` : m;
+  if (line !== last) console.log(`     ${line}`);
+  last = line;
+};
+
+// The dumpster: its body is green paint with rust, so its picture has more than one region.
+const ac = "base\\environment\\decoration\\garbage\\bins\\medium_dumpster\\medium_dumpster_a.mesh";
+const mesh = "edgemat\\tests\\build\\dumpster_built.mesh";
+const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "edgemat-build-"));
+const archive = path.join(scratch, "source", "archive");
+for (const d of ["archive", "raw", "resources"]) fs.mkdirSync(path.join(scratch, "source", d), { recursive: true });
+
+try {
+  fs.mkdirSync(path.dirname(core.onDisk(archive, mesh)), { recursive: true });
+  await bridge.extract(ac, core.onDisk(archive, mesh));
+  const meshJson = JSON.parse((await bridge.fileToJson(core.onDisk(archive, mesh))).json).Data.RootChunk;
+  const body = meshJson.materialEntries.map((e) => nameOf(e.name)).find((n) => /masksset/i.test(n));
+
+  // The picture: the body's own material, baked in its UV space.
+  let picture = argOf("--picture") ? path.resolve(argOf("--picture")) : undefined;
+  if (!picture) {
+    const looks = await core.meshMaterials(bridge, ac);
+    const use = looks.flatMap((l) => l.materials).find((m) => m.name === body && m.setup);
+    if (!use) throw new Error(`no layered material named ${body} on ${ac}`);
+    await core.loadSurfaceTextures(bridge, lib, dir, (await core.readSetup(bridge, { gamePath: use.setup })).layers.map((l) => l.material));
+    const opened = await core.openSetup(bridge, lib, dir, { gamePath: use.setup }, use.mask);
+    picture = core.bakeColor(opened, lib, dir);
+    if (!picture) throw new Error("the body's own material could not be baked");
+    console.log(`     the picture: ${use.setup} baked (${opened.info.layers.length} layers), ${picture}`);
+  }
+
+  const r = await core.buildFromPicture(bridge, lib, dir, archive, { file: picture, words: argOf("--words"), mesh, part: body, onPart: true }, undefined, progress);
+  for (const l of r.layerList) console.log(`     layer ${l.index}: region ${l.region} (${Math.round(l.share * 100)}%), ${l.surface} in ${l.color}${l.newColor ? " (a new color)" : ""}`);
+  for (const n of r.notes) console.log(`     note: ${n}`);
+  if (r.difference) console.log(`     difference: ${r.difference.overall} overall; ${r.difference.regions.map((x) => `region ${x.region} ${x.distance}`).join(", ")}`);
+  console.log(`     compare: ${r.compare}`);
+  if (argOf("--picture")) process.exit(0);
+
+  // 1. Written.
+  const files = [r.mask, r.setup, r.mi, mesh];
+  check(files.every((f) => fs.existsSync(core.onDisk(archive, f))) && r.layerList.length === r.match.regions.length,
+    `1. written: the mask set, the setup, its .mi and the mesh; ${r.layerList.length} layers for ${r.match.regions.length} regions`);
+  // 2. Close to the picture.
+  check(!!r.difference && r.difference.overall < 0.1, `2. the bake against the picture: ${r.difference?.overall} mean OKLab distance (under 0.1)`);
+  // 3. Opens with its mask set, every layer showing.
+  const opened = await core.openSetup(bridge, lib, dir, { file: core.onDisk(archive, r.setup) }, r.mask);
+  check(!!opened.masks && opened.info.layers.length === r.layerList.length && opened.info.layers.every((l) => l.shown),
+    `3. the setup opens with its mask set (${opened.masks ? "found" : "missing"}), ${opened.info.layers.length} layers, ${opened.info.layers.filter((l) => l.shown).length} showing`);
+  // 4. The comparison.
+  check(!!r.compare && fs.existsSync(r.compare), `4. the picture beside its bake: ${r.compare}`);
+  // 5. A choice kept.
+  const other = r.match.regions[0].candidates[1];
+  if (other) {
+    const r2 = await core.buildFromPicture(bridge, lib, dir, archive, { file: picture, mesh, part: body, onPart: true, choices: [{ region: 1, surface: other.surface }] }, undefined, () => undefined);
+    const layer0 = (await core.readSetup(bridge, { file: core.onDisk(archive, r2.setup) })).layers[0].material;
+    check(r2.layerList[0].surface.replace(/\\edgemat\\([^\\]+)$/i, "\\$1").toLowerCase() === other.surface.toLowerCase() && layer0.toLowerCase().includes(path.win32.basename(other.surface, ".mltemplate").toLowerCase()),
+      `5. region 1 on the second choice, ${other.title}: layer 0 reads ${layer0}`);
+  } else check(false, "5. region 1 has no second candidate");
+} catch (e) {
+  check(false, e instanceof Error ? e.stack ?? e.message : String(e));
+} finally {
+  await bridge.stopAndWait?.().catch(() => undefined);
+}
+if (keep) console.log(`scratch project: ${scratch}`);
+else fs.rmSync(scratch, { recursive: true, force: true });
+console.log(failed ? "FAIL" : "PASS");
+process.exit(failed ? 1 : 0);
