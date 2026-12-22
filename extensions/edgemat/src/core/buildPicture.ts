@@ -112,17 +112,28 @@ function fillLabels(labels: Int16Array, w: number, h: number): Int16Array {
   return out;
 }
 
-/** A layer's mask: white where `region` is, softened one pixel so its edge is not stair-stepped. */
+/** A layer's mask: white where `region` is, its edge softened by half a pixel or so, not stair-stepped, with single pixels still showing.
+ * It reaches two pixels under the regions of the layers above it, so where two soft edges meet the base does not show between them. */
 function maskPng(labels: Int16Array, w: number, h: number, region: number | "all"): Buffer {
   const v = new Float32Array(w * h);
   for (let i = 0; i < v.length; i++) v[i] = region === "all" || labels[i] === region ? 1 : 0;
+  if (region !== "all") for (let round = 0; round < 2; round++) {
+    const grow: number[] = [];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (v[i] || labels[i] <= region) continue;
+      if ((x && v[i - 1]) || (x < w - 1 && v[i + 1]) || (y && v[i - w]) || (y < h - 1 && v[i + w])) grow.push(i);
+    }
+    for (const i of grow) v[i] = 1;
+  }
   const png = new PNG({ width: w, height: h });
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     let s = 0, n = 0;
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       const nx = x + dx, ny = y + dy;
       if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
-      s += v[ny * w + nx]; n++;
+      const weight = (dx ? 1 : 4) * (dy ? 1 : 4);
+      s += v[ny * w + nx] * weight; n += weight;
     }
     const g = Math.round((s / n) * 255);
     png.data.set([g, g, g, 255], (y * w + x) * 4);
@@ -147,7 +158,7 @@ async function scaled(bridge: BridgeClient, file: string, w: number, h: number):
  */
 export async function buildFromPicture(bridge: BridgeClient, lib: Library, dir: string, archive: string, req: BuildRequest, folder = partFolder(req.mesh), progress: Progress = () => undefined): Promise<BuildResult> {
   if (!req.onPart && !req.appearance?.trim()) throw new Error("EDGEmat: name the new appearance, or pass onPart to change the part itself.");
-  const match = await matchPicture(bridge, lib, dir, { ...req, labels: true, pictures: false }, progress);
+  const match = await matchPicture(bridge, lib, dir, { ...req, regions: req.regions ?? 6, labels: true, pictures: false }, progress);
   const map = match.labelMap!;
   delete match.labelMap;
   let best = await buildOnce(bridge, lib, dir, archive, req, folder, progress, match, map);

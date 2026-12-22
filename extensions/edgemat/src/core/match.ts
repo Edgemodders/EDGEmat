@@ -58,7 +58,7 @@ export interface MatchRequest {
   labels?: boolean;
 }
 
-/** Each pixel's region (the index in MatchResult.regions), -1 where the picture is not used; at most 512 a side. */
+/** Each pixel's region (the index in MatchResult.regions), -1 where the picture is not used; at most 1024 a side. */
 export interface LabelMap { width: number; height: number; labels: Int16Array }
 
 export interface MatchColor { name: string; plain: string; hex: string; distance: number; rgb: Rgb }
@@ -348,7 +348,11 @@ export function loadSurfaceMeans(dir: string): number {
 /** How much lightness counts against color when splitting into regions: shading changes lightness most. */
 const LightnessWeight = 0.5;
 const SplitSide = 192;
+/** The share of the picture, its flattest parts, that regions are found from (**unverified**). */
+const FlatShare = 0.7;
 const LookSide = 512;
+/** The region map's side for masks: the game's mask format keeps every pixel of it (measured 2026-12-22), and rust and scratches are a pixel or two wide. */
+const LabelSide = 1024;
 
 interface Split { k: number; centers: Lab[]; labels: Int32Array; shares: number[] }
 
@@ -401,58 +405,81 @@ function kmeans(px: Float32Array, n: number, k: number): { centers: Float32Array
 }
 
 /** Regions this close (weighted OKLab) are one: a texture's threads, or shading painted over one material (**unverified**). */
-const SplitApart = 0.06;
+const SplitApart = 0.045;
+/** A region's color is really in the picture when at least this share of its pixels, not smoothed, are nearest to it (**unverified**). */
+const RealShare = 0.5;
 
 /**
  * The picture's regions: k from 1 up to `most`, each more only while it lowers the spread by at least
  * 15% and keeps every two centers SplitApart or more apart; regions under 3% fold into others (**unverified**
  * thresholds). `px` is the smoothed picture, so a texture's fine detail does not split it.
  */
-/**
- * Folds clusters under 3% into their nearest neighbour (a seed on a few odd pixels, such as specks of
- * another color), then settles the rest again. Returns the clusters left, renumbered.
- */
-function pruneSmall(px: Float32Array, n: number, r: { centers: Float32Array; labels: Int32Array; sse: number }): { k: number; centers: Float32Array; labels: Int32Array; sse: number } {
-  const k = r.centers.length / 3;
-  const counts = new Array(k).fill(0);
-  for (let i = 0; i < n; i++) counts[r.labels[i]]++;
-  const keepIdx = counts.map((c, j) => (c >= n * 0.03 ? j : -1)).filter((j) => j >= 0);
-  if (!keepIdx.length) return { k, ...r };
-  let centers = Float32Array.from(keepIdx.flatMap((j) => [r.centers[j * 3], r.centers[j * 3 + 1], r.centers[j * 3 + 2]]));
-  const labels = new Int32Array(n);
-  let sse = 0;
-  // Two rounds: assign to the kept centers, move them, assign again.
+interface Clusters { k: number; centers: Float32Array; labels: Int32Array; sse: number }
+
+/** Points assigned to these centers, the centers moved once, assigned again. */
+function settle(px: Float32Array, n: number, from: number[][]): Clusters {
+  const k = from.length, labels = new Int32Array(n);
+  let centers = Float32Array.from(from.flat()), sse = 0;
   for (let round = 0; round < 2; round++) {
     sse = 0;
-    const sum = new Float64Array(keepIdx.length * 3), count = new Float64Array(keepIdx.length);
+    const sum = new Float64Array(k * 3), count = new Float64Array(k);
     for (let i = 0; i < n; i++) {
-      let bj = 0, bd = Infinity;
-      for (let j = 0; j < keepIdx.length; j++) {
-        const d = (px[i * 3] - centers[j * 3]) ** 2 + (px[i * 3 + 1] - centers[j * 3 + 1]) ** 2 + (px[i * 3 + 2] - centers[j * 3 + 2]) ** 2;
-        if (d < bd) { bd = d; bj = j; }
-      }
-      labels[i] = bj; sse += bd; count[bj]++;
-      for (let c = 0; c < 3; c++) sum[bj * 3 + c] += px[i * 3 + c];
+      const bj = nearestOf(px, i, centers, k);
+      labels[i] = bj; count[bj]++;
+      for (let c = 0; c < 3; c++) { sse += (px[i * 3 + c] - centers[bj * 3 + c]) ** 2; sum[bj * 3 + c] += px[i * 3 + c]; }
     }
-    if (round === 0) centers = Float32Array.from({ length: keepIdx.length * 3 }, (_, q) => (count[Math.floor(q / 3)] ? sum[q] / count[Math.floor(q / 3)] : centers[q]));
+    if (round === 0) centers = centers.map((v, q) => (count[Math.floor(q / 3)] ? sum[q] / count[Math.floor(q / 3)] : v));
   }
-  return { k: keepIdx.length, centers, labels, sse };
+  return { k, centers, labels, sse };
 }
 
-function splitRegions(px: Float32Array, n: number, most: number): Split {
-  let chosen = { k: 1, ...kmeans(px, n, 1) };
+function nearestOf(px: Float32Array, i: number, centers: Float32Array, k: number): number {
+  let bj = 0, bd = Infinity;
+  for (let j = 0; j < k; j++) {
+    const d = (px[i * 3] - centers[j * 3]) ** 2 + (px[i * 3 + 1] - centers[j * 3 + 1]) ** 2 + (px[i * 3 + 2] - centers[j * 3 + 2]) ** 2;
+    if (d < bd) { bd = d; bj = j; }
+  }
+  return bj;
+}
+
+/**
+ * Folds away, one at a time, clusters that are no region: under 3% (a seed on a few odd specks), or a blend
+ * that only the smoothing made: where the picture itself (`raw`, not smoothed) is that color in under
+ * RealShare of the cluster, its pixels being its neighbours' colors.
+ */
+function pruneClusters(px: Float32Array, raw: Float32Array, n: number, r: Clusters): Clusters {
+  while (r.k > 1) {
+    const count = new Array(r.k).fill(0), real = new Array(r.k).fill(0);
+    for (let i = 0; i < n; i++) {
+      count[r.labels[i]]++;
+      if (nearestOf(raw, i, r.centers, r.k) === r.labels[i]) real[r.labels[i]]++;
+    }
+    let worst = -1, least = Infinity;
+    for (let j = 0; j < r.k; j++) {
+      const small = count[j] < n * 0.03, share = count[j] ? real[j] / count[j] : 0;
+      if (!small && share >= RealShare) continue;
+      const rank = small ? count[j] / n - 1 : share;
+      if (rank < least) { least = rank; worst = j; }
+    }
+    if (worst < 0) break;
+    r = settle(px, n, Array.from({ length: r.k }, (_, j) => [...r.centers.subarray(j * 3, j * 3 + 3)]).filter((_, j) => j !== worst));
+  }
+  return r;
+}
+
+function splitRegions(px: Float32Array, raw: Float32Array, n: number, most: number): Split {
+  let chosen: Clusters = { k: 1, ...kmeans(px, n, 1) };
   // A few more seeds than regions asked, since a seed can land on specks and be folded away.
-  for (let next = 2; next <= most + 3; next++) {
-    const r = pruneSmall(px, n, kmeans(px, n, next));
-    if (r.k <= chosen.k) continue;
-    if (r.k > most) break;
+  for (let next = 2; next <= most + 4; next++) {
+    const r = pruneClusters(px, raw, n, { k: next, ...kmeans(px, n, next) });
+    if (r.k <= chosen.k || r.k > most) continue;
     let closest = Infinity;
     for (let a = 0; a < r.k; a++) for (let b = a + 1; b < r.k; b++) {
       closest = Math.min(closest, Math.hypot(r.centers[a * 3] - r.centers[b * 3], r.centers[a * 3 + 1] - r.centers[b * 3 + 1], r.centers[a * 3 + 2] - r.centers[b * 3 + 2]));
     }
     // 15% less spread at least: rust speckled over paint blends into a run of colors once smoothed, so a
     // stricter rule keeps a dumpster's paint and rust as one (build check, 2026-12-22); SplitApart guards shading.
-    if (r.sse > chosen.sse * 0.85 || closest < SplitApart) break;
+    if (r.sse > chosen.sse * 0.85 || closest < SplitApart) continue;
     chosen = r;
   }
   const k = chosen.k;
@@ -574,14 +601,34 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
   // Regions from a small copy.
   const small = shrink(full, SplitSide);
   const smallLab = smoothLab(small, 2, (x, y) => isUsed(small, x, y));
-  const pts: number[] = [];
-  for (let i = 0; i < small.width * small.height; i++) {
+  // Only from its flatter parts: smoothing blends the two sides of an edge, and those blends are no color of
+  // the picture's (a brown between red paint and dark metal took the real rust's place, seen in the game 2026-12-22).
+  const flat: { i: number; slope: number }[] = [];
+  for (let y = 0; y < small.height; y++) for (let x = 0; x < small.width; x++) {
+    const i = y * small.width + x;
     if (Number.isNaN(smallLab[i * 3])) continue;
-    pts.push(smallLab[i * 3] * LightnessWeight, smallLab[i * 3 + 1], smallLab[i * 3 + 2]);
+    let slope = 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy, j = ny * small.width + nx;
+      if (nx < 0 || ny < 0 || nx >= small.width || ny >= small.height || Number.isNaN(smallLab[j * 3])) continue;
+      slope = Math.max(slope, Math.hypot((smallLab[i * 3] - smallLab[j * 3]) * LightnessWeight, smallLab[i * 3 + 1] - smallLab[j * 3 + 1], smallLab[i * 3 + 2] - smallLab[j * 3 + 2]));
+    }
+    flat.push({ i, slope });
   }
+  flat.sort((a, b) => a.slope - b.slope || a.i - b.i);
+  const pts: number[] = [];
+  for (const { i } of flat.slice(0, Math.max(16, Math.ceil(flat.length * FlatShare)))) pts.push(smallLab[i * 3] * LightnessWeight, smallLab[i * 3 + 1], smallLab[i * 3 + 2]);
   const n = pts.length / 3;
+  // The same places in the picture as it is, for telling a real color from a blend.
+  const kept = flat.slice(0, n);
+  const raw = new Float32Array(n * 3);
+  kept.forEach(({ i }, q) => {
+    const x = Math.min(full.width - 1, Math.floor((((i % small.width) + 0.5) * full.width) / small.width)), y = Math.min(full.height - 1, Math.floor(((Math.floor(i / small.width) + 0.5) * full.height) / small.height));
+    const o = (y * full.width + x) * 4, lab = full.data[o + 3] < 128 ? undefined : toLab([full.data[o] / 255, full.data[o + 1] / 255, full.data[o + 2] / 255]);
+    for (let c = 0; c < 3; c++) raw[q * 3 + c] = lab ? lab[c] * (c ? 1 : LightnessWeight) : pts[q * 3 + c];
+  });
   if (n < 16) throw new Error("EDGEmat: the picture has almost nothing to match: it is see-through, or the used mask leaves too little.");
-  const split = splitRegions(Float32Array.from(pts), n, most);
+  const split = splitRegions(Float32Array.from(pts), raw, n, most);
 
   // Each region's color and look, on a larger copy, so fine detail survives.
   const big = shrink(full, LookSide);
@@ -620,7 +667,7 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
     if (count < 200) { inside = new Uint8Array(bn); for (let i = 0; i < bn; i++) inside[i] = label[i] === j ? 1 : 0; }
     const s = sums[j];
     const rgb = (s.n ? s.rgb.map((v) => clamp01(toScreen(v / s.n))) : [0.5, 0.5, 0.5]) as Rgb;
-    return { j, share: split.shares[j], rgb, look: lookOf(L, bw, bh, inside, false), inside };
+    return { j, share: s.Ls.length / Math.max(1, sums.reduce((n, q) => n + q.Ls.length, 0)), rgb, look: lookOf(L, bw, bh, inside, false), inside };
   });
   regions.sort((a, b) => b.share - a.share);
 
@@ -738,13 +785,14 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
 
   const out: MatchResult = { picture: { file: req.file, width: full.width, height: full.height }, regions: result, surfaces: templates.length, notes };
   if (req.labels) {
-    // For masks: each pixel's region from the picture smoothed one pixel only, so fine detail (rust speckled
-    // over paint) stays in the masks; the regions themselves were found on the picture smoothed more.
+    // For masks: each pixel's region from the picture as it is, not smoothed, so fine detail (rust speckled
+    // over paint, scratches) stays in the masks; the regions themselves were found on the picture smoothed.
     const order = new Map(regions.map((r, i) => [r.j, i]));
-    const fine = smoothLab(big, 1, (x, y) => isUsed(big, x, y));
-    const labels = new Int16Array(bn);
-    for (let i = 0; i < bn; i++) labels[i] = Number.isNaN(fine[i * 3]) ? -1 : order.get(nearestCenter([fine[i * 3], fine[i * 3 + 1], fine[i * 3 + 2]], split.centers)) ?? -1;
-    out.labelMap = { width: bw, height: bh, labels };
+    const sharp = shrink(full, LabelSide), sn = sharp.width * sharp.height;
+    const fine = smoothLab(sharp, 0, (x, y) => isUsed(sharp, x, y));
+    const labels = new Int16Array(sn);
+    for (let i = 0; i < sn; i++) labels[i] = Number.isNaN(fine[i * 3]) ? -1 : order.get(nearestCenter([fine[i * 3], fine[i * 3 + 1], fine[i * 3 + 2]], split.centers)) ?? -1;
+    out.labelMap = { width: sharp.width, height: sharp.height, labels };
   }
   if (regions.length === 1 && most > 1) notes.push("The picture reads as one material: one region.");
 
