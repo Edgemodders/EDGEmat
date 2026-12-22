@@ -8,6 +8,7 @@ import * as path from "node:path";
 import * as fs from "node:fs";
 import { addToInventory, itemsWearing, namedMaterials, projectArchive, propRecord, backToModel, BridgeClient, buildLibrary, defaultCacheDir, Desk, deskLabel, deskProjectName, findGames, findTemplate, gamePathInProject, isCurrent, isFilePath, isGameFolder, layerPart, loadLibrary, meshDecal, onDisk, partsOf, projectAt, liveUniforms, materialsFromModel, renderMaterials, resolveBridge, resolveGame, suffixFor, useGameMaterial, useSurface, type DeskConflict, type GameChoice, type Library, type OpenedSetup, type Project } from "./core";
 import { registerPartCommands } from "./partCommands";
+import { matchPictureCommand } from "./matchCommand";
 import { DeskView } from "./deskView";
 import { ProjectView } from "./projectView";
 import { openHairTuner } from "./hairTuner";
@@ -710,6 +711,9 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
       tree.message = view.summary() || undefined;
       tree.description = view.header();
     }),
+    vscode.commands.registerCommand("edgemat.matchPicture", (file?: vscode.Uri) =>
+      matchPictureCommand({ bridge: bridgeNow, library, cacheDir: () => cacheDir, showSurface: (template) => void pages.show({ kind: "surface", template }), log }, file instanceof vscode.Uri ? file : undefined),
+    ),
     vscode.commands.registerCommand("edgemat.clearSearch", () => {
       view.setFilter("");
       tree.message = view.summary() || undefined;

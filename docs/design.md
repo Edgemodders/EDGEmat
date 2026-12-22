@@ -333,7 +333,7 @@ A mesh in the game carries several looks (the game says appearances). A look nam
 
 **Who plans:** EDGEchat (Claude Code) outside the game; REDagent in the game, with EDGEmat's tools since REDnode 0.45.0 (E1); the Describe box for modders without either.
 
-**For EDGEfab's models** (the owner's goal, 2026-12-18: an agent looks at a Tripo model's parts and gives each the closest game material, or a new one). **EDGEfab runs it** (its plan, "Game materials for a made prop", GM1 to GM5): its `fab_material` shows an assistant each part's picture, size, color, metal and roughness, finds surfaces with their closest colors, and keeps the choice on its Desk. So EDGEmat builds no tool of its own for describing a part or suggesting a material. EDGEmat's share is what goes on the part: a surface or a game material (0.3.3), and since 2026-12-19 a color the surface lacks (`useSurface` `newColor`) and a composed material on the part itself (`composeMaterial` `onPart`), both in edgemat-core's next release.
+**For EDGEfab's models** (the owner's goal, 2026-12-18: an agent looks at a Tripo model's parts and gives each the closest game material, or a new one). **EDGEfab runs it** (its plan, "Game materials for a made prop", GM1 to GM5): its `fab_material` shows an assistant each part's picture, size, color, metal and roughness, finds surfaces with their closest colors, and keeps the choice on its Desk. So EDGEmat builds no tool of its own for describing a part or suggesting a material. EDGEmat's share is what goes on the part: a surface or a game material (0.3.3), and since 2026-12-19 a color the surface lacks (`useSurface` `newColor`) and a composed material on the part itself (`composeMaterial` `onPart`), both in edgemat-core's next release. **Since 2026-12-22** EDGEmat also matches a picture to a material as a service ([Match a picture](#match-a-picture-a-texture-made-into-a-layered-material-agreed-2026-12-22)); EDGEfab still drives the part-by-part flow and calls it.
 
 **Built 2026-12-18 on branch `next`** (merged after 0.4.0): core `compose.ts` (`composeMaterial` on a prop's part as a new look, through `layerPart`; `coverageShare` reads coverage words; `maskForShare` picks each layer's flat mask value so its microblend lets through the share asked, by EDGEmat's cut rule; the masks written as PNGs and a `.masklist` in `source\raw` and imported as the `.mlmask`; a color no surface has made with New colors), MCP `mat_compose` (the planner's brief in its description: game surfaces first, wear as a surface plus a microblend, say where it falls short), and **Compose a Material...** on a part on the Desk (plain pickers; microblends that fit the coverage word first). Not built yet: the **Describe a material** box (one AI call with the modder's key), and Compose on clothing (a garment's setup, not a prop's part). The compose check passes outside the game; whether the game places wear by a flat mask and a microblend as EDGEmat draws it is the hand check "Composed wear in the game".
 
@@ -360,6 +360,43 @@ Never over the game's own `.mltemplate`: that recolors every item using the surf
 **Check first, by hand:** one copied steel surface with one beige row, on one prop, packed and shown in the game. **Unverified:** that the game reads an `.mltemplate` from a mod's archive; how close the color bake's math picks the RGB. **Phase:** M6's first step (custom colors), able to start right after 0.4.0, since Compose needs it.
 
 **Built 2026-12-18 on branch `next`** (the owner: "Let's get it all built"; merged after 0.4.0): core `newColor.ts` (`addSurfaceColor`, `presetFor`: the color in linear light over twice the surface texture's mean, as the bake draws a layer; `mergeOwnSurface`; `readOwnTemplates`), a project's own surfaces in every lookup by path (`findTemplate`, `templatesByPath` in `library.ts`), a copy keeping the layer's finish and bumps, an EDGEmat color's swatch from the color picked (`shownColor`: its name carries it), the setup editor's **New Color...**, `mat_edit` `newColor`, and the Desk and Save to Project bringing copies along. The new color check passes outside the game; the hand check in the game ("New colors in the game") is built and waits for the game.
+
+### Match a picture: a texture made into a layered material (agreed 2026-12-22)
+
+**Agreed 2026-12-22 with the owner.** One call takes a picture of a texture (a PNG) and gives back the layered material that best matches it. It picks an existing surface where one fits, changes one (a new color) where the surface fits but the color does not, and makes a new surface from the picture where none fits. Today an agent strings five or six tools together for this and chooses surfaces by their names; this puts the matching in one place, so EDGEfab, REDagent and Wardrobe Designer get the same answer.
+
+**Who drives what** (owner, 2026-12-22): EDGEfab still drives its own fabrication: it makes the model, splits it into parts, decides which parts to match and keeps the choice on its Desk. EDGEmat only provides a service that makes or matches a given texture. EDGEfab's `fab_material` calls it once per part.
+
+**How it works:**
+
+| Step | What |
+|---|---|
+| 1. Read | The picture split into its main color regions (OKLab, lightness weighted down so painted-in shading does not split one material). Per region: its share, its color, and how its detail looks: how strong, how fine, whether it runs one way (brushed) |
+| 2. Choose | Every surface scored per region by color (its closest preset), by look (the same detail measures on its own texture, kept beside the library) and, when given, by shine (metal and roughness from 0 to 1, against its presets) |
+| 3. Pick, change or make | A close preset (under about 0.03) is used as it is; the right surface with no close color gets a new color on a copy ([New colors](#new-colors-a-surface-copied-with-a-color-added-planned-2026-12-18)); no surface whose look fits gets a new surface from the picture (made seamless, bumps and shine derived, as `mat_from_image` does) |
+| 4. Build and score | The setup, its masks and its `.mi` written; the best few candidates baked as View in 3D draws them, each compared with the picture, the closest kept. The answer says, region by region, what was chosen and why, with the result beside the picture |
+
+**Two kinds of input:**
+
+| Input | Example | Result |
+|---|---|---|
+| A texture laid out for one mesh | A Tripo part's texture | The regions become the masks, so layers sit where the colors were |
+| A tiling swatch | A photo of fabric or rust | One or a few layers broken up by microblends, no painted mask |
+
+**Limits:** a PNG carries no shine, so a model's metal and roughness maps or values are optional inputs, and without them the shine comes from the surface. A setup holds up to 20 layers and its masks are coarse, so a printed label does not come through as layers (keeping a label over a game material is a later step). Matching by look without AI is rough at first; an optional pass where an assistant picks among the top few from their pictures can sharpen it, and runs only when an assistant is connected.
+
+**Steps:**
+
+| Step | What | Gives |
+|---|---|---|
+| T1 Suggest | Read the picture; return per region the ranked surfaces with their closest colors and shine, and pictures | An agent picks by look at once (surface pictures, shine by number) |
+| T2 Build | Pick or change, masks from the regions, the best kept by comparing bakes | One call from a PNG to a finished setup |
+| T3 New surface | A surface made from the picture: a copy of a surface with its textures replaced. New colors showed the game reads a mod's `.mltemplate`; a copy pointing at a mod's own textures is **unverified** and checked in the game first | Make, when nothing fits |
+| T4 Service | A REDnode service through a small mod in this repo, beside Wardrobe Designer (which already bundles the core); how REDnode registers a mod's service **not checked**, a request to REDnode if it needs one | The same in the game, for REDagent and the apps |
+
+Every step ships in the UI (**Match a Picture...**) and the MCP server together, and in edgemat-core for EDGEfab.
+
+**T1 built 2026-12-22:** core `match.ts` (`matchPicture`: regions by k-means on the picture smoothed, closer than 0.06 kept one; color by the bake's math; look as strength over lightness, fineness and direction, each surface measured at three scales and kept in `looks.json`; shine by number; a category word keeps to its category; pure black over 5% taken as padding; a region map and strips), MCP `mat_match`, **Match a Picture...** (Game Materials' **...** menu, a picture's right-click in the Explorer; a list per region with each surface's picture, a choice opening its surface page). `npm run match-check` passes. Found while building it: the swatches and `mat_colors`' `near` show a preset as a screen color, while the bake (and the game, by the felt hat and New colors' beige) treats it as linear light times the surface texture; `mat_match` uses the bake's, and the swatches are a question for the owner. Not in T1: the strips draw color only, so a surface whose detail is in its bumps shows flat.
 
 ### Game materials on a new mesh
 

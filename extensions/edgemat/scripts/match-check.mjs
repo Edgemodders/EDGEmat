@@ -1,0 +1,201 @@
+// The match check (design, "Match a picture", T1 Suggest): pictures made from game surfaces, matched back.
+// Each picture is a surface drawn as the bake draws it (its texture × 2 × a color preset, linear light), so
+// the right answer is known. 1. One surface, three kinds (denim, brushed metal, leather): one region, its
+// color found within 0.03, the surface itself (or its group) among the five kept. 2. Two surfaces side by
+// side in two colors: two regions near half each, each color found. 3. The same denim with a light-to-dark
+// slope painted over it (as Tripo bakes shading in): still one region. 4. Shine: roughness 0.1 and metal 1
+// asked, with the word metal: the first surface's metal at least 0.8. 5. Pictures: the region map and a strip
+// per region, as wide as its tiles. Run `npm run build` first. Steps: docs/testing.md, "Match check".
+//
+//   node scripts/match-check.mjs                 the checks
+//   node scripts/match-check.mjs --picture <png> [--words <w>] [--roughness <v>] [--metal <v>]
+//     matches that picture and prints the answer (no pass or fail), with the pictures' files
+
+import * as fs from "node:fs";
+import { createRequire } from "node:module";
+import * as os from "node:os";
+import * as path from "node:path";
+import { PNG } from "pngjs";
+
+const require = createRequire(import.meta.url);
+const core = require("../dist/core.js");
+const argOf = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined);
+
+const settings = core.vscodeUserSettings();
+const game = await core.resolveGame(settings, {}, true);
+const choice = core.resolveBridge(settings);
+if (!game || !choice) {
+  console.error(`FAIL: ${game ? "REDbridge.exe not found" : "no game folder found"}`);
+  process.exit(1);
+}
+const dir = core.defaultCacheDir();
+const lib = core.loadLibrary(dir);
+if (!lib) {
+  console.error("FAIL: no library in the cache: run npm run smoke first");
+  process.exit(1);
+}
+const bridge = new core.BridgeClient({ exe: choice.exe, gamePath: game.path, dotnetRoot: choice.dotnetRoot });
+bridge.start();
+let failed = false;
+const check = (ok, line) => {
+  console.log(`${ok ? "ok  " : "FAIL"} ${line}`);
+  if (!ok) failed = true;
+};
+let last = "";
+const progress = (m, d, t) => {
+  const line = t ? `${m} ${d}/${t}` : m;
+  if (t && d % 50 !== 0 && d !== t) return;
+  if (line !== last) console.log(`     ${line}`);
+  last = line;
+};
+
+const show = (res) => {
+  for (const r of res.regions) {
+    console.log(`     region ${r.index + 1}: ${Math.round(r.share * 100)}%, ${r.color.plain} ${r.color.hex}, look ${JSON.stringify(r.look)}`);
+    for (const c of r.candidates) console.log(`       ${c.score.toFixed(2)}  ${c.title} (${c.category}/${c.group}) ${c.color.name} ${c.color.hex} d ${c.color.distance}${c.newColor ? " NEW" : ""}, look ${c.lookDistance}: ${c.why}`);
+  }
+  for (const n of res.notes) console.log(`     note: ${n}`);
+};
+
+try {
+  const picture = argOf("--picture");
+  if (picture) {
+    const res = await core.matchPicture(bridge, lib, dir, {
+      file: path.resolve(picture), words: argOf("--words"), pictures: true,
+      roughness: argOf("--roughness") !== undefined ? Number(argOf("--roughness")) : undefined,
+      metal: argOf("--metal") !== undefined ? Number(argOf("--metal")) : undefined,
+    }, progress);
+    show(res);
+    console.log(`     region map: ${res.regionMap}`);
+    for (const r of res.regions) console.log(`     strip ${r.index + 1}: ${r.strip}`);
+    process.exit(0);
+  }
+
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "edgemat-match-"));
+  const toLinear = (v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+  const toScreen = (v) => (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055);
+  const byName = (name) => {
+    const t = lib.templates.find((x) => x.name === name);
+    if (!t) throw new Error(`no surface ${name} in the library`);
+    return t;
+  };
+  /** A surface's color texture as linear RGB, read through the bridge (cached). */
+  const texture = async (t) => {
+    const file = await core.wholeTexture(bridge, dir, { gamePath: t.textures.color }, 512);
+    const png = PNG.sync.read(fs.readFileSync(file));
+    return png;
+  };
+  /** Draws `t` in preset `name` into img over the columns [x0, x1), tiled twice across 512, × slope(x). */
+  const draw = async (img, t, name, x0, x1, slope = () => 1) => {
+    const tex = await texture(t);
+    const preset = t.colors.find((c) => c.name === name).rgb;
+    // Each picture pixel covers a block of texels (two tiles across): their mean in linear light, as a GPU's mip would.
+    const bx = Math.max(1, Math.round((tex.width * 2) / img.width)), by = Math.max(1, Math.round((tex.height * 2) / img.height));
+    for (let y = 0; y < img.height; y++) for (let x = x0; x < x1; x++) {
+      const sx0 = Math.floor(((x * 2) % img.width) * tex.width / img.width), sy0 = Math.floor(((y * 2) % img.height) * tex.height / img.height);
+      const o = (y * img.width + x) * 4;
+      for (let k = 0; k < 3; k++) {
+        let s = 0;
+        for (let dy = 0; dy < by; dy++) for (let dx = 0; dx < bx; dx++) s += toLinear(tex.data[(((sy0 + dy) % tex.height) * tex.width + ((sx0 + dx) % tex.width)) * 4 + k] / 255);
+        img.data[o + k] = Math.round(Math.max(0, Math.min(1, toScreen(Math.min(1, preset[k] * 2 * (s / (bx * by))) * slope(x)))) * 255);
+      }
+      img.data[o + 3] = 255;
+    }
+  };
+  const save = (img, name) => {
+    const file = path.join(scratch, name);
+    fs.writeFileSync(file, PNG.sync.write(img));
+    return file;
+  };
+  /** A middling, colorful preset of a surface, so the color says something. */
+  const pickColor = (t, hue) => {
+    const scored = t.colors.map((c) => ({ c, lch: core.toLch(c.rgb.map((v) => Math.min(1, toScreen(Math.min(1, v))))) }));
+    const fit = scored.filter((s) => s.lch.L > 0.35 && s.lch.L < 0.8 && s.lch.C > 0.06 && Math.abs(((s.lch.h - hue + 540) % 360) - 180) < 40);
+    return (fit[0] ?? scored.find((s) => s.lch.L > 0.35 && s.lch.L < 0.8) ?? scored[0]).c.name;
+  };
+  const same = (t, c) => c.surface === t.path || `${c.category}/${c.group}` === `${t.category}/${t.group}`;
+
+  // 1. One surface, three kinds.
+  const kinds = [
+    { kind: "denim", find: (x) => x.category === "fabric" && /denim/.test(x.name), hue: 250 },
+    { kind: "galvanized steel", find: (x) => /galvanized/.test(x.name) && x.category === "metal", hue: 30 },
+    { kind: "leather", find: (x) => x.category === "fabric" && /leather/.test(x.group) && !/croc|snake/.test(x.name), hue: 20 },
+  ];
+  const first = {};
+  for (const k of kinds) {
+    const t = lib.templates.find((x) => k.find(x) && x.colors.length && x.textures.color);
+    if (!t) { check(false, `1. ${k.kind}: no such surface in the library`); continue; }
+    const img = new PNG({ width: 512, height: 512 });
+    const color = pickColor(t, k.hue);
+    await draw(img, t, color, 0, 512);
+    const file = save(img, `${k.kind.replace(/ /g, "-")}.png`);
+    const res = await core.matchPicture(bridge, lib, dir, { file }, progress);
+    console.log(`     ${k.kind}: ${t.title} in ${color}`);
+    show(res);
+    const r = res.regions[0];
+    check(res.regions.length === 1, `1. ${k.kind}: one region (${res.regions.length})`);
+    check(r && r.candidates[0].color.distance < 0.03, `1. ${k.kind}: the color found within 0.03 (${r?.candidates[0].color.distance})`);
+    const rank = r ? r.candidates.findIndex((c) => same(t, c)) : -1;
+    check(rank >= 0, `1. ${k.kind}: ${t.title} or its group among the five kept (${rank >= 0 ? `number ${rank + 1}` : "not there"})`);
+    first[k.kind] = { t, color };
+  }
+
+  // 2. Two surfaces side by side.
+  {
+    const a = first.denim?.t, b = first["galvanized steel"]?.t;
+    if (a && b) {
+      const img = new PNG({ width: 512, height: 512 });
+      const ca = pickColor(a, 0), cb = pickColor(b, 240);
+      await draw(img, a, ca, 0, 256);
+      await draw(img, b, cb, 256, 512);
+      const res = await core.matchPicture(bridge, lib, dir, { file: save(img, "two.png") }, progress);
+      show(res);
+      check(res.regions.length === 2, `2. two regions (${res.regions.length})`);
+      check(res.regions.every((r) => Math.abs(r.share - 0.5) < 0.1), `2. each near half (${res.regions.map((r) => r.share).join(", ")})`);
+      check(res.regions.every((r) => r.candidates[0].color.distance < 0.03), `2. each color found within 0.03 (${res.regions.map((r) => r.candidates[0].color.distance).join(", ")})`);
+    } else check(false, "2. needs the denim and the galvanized steel from step 1");
+  }
+
+  // 3. Shading painted in.
+  if (first.denim) {
+    const img = new PNG({ width: 512, height: 512 });
+    await draw(img, first.denim.t, first.denim.color, 0, 512, (x) => 0.65 + 0.35 * (x / 511));
+    const res = await core.matchPicture(bridge, lib, dir, { file: save(img, "denim-shaded.png") }, progress);
+    show(res);
+    check(res.regions.length === 1, `3. a light-to-dark slope over the denim: one region (${res.regions.length})`);
+  }
+
+  // 4. Shine, on a picture with no detail of its own (brushed aluminium's color map is flat; its brushing is in its bumps).
+  {
+    const t = lib.templates.find((x) => x.name === "aluminium_brushed_01_300");
+    if (t) {
+      const img = new PNG({ width: 512, height: 512 });
+      await draw(img, t, t.defaults.colorScale ?? t.colors[0].name, 0, 512);
+      const res = await core.matchPicture(bridge, lib, dir, { file: save(img, "aluminium-brushed.png"), words: "metal", roughness: 0.1, metal: 1 }, progress);
+      show(res);
+      const c = res.regions[0]?.candidates[0];
+      check(c?.category === "metal", `4. the word metal: the first surface is a metal (${c?.title}, ${c?.category})`);
+      check(c?.metal && c.metal.value >= 0.8, `4. roughness 0.1 and metal 1 asked: the first surface's metal ${c?.metal?.value}, roughness ${c?.roughness?.value}`);
+    } else check(false, "4. no aluminium_brushed_01_300 in the library");
+  }
+
+  // 5. Pictures.
+  {
+    const file = path.join(scratch, "two.png");
+    if (fs.existsSync(file)) {
+      const res = await core.matchPicture(bridge, lib, dir, { file, candidates: 3, pictures: true }, progress);
+      const strips = res.regions.map((r) => r.strip && fs.existsSync(r.strip) ? PNG.sync.read(fs.readFileSync(r.strip)).width : 0);
+      check(!!res.regionMap && fs.existsSync(res.regionMap), `5. the region map written (${res.regionMap})`);
+      check(strips.every((w) => w === 4 * 96 + 3 * 4), `5. a strip per region, 4 tiles wide (${strips.join(", ")} px)`);
+      check(res.regions.every((r) => r.candidates.every((c) => c.picture && fs.existsSync(c.picture))), "5. a picture per surface kept");
+      console.log(`     strips: ${res.regions.map((r) => r.strip).join(", ")}`);
+    }
+  }
+  console.log(`     pictures made for the checks: ${scratch}`);
+} catch (e) {
+  check(false, e instanceof Error ? e.stack ?? e.message : String(e));
+} finally {
+  await bridge.stopAndWait?.().catch(() => undefined);
+}
+console.log(failed ? "FAIL" : "PASS");
+process.exit(failed ? 1 : 0);

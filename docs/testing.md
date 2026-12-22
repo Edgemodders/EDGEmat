@@ -68,6 +68,8 @@ Last updated 2026-10-26.
 | [Cover check](#cover-check) | From `npm run cover-check` | #28, before 0.4.0 | 2026-12-16 | **Passed** (Claude, outside the game, all 3 steps). The Avenger's look: CC3 |
 | [New color check](#new-color-check) | From `npm run new-color-check` | New colors (M6), after 0.4.0 (branch `next`) | 2026-12-20 | **Passed** (Claude, outside the game, all 6 steps). In the game: "New colors in the game" |
 | [EDGEmat on Linux](#edgemat-on-linux) | By hand, on the Linux laptop | #27, after 0.4.0 (branch `next`), with EDGEkit #11 | | **Not run** (needs REDbridge's Linux artifact and a `linux-x64` VSIX from a build-only run on `next`; L1 to L6 the owner's) |
+| [Match check](#match-check) | From `npm run match-check` | Match a picture, T1 (after 0.5.0) | 2026-12-22 | **Passed** (Claude, all 18 checks; also tried on a Tripo texture) |
+| [Match a Picture](#match-a-picture) | By hand, Ctrl+F5, the game folder set | Match a picture, T1 (after 0.5.0) | | **Not run** (MP1 to MP6 for EDGEweb's script; MP7 a look for the owner). Built 2026-12-22 |
 | [Actions on a part in the 3D view](#actions-on-a-part-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main (07a504b or later) | REDcode #57 for EDGEmat, after 0.5.0 | | **Not run** (AP1 to AP7 for EDGEweb's script). Built 2026-12-21; typecheck and unit tests pass |
 | [Search and Filter](#search-and-filter) | By hand, Ctrl+F5 | The EDGE tools' rule for side bar views (2026-12-20), after 0.5.0 | 2026-12-21 | **Partly run**: SF1 to SF8 passed (EDGEweb by script, on 065a895 and f64fbe2); SF9, a folder keeping its state through a filter (added 2026-12-21 from EDGEfx's finding, built the same day), for EDGEweb's script |
 | [Looks check](#looks-check) | From `npm run looks-check` | The Looks editor (M4), branch `looks`, after 0.5.0 | 2026-12-20 | **Passed** (Claude, outside the game, all 10 steps) |
@@ -1374,6 +1376,39 @@ Added 2026-12-21 (the owner's go): REDcode #57 lets the tool that opened a model
 | AP5 | Right-click a graffiti patch (`z_decals_a`) › **More for This Part...** | The menu of what can go on it, titled with `z_decals_a`, as a click on its row on the Desk gives |
 | AP6 | Open the same dumpster from **Find** by its eye on the mesh line (the game's file), and right-click a part | No EDGEmat actions: a game file opened by path cannot change; the right button pans as before |
 | AP7 | With REDcode 0.10.20 (released, no #57), View in 3D on the Desk's dumpster | It opens on the look clicked, as before, with no error; a right-click pans |
+
+| Run | Result |
+|---|---|
+
+### Match check
+
+Added 2026-12-22 (design, "Match a picture", T1 Suggest). `npm run build`, then `npm run match-check` in `extensions\edgemat` (needs the game and the library; the first run reads every surface's textures, about two minutes, kept in `%LOCALAPPDATA%\EDGEmat\looks.json`). Each picture is a game surface drawn as the bake draws it, so the right answer is known. It prints the folder of the pictures it made (used by the hand test below).
+
+1. One surface, three kinds (denim camo, galvanized steel, bull leather), each in a colorful preset: one region; its color found within 0.03; the surface itself or its group among the five kept.
+2. Denim and galvanized steel side by side in two colors: two regions near half each, each color found within 0.03.
+3. The denim with a light-to-dark slope painted over it (as Tripo bakes in shading): still one region.
+4. Brushed aluminium, whose color map is flat (its brushing is in its bumps), with the word `metal`, roughness 0.1 and metal 1: the first surface is a metal, its metal 0.8 or more.
+5. With pictures: the region map, one strip per region as wide as its tiles, a picture per surface.
+
+`node scripts/match-check.mjs --picture <file> [--words <w>] [--roughness <v>] [--metal <v>]` matches any picture and prints the answer, with no pass or fail.
+
+| Run | Result |
+|---|---|
+| 2026-12-22, Claude, dev PC | **Passed**, all 18 checks; each surface first in its own list. Found on the way and fixed: a surface's threads and painted-in shading split it into regions (the picture is smoothed first, and regions closer than 0.06 stay one); detail was measured in absolute lightness, so a darker color looked smoother (now over the lightness); one scale only (now 256, 128 and 64 pixels a tile, the closest counts); the word `metal` also matched a fabric called "nylon metallic" (a category word now keeps to its category). Also tried on a Tripo texture (EDGEfab's neon vending box, its largest part, 2048 pixels): 28% black padding left out, two regions (dark navy 74%, lighter blue 26%); with `metal painted`, painted cast iron and painted metal floor in a cool dark grey first. Look is rough on such a texture: its islands' painted shading counts as detail, so words matter most there |
+
+### Match a Picture
+
+Added 2026-12-22 (design, "Match a picture", T1). For EDGEweb's script. Start: Ctrl+F5, the game folder set (REDbridge reads the surfaces). Before: run `npm run match-check` once in `extensions\edgemat`; its last line names a folder with `two.png` and `aluminium-brushed.png`.
+
+| # | Do | Expect |
+|---|---|---|
+| MP1 | EDGEmat's side bar › **Game Materials** › its title bar's **...** menu › **Match a Picture...** | A file dialog titled "Match a Picture: the texture to match", for pictures |
+| MP2 | Choose `two.png` from the check's folder | A box: "Match a Picture: what is it made of? (optional)" |
+| MP3 | Leave it empty, Enter | A progress notice, then a list titled "Match a Picture: 2 regions, the best surfaces first", with two headings, **Region 1: 50% of the picture, ...** and **Region 2: 50% ...**, each with five surfaces. Each line: the surface's name, its color in words and hex and its category, and below it why it was chosen. In VS Code 1.81 or later each line has a small picture of the surface in that color |
+| MP4 | Choose the first surface under Region 1 | Its surface page opens, and a message names it with its color ("EDGEmat: denim camo 01 30 in ...") |
+| MP5 | The Explorer › right-click `aluminium-brushed.png` (add the check's folder to the workspace first) › **Match a Picture...** | No file dialog: the words box at once. Type `metal`, Enter: one region; every surface listed is a metal (category `metal` on each line) |
+| MP6 | Command Palette › `EDGEmat: Match a Picture...` | The same file dialog as MP1 |
+| MP7 | **Look:** in MP3's list, the small pictures | Does each look like its surface's name (denim like denim, steel like steel) in about the region's color? |
 
 | Run | Result |
 |---|---|

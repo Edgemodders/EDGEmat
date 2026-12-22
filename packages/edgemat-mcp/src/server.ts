@@ -23,7 +23,7 @@ import {
   applyMaterial, materialsFromModel, applyPatterns, applyRecipe, describeLook, RestyleBrief, generateTexture, envKey, imageAsPng, keysBridgeExe, KeysBridge, McpKeyCaller, type KeyService, makeMaterial, materialSlug, texturePrompt, Services,
   bridgeOver, loadReshape, readPng, reshapeBack, reshapeChange, reshapeFit, reshapeModel, reshapeViews, resize, Tripo, writePng,
   addLook, changedLooks, hidePart, ownMaterial, readLooks, removeLook, renameLook, setLookMaterial, type LookResult,
-  backToGame, backToModel, deskPartFolder, dropPartFiles, gameMaterials, layerPart, partsOf, searchGameMaterials, useGameMaterial, useSurface, meshDecal,
+  backToGame, backToModel, deskPartFolder, dropPartFiles, gameMaterials, layerPart, partsOf, searchGameMaterials, useGameMaterial, useSurface, meshDecal, matchPicture,
   type ColorInfo, type DeskEntry, type LayerInfo, type Library, type MaterialResult, type PatternImage, type MaterialUse, type MeshLook, type MeshSearch, type ServiceId, type SettingsReader, type Template,
 } from "../../../extensions/edgemat/src/core";
 
@@ -979,6 +979,56 @@ server.registerTool(
           ? "It changed on the Desk only: mat_desk to_project with this id puts the changed mesh and its files in a project. View in 3D shows it."
           : "View it in REDcode's 3D view (on the new appearance, when one was made); adjust a layer with mat_edit on the setup. Pack the project and install it (REDcode: Pack and Play) to see it in the game.",
       });
+    } catch (e) {
+      return failure(e);
+    }
+  },
+);
+
+server.registerTool(
+  "mat_match",
+  {
+    annotations: Annotations.read,
+    description:
+      "Matches a picture of a texture to the game's surfaces (EDGEmat's Match a Picture...): splits it into its main color regions and, per region, ranks the surfaces that fit best by color, by look and, when given, by shine. " +
+      "It suggests and writes no game files; put a choice on a part with mat_apply (surface, color) or mat_compose, or let EDGEfab's fab_material set it. " +
+      "Colors are compared as the game draws them (a preset times its surface texture, in linear light), so a surface's `color.hex` here can differ from mat_colors' swatch. newColor: no preset is close (over 0.03); mat_apply's newColor adds the region's color to a copy of the surface. " +
+      "Look compares how strong, how fine and how directional the detail is, at three scales; it is rough on a texture laid out for a mesh (Tripo's), where the islands' painted shading counts as detail, so pass `words` for the material (a category such as 'metal', 'fabric', 'concrete' keeps to it) and the model's own roughness and metal (0 to 1) when known. " +
+      "Pure black over 5% of the picture is taken as the padding between a texture's islands and left out; `used` (a PNG, white where the picture is used) says it exactly. " +
+      "With pictures (default true): the regions painted in their colors, then one strip per region: the region's own sample first, then each surface in its chosen color, in rank order. Look at them before choosing. " +
+      "The first call reads every surface's textures through REDbridge (a minute or two, kept after).",
+    inputSchema: {
+      file: z.string().describe("The picture: a PNG, JPG, TGA or DDS file"),
+      words: z.string().optional().describe("Words for the material, such as 'metal painted', 'leather', 'concrete'; a category word keeps to that category"),
+      roughness: z.number().min(0).max(1).optional().describe("The picture's roughness, 0 smooth to 1 rough (a model's own)"),
+      metal: z.number().min(0).max(1).optional().describe("The picture's metalness, 0 to 1 (a model's own)"),
+      regions: z.number().int().min(1).max(6).optional().describe("Most regions; default 4. 1 for one material"),
+      candidates: z.number().int().min(1).max(12).optional().describe("Surfaces kept per region; default 5"),
+      used: z.string().optional().describe("A PNG, white where the picture is used (a part's UV islands)"),
+      pictures: z.boolean().optional().describe("Return the region map and a strip per region; default true"),
+    },
+  },
+  async ({ file, words, roughness, metal, regions, candidates, used, pictures }) => {
+    try {
+      const withPictures = pictures !== false;
+      const r = await matchPicture(await getBridge(), await library(), cacheDir, { file, words, roughness, metal, regions, candidates, used, pictures: withPictures }, (m, d, t) => t && d && d % 100 === 0 && log(`${m} ${d}/${t}`));
+      const answer = text({
+        picture: r.picture,
+        surfacesScored: r.surfaces,
+        regions: r.regions.map((g) => ({
+          region: g.index + 1, share: `${Math.round(g.share * 100)}%`, color: g.color.plain, hex: g.color.hex, look: g.look,
+          surfaces: g.candidates.map((c) => ({
+            surface: c.surface, title: c.title, category: c.category, color: { name: c.color.name, plain: c.color.plain, hex: c.color.hex, distance: c.color.distance },
+            newColor: c.newColor || undefined, ...(c.newColorReached === false ? { newColorReached: false } : {}),
+            roughness: c.roughness, metal: c.metal, lookDistance: c.lookDistance, score: c.score, why: c.why,
+          })),
+        })),
+        notes: r.notes.length ? r.notes : undefined,
+        next: "Choose per region from the strips (left: the picture's own sample). Put it on with mat_apply surface and color (newColor for a color no preset has), or a worn material with mat_compose.",
+      });
+      if (!withPictures) return answer;
+      const images = [r.regionMap, ...r.regions.map((g) => g.strip)].filter((f): f is string => !!f && fs.existsSync(f)).map((f) => picture(f, 768));
+      return { content: [...answer.content, ...images] };
     } catch (e) {
       return failure(e);
     }

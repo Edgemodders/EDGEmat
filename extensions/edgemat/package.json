@@ -173,6 +173,12 @@
         "icon": "$(filter)"
       },
       {
+        "command": "edgemat.matchPicture",
+        "title": "Match a Picture...",
+        "category": "EDGEmat",
+        "icon": "$(color-mode)"
+      },
+      {
         "command": "edgemat.clearSearch",
         "title": "Clear the Filter",
         "category": "EDGEmat",
@@ -527,6 +533,11 @@
           "group": "navigation@3"
         },
         {
+          "command": "edgemat.matchPicture",
+          "when": "view == edgemat.library",
+          "group": "more@0"
+        },
+        {
           "command": "edgemat.setGameFolder",
           "when": "view == edgemat.library",
           "group": "more@1"
@@ -875,6 +886,11 @@
           "command": "edgemat.openMaterial",
           "when": "resourceFilename =~ /\\.(mlsetup|mlsetup\\.json|mltemplate)$/i",
           "group": "navigation@9"
+        },
+        {
+          "command": "edgemat.matchPicture",
+          "when": "resourceFilename =~ /\\.(png|jpe?g|tga|dds|bmp|tiff?)$/i",
+          "group": "navigation@9"
         }
       ],
       "editor/title/context": [
@@ -957,6 +973,7 @@
     "new-color-check": "node scripts/new-color-check.mjs",
     "compose-check": "node scripts/compose-check.mjs",
     "looks-check": "node scripts/looks-check.mjs",
+    "match-check": "node scripts/match-check.mjs",
     "check:wiki": "node scripts/wiki-check.mjs"
   },
   "dependencies": {

@@ -1,0 +1,691 @@
+// Match a picture (design, "Match a picture", T1 Suggest): a picture of a texture split into its main
+// color regions, and for each region the game surfaces that fit it best, by color, by look and by shine.
+// It suggests; it writes no game files (T2 builds the material).
+//
+// - Regions: k-means in OKLab on a small copy of the picture, lightness weighted down so the shading
+//   painted into a texture (Tripo bakes some in) does not split one material in two.
+// - Color: a surface preset as the bake draws it: preset × 2 × the surface texture's mean, in linear light
+//   (bake.ts's hypothesis, supported in the game by the felt hat and New colors' beige). Not the swatch,
+//   which shows a preset as a screen color.
+// - Look: three measures of a region's detail, the same on each surface's own color texture (its normal
+//   map's relief when the color texture is flat): how strong the detail is, how fine (detail at one pixel
+//   against detail at a few), and whether it runs one way (brushed). Measured on one tile of the surface,
+//   with no idea how large the picture's detail is in the world, so it is rough. **Unverified** weights.
+// - Shine: each roughness and metal Out preset as a number, from its texture's mean through the default In
+//   preset, then the Out preset (bake.ts's order), against the roughness and metal asked for.
+//
+// Surface measures are kept in the cache (looks.json), per texture; textures come from the user's game
+// through REDbridge (loadSurfaceTextures). Nothing here ships with EDGEmat.
+
+import * as crypto from "node:crypto";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { PNG } from "pngjs";
+import type { BridgeClient } from "./bridgeClient";
+import { isFlatNormal, levelPreset, loadSurfaceTextures, surfaceTextureFile } from "./bake";
+import { plainColorName, swatchHex, toLab, type Lab, type Rgb } from "./colors";
+import { searchTemplates, type LevelPreset, type Library, type Progress, type Template } from "./library";
+import { imageAsPng } from "./material";
+import { CloseColor, presetFor } from "./newColor";
+import { flatTextureValue, shownColor } from "./surface";
+
+export const LookVersion = 3;
+
+/** A picture's or a surface's detail: strength (over its lightness: 0 flat, about 0.1 busy), fineness (0 coarse, 1 fine), direction (0 any way, 1 one way). */
+export interface DetailLook { strength: number; fineness: number; direction: number }
+
+export interface MatchRequest {
+  /** The picture: a PNG, or another image REDbridge reads (JPG, TGA, DDS...). */
+  file: string;
+  /** Optional: a PNG the size of the picture (or any size; it is scaled), white where the picture is used (a part's UVs). */
+  used?: string;
+  /** Most regions to split the picture into: 1 to 6, default 4. */
+  regions?: number;
+  /** Surfaces kept per region: 1 to 12, default 5. */
+  candidates?: number;
+  /** Optional words that every surface must match, such as "metal" or "leather" (mat_templates' search). */
+  words?: string;
+  /** Optional: the picture's roughness and metal, 0 to 1 (a model's own, such as Tripo's). */
+  roughness?: number;
+  metal?: number;
+  /** Writes a picture of the regions and, per region, a strip: the region, then each surface in its color. */
+  pictures?: boolean;
+}
+
+export interface MatchColor { name: string; plain: string; hex: string; distance: number; rgb: Rgb }
+
+export interface MatchCandidate {
+  surface: string;
+  title: string;
+  category: string;
+  group: string;
+  /** The surface's closest preset, as the bake draws it on this surface. */
+  color: MatchColor;
+  /** True when no preset is close (over CloseColor): T2 would add the region's color to a copy (New colors). */
+  newColor: boolean;
+  /** How the new color would show, when newColor; false when the surface is too dark to reach it. */
+  newColorReached?: boolean;
+  roughness?: { name: string; value: number };
+  metal?: { name: string; value: number };
+  /** The surface's look, and how far it is from the region's (0 the same; above 1 clearly different). */
+  look: DetailLook;
+  lookDistance: number;
+  /** Lower is better: the color's, the look's and the shine's distances added, each scaled. */
+  score: number;
+  why: string;
+  /** With pictures: this surface in its color, a small PNG. */
+  picture?: string;
+}
+
+export interface MatchRegion {
+  index: number;
+  /** Its share of the picture's used pixels, 0 to 1. */
+  share: number;
+  color: { hex: string; plain: string; rgb: Rgb };
+  look: DetailLook;
+  candidates: MatchCandidate[];
+  /** With pictures: the region's own sample, then each candidate, in one strip. */
+  strip?: string;
+}
+
+export interface MatchResult {
+  picture: { file: string; width: number; height: number };
+  regions: MatchRegion[];
+  /** With pictures: the picture with each region painted in its color. */
+  regionMap?: string;
+  /** How many surfaces were scored. */
+  surfaces: number;
+  notes: string[];
+}
+
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+const toLinear = (v: number) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+const toScreen = (v: number) => (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055);
+const r3 = (v: number) => Math.round(v * 1000) / 1000;
+/** Perceptual lightness from linear light (OKLab's L for greys). */
+const lightness = (r: number, g: number, b: number) => Math.cbrt(0.2126 * r + 0.7152 * g + 0.0722 * b);
+
+// ---- images --------------------------------------------------------------------------------------
+
+interface Rgba { width: number; height: number; data: Uint8Array | Buffer }
+
+/** Box-filtered to at most `side` on the longer side (never enlarged). */
+function shrink(img: Rgba, side: number): Rgba {
+  const f = Math.max(1, Math.ceil(Math.max(img.width, img.height) / side));
+  if (f === 1) return img;
+  const w = Math.max(1, Math.floor(img.width / f)), h = Math.max(1, Math.floor(img.height / f));
+  const out = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const acc = [0, 0, 0, 0];
+    let n = 0;
+    for (let dy = 0; dy < f; dy++) for (let dx = 0; dx < f; dx++) {
+      const o = ((y * f + dy) * img.width + x * f + dx) * 4;
+      // Colors weighted by alpha, so see-through pixels do not darken the edges.
+      const a = img.data[o + 3];
+      acc[0] += img.data[o] * a; acc[1] += img.data[o + 1] * a; acc[2] += img.data[o + 2] * a; acc[3] += a;
+      n++;
+    }
+    const o = (y * w + x) * 4;
+    for (let k = 0; k < 3; k++) out[o + k] = acc[3] ? Math.round(acc[k] / acc[3]) : 0;
+    out[o + 3] = Math.round(acc[3] / n);
+  }
+  return { width: w, height: h, data: out };
+}
+
+/** Separable box blur of radius r; `wrap` for tiling textures, else the edges are held. */
+function blur(v: Float32Array, w: number, h: number, r: number, wrap: boolean): Float32Array {
+  const tmp = new Float32Array(v.length), out = new Float32Array(v.length), n = 2 * r + 1;
+  const at = (i: number, size: number) => (wrap ? ((i % size) + size) % size : Math.max(0, Math.min(size - 1, i)));
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let s = 0;
+    for (let d = -r; d <= r; d++) s += v[y * w + at(x + d, w)];
+    tmp[y * w + x] = s / n;
+  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let s = 0;
+    for (let d = -r; d <= r; d++) s += tmp[at(y + d, h) * w + x];
+    out[y * w + x] = s / n;
+  }
+  return out;
+}
+
+/** The look of a lightness image, over the pixels `inside` marks (all when undefined). */
+function lookOf(L: Float32Array, w: number, h: number, inside: Uint8Array | undefined, wrap: boolean): DetailLook {
+  const b1 = blur(L, w, h, 1, wrap), b4 = blur(L, w, h, 4, wrap);
+  let sf = 0, sm = 0, jxx = 0, jyy = 0, jxy = 0, n = 0, sl = 0;
+  const at = (x: number, y: number) => b1[(wrap ? (y + h) % h : Math.max(0, Math.min(h - 1, y))) * w + (wrap ? (x + w) % w : Math.max(0, Math.min(w - 1, x)))];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x;
+    if (inside && !inside[i]) continue;
+    const f = L[i] - b1[i], m = b1[i] - b4[i];
+    sf += f * f; sm += m * m; sl += L[i];
+    const gx = (at(x + 1, y) - at(x - 1, y)) / 2, gy = (at(x, y + 1) - at(x, y - 1)) / 2;
+    jxx += gx * gx; jyy += gy * gy; jxy += gx * gy;
+    n++;
+  }
+  if (!n) return { strength: 0, fineness: 0.5, direction: 0 };
+  const rf = Math.sqrt(sf / n), rm = Math.sqrt(sm / n);
+  // Relative to the lightness: a color preset scales a surface's lightness (L is a cube root of light,
+  // and the bake multiplies light), so its detail's strength over its lightness stays the same in any color.
+  return {
+    strength: r3(Math.hypot(rf, rm) / Math.max(0.05, sl / n)),
+    fineness: r3(rf / (rf + rm + 1e-6)),
+    direction: r3(Math.sqrt((jxx - jyy) ** 2 + 4 * jxy * jxy) / (jxx + jyy + 1e-12)),
+  };
+}
+
+/** How far apart two looks are: 0 the same, above 1 clearly different (**unverified** scale). */
+export function lookDistance(a: DetailLook, b: DetailLook): number {
+  const s = Math.abs(Math.log((a.strength + 0.004) / (b.strength + 0.004))) / 1.6;
+  return r3(s + Math.abs(a.fineness - b.fineness) * 2 + Math.abs(a.direction - b.direction) * 1.5);
+}
+
+// ---- surfaces ------------------------------------------------------------------------------------
+
+/** looks: one tile measured at 256, 128 and 64 pixels, since a picture's detail can be at any scale; the closest counts. */
+interface TextureMeasure { looks: DetailLook[]; mean: Rgb; relief?: boolean }
+interface LooksFile { version: number; textures: Record<string, TextureMeasure | null> }
+
+const LooksName = "looks.json";
+const MeasureSide = 256;
+
+function readLooks(dir: string): LooksFile {
+  try {
+    const f = JSON.parse(fs.readFileSync(path.join(dir, LooksName), "utf8")) as LooksFile;
+    if (f.version === LookVersion) return f;
+  } catch {
+    // Measured again.
+  }
+  return { version: LookVersion, textures: {} };
+}
+
+function readCached(dir: string, gamePath: string): Rgba | undefined {
+  const file = surfaceTextureFile(dir, gamePath);
+  if (!fs.existsSync(file)) return undefined;
+  try {
+    return shrink(PNG.sync.read(fs.readFileSync(file)), MeasureSide);
+  } catch {
+    return undefined;
+  }
+}
+
+/** A surface's color texture measured: its look and its mean in linear light; its normal map's relief when the color is flat. */
+function measureSurface(dir: string, t: Template): TextureMeasure | undefined {
+  const color = t.textures.color ? readCached(dir, t.textures.color) : undefined;
+  if (!color) return undefined;
+  const n = color.width * color.height, mean: Rgb = [0, 0, 0];
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) mean[k] += toLinear(color.data[i * 4 + k] / 255);
+  const lightOf = (img: Rgba) => {
+    const L = new Float32Array(img.width * img.height);
+    for (let i = 0; i < L.length; i++) L[i] = lightness(toLinear(img.data[i * 4] / 255), toLinear(img.data[i * 4 + 1] / 255), toLinear(img.data[i * 4 + 2] / 255));
+    return L;
+  };
+  const atScales = (img: Rgba, value: (img: Rgba) => Float32Array, scale = 1) =>
+    MeasureScales.map((side) => {
+      const s = shrink(img, side);
+      const look = lookOf(value(s), s.width, s.height, undefined, true);
+      return { ...look, strength: r3(look.strength * scale) };
+    });
+  let looks = atScales(color, lightOf);
+  let relief = false;
+  if (looks[0].strength < 0.01 && t.textures.normal && !isFlatNormal(t.textures.normal)) {
+    // The detail is all in the bumps: the normal map's X as shading, as the thumbnails show it, a quarter as
+    // strong as the map's own swing (scale **unverified**).
+    const nm = readCached(dir, t.textures.normal);
+    if (nm) {
+      looks = atScales(nm, (img) => Float32Array.from({ length: img.width * img.height }, (_, i) => img.data[i * 4] / 255), 0.25);
+      relief = true;
+    }
+  }
+  return { looks, mean: mean.map((v) => v / n) as Rgb, ...(relief ? { relief } : {}) };
+}
+
+const MeasureScales = [256, 128, 64];
+
+/** The closest of a surface's looks at its scales, and how far it is. */
+function closestLook(target: DetailLook, looks: DetailLook[]): { look: DetailLook; distance: number } {
+  let best = { look: looks[0], distance: lookDistance(target, looks[0]) };
+  for (const l of looks.slice(1)) {
+    const d = lookDistance(target, l);
+    if (d < best.distance) best = { look: l, distance: d };
+  }
+  return best;
+}
+
+/** A data map's mean (roughness, metal) from the cache, 0 to 1 as stored; a flat default's value; 0.5 when unknown. */
+function dataMean(dir: string, texture: string | undefined, cache: Map<string, number>): number {
+  if (!texture) return 0.5;
+  const flat = flatTextureValue(texture);
+  if (flat !== undefined) return flat;
+  const key = texture.toLowerCase();
+  const had = cache.get(key);
+  if (had !== undefined) return had;
+  const img = readCached(dir, texture);
+  let m = 0.5;
+  if (img) {
+    let s = 0;
+    for (let i = 0; i < img.width * img.height; i++) s += img.data[i * 4];
+    m = s / (img.width * img.height) / 255;
+  }
+  cache.set(key, m);
+  return m;
+}
+
+const applyLevel = (p: LevelPreset, x: number) => clamp01(p.scale * x + p.bias);
+
+/** Each Out preset of a surface's roughness or metal as a number (bake.ts's order: In, then Out). */
+function shineValues(dir: string, t: Template, kind: "rough" | "metal", cache: Map<string, number>): { name: string; value: number }[] {
+  const texture = kind === "rough" ? t.textures.roughness : t.textures.metalness;
+  const pin = levelPreset(t, kind === "rough" ? "roughLevelsIn" : "metalLevelsIn", "");
+  const x = applyLevel(pin, dataMean(dir, texture, cache));
+  return (kind === "rough" ? t.roughLevelsOut : t.metalLevelsOut).map((p) => ({ name: p.name, value: r3(applyLevel(p, x)) }));
+}
+
+/** A preset as the bake draws it on a surface whose color texture's linear mean is `mean`. */
+export function shownPreset(name: string, preset: Rgb, mean: Rgb | undefined): Rgb {
+  const own = shownColor(name);
+  if (own) return own;
+  if (!mean) return preset.map(clamp01) as Rgb;
+  return preset.map((v, k) => clamp01(toScreen(Math.min(1, v * 2 * mean[k])))) as Rgb;
+}
+
+// ---- regions -------------------------------------------------------------------------------------
+
+/** How much lightness counts against color when splitting into regions: shading changes lightness most. */
+const LightnessWeight = 0.5;
+const SplitSide = 192;
+const LookSide = 512;
+
+interface Split { k: number; centers: Lab[]; labels: Int32Array; shares: number[] }
+
+/** k-means in weighted OKLab, seeded by the farthest point, a fixed number of rounds (deterministic). */
+function kmeans(px: Float32Array, n: number, k: number): { centers: Float32Array; labels: Int32Array; sse: number } {
+  const centers = new Float32Array(k * 3), labels = new Int32Array(n);
+  // First center: the mean; each next one: the point farthest from all so far.
+  const mean = [0, 0, 0];
+  for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) mean[c] += px[i * 3 + c] / n;
+  const dist = new Float32Array(n).fill(Infinity);
+  let seed = 0, far = -1;
+  for (let i = 0; i < n; i++) {
+    const d = (px[i * 3] - mean[0]) ** 2 + (px[i * 3 + 1] - mean[1]) ** 2 + (px[i * 3 + 2] - mean[2]) ** 2;
+    if (d > far) { far = d; seed = i; }
+  }
+  // With k = 1 the center is the mean.
+  if (k === 1) centers.set(mean, 0);
+  else centers.set(px.subarray(seed * 3, seed * 3 + 3), 0);
+  for (let j = 1; j < k; j++) {
+    let best = 0, bestD = -1;
+    for (let i = 0; i < n; i++) {
+      const d = (px[i * 3] - centers[(j - 1) * 3]) ** 2 + (px[i * 3 + 1] - centers[(j - 1) * 3 + 1]) ** 2 + (px[i * 3 + 2] - centers[(j - 1) * 3 + 2]) ** 2;
+      if (d < dist[i]) dist[i] = d;
+      if (dist[i] > bestD) { bestD = dist[i]; best = i; }
+    }
+    centers.set(px.subarray(best * 3, best * 3 + 3), j * 3);
+  }
+  let sse = 0;
+  for (let round = 0; round < 20; round++) {
+    sse = 0;
+    const sum = new Float64Array(k * 3), count = new Float64Array(k);
+    for (let i = 0; i < n; i++) {
+      let bj = 0, bd = Infinity;
+      for (let j = 0; j < k; j++) {
+        const d = (px[i * 3] - centers[j * 3]) ** 2 + (px[i * 3 + 1] - centers[j * 3 + 1]) ** 2 + (px[i * 3 + 2] - centers[j * 3 + 2]) ** 2;
+        if (d < bd) { bd = d; bj = j; }
+      }
+      labels[i] = bj; sse += bd; count[bj]++;
+      for (let c = 0; c < 3; c++) sum[bj * 3 + c] += px[i * 3 + c];
+    }
+    let moved = 0;
+    for (let j = 0; j < k; j++) if (count[j]) for (let c = 0; c < 3; c++) {
+      const v = sum[j * 3 + c] / count[j];
+      moved += Math.abs(v - centers[j * 3 + c]);
+      centers[j * 3 + c] = v;
+    }
+    if (moved < 1e-5) break;
+  }
+  return { centers, labels, sse };
+}
+
+/** Regions this close (weighted OKLab) are one: a texture's threads, or shading painted over one material (**unverified**). */
+const SplitApart = 0.06;
+
+/**
+ * The picture's regions: k from 1 up to `most`, each more only while it lowers the spread by at least
+ * 30%, leaves no region under 3%, and keeps every two centers SplitApart or more apart (**unverified**
+ * thresholds). `px` is the smoothed picture, so a texture's fine detail does not split it.
+ */
+function splitRegions(px: Float32Array, n: number, most: number): Split {
+  let chosen = kmeans(px, n, 1), k = 1;
+  for (let next = 2; next <= most; next++) {
+    const r = kmeans(px, n, next);
+    const counts = new Array(next).fill(0);
+    for (let i = 0; i < n; i++) counts[r.labels[i]]++;
+    let closest = Infinity;
+    for (let a = 0; a < next; a++) for (let b = a + 1; b < next; b++) {
+      closest = Math.min(closest, Math.hypot(r.centers[a * 3] - r.centers[b * 3], r.centers[a * 3 + 1] - r.centers[b * 3 + 1], r.centers[a * 3 + 2] - r.centers[b * 3 + 2]));
+    }
+    if (r.sse > chosen.sse * 0.7 || Math.min(...counts) < n * 0.03 || closest < SplitApart) break;
+    chosen = r; k = next;
+  }
+  const counts = new Array(k).fill(0);
+  for (let i = 0; i < n; i++) counts[chosen.labels[i]]++;
+  const centers: Lab[] = [];
+  for (let j = 0; j < k; j++) centers.push([chosen.centers[j * 3] / LightnessWeight, chosen.centers[j * 3 + 1], chosen.centers[j * 3 + 2]]);
+  return { k, centers, labels: chosen.labels, shares: counts.map((c) => c / n) };
+}
+
+/**
+ * The picture in OKLab, each used pixel the mean (in linear light) of the used pixels within r, so a
+ * texture's fine detail does not split it into regions. NaN where the picture is not used.
+ */
+function smoothLab(img: Rgba, r: number, used: (x: number, y: number) => boolean): Float32Array {
+  const w = img.width, h = img.height, n = w * h;
+  const ch = [new Float32Array(n), new Float32Array(n), new Float32Array(n)], weight = new Float32Array(n);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x;
+    if (!used(x, y)) continue;
+    for (let k = 0; k < 3; k++) ch[k][i] = toLinear(img.data[i * 4 + k] / 255);
+    weight[i] = 1;
+  }
+  const blurred = ch.map((c) => blur(c, w, h, r, false)), wb = blur(weight, w, h, r, false);
+  const out = new Float32Array(n * 3).fill(NaN);
+  for (let i = 0; i < n; i++) {
+    if (!weight[i] || wb[i] <= 0) continue;
+    out.set(toLab([0, 1, 2].map((k) => clamp01(toScreen(blurred[k][i] / wb[i]))) as Rgb), i * 3);
+  }
+  return out;
+}
+
+// ---- matching ------------------------------------------------------------------------------------
+
+/** Per region, the closest of the centers in weighted OKLab. */
+function nearestCenter(lab: Lab, centers: Lab[]): number {
+  let best = 0, bd = Infinity;
+  centers.forEach((c, j) => {
+    const d = ((lab[0] - c[0]) * LightnessWeight) ** 2 + (lab[1] - c[1]) ** 2 + (lab[2] - c[2]) ** 2;
+    if (d < bd) { bd = d; best = j; }
+  });
+  return best;
+}
+
+async function readPicture(bridge: BridgeClient, file: string): Promise<Rgba> {
+  if (!fs.existsSync(file)) throw new Error(`EDGEmat: no picture at ${file}.`);
+  const bytes = await imageAsPng(bridge, fs.readFileSync(file), path.extname(file) || ".png");
+  return PNG.sync.read(bytes);
+}
+
+const sampleTile = 96;
+
+function writePngFile(file: string, w: number, h: number, data: Uint8Array): void {
+  const p = new PNG({ width: w, height: h });
+  p.data = Buffer.from(data.buffer, data.byteOffset, data.length);
+  fs.writeFileSync(file, PNG.sync.write(p));
+}
+
+/** A tile of a surface in a color (screen preset), as the bake draws it: the texture × 2 × preset, linear. Repeated twice each way. */
+function surfaceTile(dir: string, t: Template, preset: Rgb): Uint8Array {
+  const out = new Uint8Array(sampleTile * sampleTile * 4);
+  const tex = t.textures.color ? readCached(dir, t.textures.color) : undefined;
+  for (let y = 0; y < sampleTile; y++) for (let x = 0; x < sampleTile; x++) {
+    const o = (y * sampleTile + x) * 4;
+    for (let k = 0; k < 3; k++) {
+      let v = 0.5;
+      if (tex) {
+        const sx = Math.floor(((x * 2) % sampleTile) * tex.width / sampleTile), sy = Math.floor(((y * 2) % sampleTile) * tex.height / sampleTile);
+        v = toLinear(tex.data[(sy * tex.width + sx) * 4 + k] / 255);
+      }
+      out[o + k] = Math.round(clamp01(toScreen(Math.min(1, preset[k] * 2 * v))) * 255);
+    }
+    out[o + 3] = 255;
+  }
+  return out;
+}
+
+/**
+ * The surfaces that fit each color region of a picture best (design, "Match a picture", T1). Reads the
+ * picture, splits it, measures each region, scores every surface (or those matching `words`), and keeps
+ * the best few per region, one per surface group where it can. Loads the surfaces' textures through the
+ * bridge the first time (a minute or two; kept after).
+ */
+export async function matchPicture(bridge: BridgeClient, lib: Library, dir: string, req: MatchRequest, progress: Progress = () => undefined): Promise<MatchResult> {
+  const notes: string[] = [];
+  const most = Math.max(1, Math.min(6, Math.round(req.regions ?? 4)));
+  const keep = Math.max(1, Math.min(12, Math.round(req.candidates ?? 5)));
+
+  progress("Reading the picture");
+  const full = await readPicture(bridge, req.file);
+  let usedMask: Rgba | undefined;
+  if (req.used) usedMask = await readPicture(bridge, req.used);
+  // Without a used mask: a texture laid out for a mesh (Tripo's) is padded with pure black between its
+  // islands. When over 5% of the picture is pure black (each channel 6 or under), that is padding, not a
+  // material (a part that really is pure black needs the used mask).
+  let padding = false;
+  if (!usedMask) {
+    let black = 0;
+    for (let i = 0; i < full.width * full.height; i++) {
+      const o = i * 4;
+      if (full.data[o + 3] >= 128 && full.data[o] <= 6 && full.data[o + 1] <= 6 && full.data[o + 2] <= 6) black++;
+    }
+    padding = black > full.width * full.height * 0.05;
+    // Made see-through, so the smaller copies (weighted by alpha) do not darken the islands' edges.
+    if (padding) for (let i = 0; i < full.width * full.height; i++) {
+      const o = i * 4;
+      if (full.data[o] <= 6 && full.data[o + 1] <= 6 && full.data[o + 2] <= 6) full.data[o + 3] = 0;
+    }
+    if (padding) notes.push(`${Math.round((black / (full.width * full.height)) * 100)}% of the picture is pure black, taken as the padding between a texture's islands and left out. Give a used mask to count it.`);
+  }
+  const isUsed = (img: Rgba, x: number, y: number): boolean => {
+    const o = (y * img.width + x) * 4;
+    if (img.data[o + 3] < 128) return false;
+    if (!usedMask) return true;
+    const ux = Math.min(usedMask.width - 1, Math.floor((x * usedMask.width) / img.width)), uy = Math.min(usedMask.height - 1, Math.floor((y * usedMask.height) / img.height));
+    return usedMask.data[(uy * usedMask.width + ux) * 4] >= 128;
+  };
+
+  // Regions from a small copy.
+  const small = shrink(full, SplitSide);
+  const smallLab = smoothLab(small, 2, (x, y) => isUsed(small, x, y));
+  const pts: number[] = [];
+  for (let i = 0; i < small.width * small.height; i++) {
+    if (Number.isNaN(smallLab[i * 3])) continue;
+    pts.push(smallLab[i * 3] * LightnessWeight, smallLab[i * 3 + 1], smallLab[i * 3 + 2]);
+  }
+  const n = pts.length / 3;
+  if (n < 16) throw new Error("EDGEmat: the picture has almost nothing to match: it is see-through, or the used mask leaves too little.");
+  const split = splitRegions(Float32Array.from(pts), n, most);
+
+  // Each region's color and look, on a larger copy, so fine detail survives.
+  const big = shrink(full, LookSide);
+  const bw = big.width, bh = big.height, bn = bw * bh;
+  const L = new Float32Array(bn), label = new Int32Array(bn).fill(-1);
+  const sums = split.centers.map(() => ({ rgb: [0, 0, 0], n: 0, Ls: [] as number[] }));
+  // Labels from the smoothed picture (the same smoothing at this size), so a thread takes its region's label.
+  const bigLab = smoothLab(big, Math.max(2, Math.round((2 * Math.max(bw, bh)) / Math.max(small.width, small.height))), (x, y) => isUsed(big, x, y));
+  for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
+    const i = y * bw + x, o = i * 4;
+    L[i] = lightness(toLinear(big.data[o] / 255), toLinear(big.data[o + 1] / 255), toLinear(big.data[o + 2] / 255));
+    if (Number.isNaN(bigLab[i * 3])) continue;
+    const j = nearestCenter([bigLab[i * 3], bigLab[i * 3 + 1], bigLab[i * 3 + 2]], split.centers);
+    label[i] = j;
+    sums[j].Ls.push(L[i]);
+  }
+  // A region's color: the linear mean of its pixels between its 10th and 90th lightness, so shadows and highlights painted in count less.
+  const bounds = sums.map((s) => {
+    const sorted = s.Ls.slice().sort((a, b) => a - b);
+    return sorted.length ? [sorted[Math.floor(sorted.length * 0.1)], sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.9))]] : [0, 1];
+  });
+  for (let i = 0; i < bn; i++) {
+    const j = label[i];
+    if (j < 0 || L[i] < bounds[j][0] || L[i] > bounds[j][1]) continue;
+    const o = i * 4;
+    sums[j].rgb[0] += toLinear(big.data[o] / 255); sums[j].rgb[1] += toLinear(big.data[o + 1] / 255); sums[j].rgb[2] += toLinear(big.data[o + 2] / 255);
+    sums[j].n++;
+  }
+  const regions = split.centers.map((_, j) => {
+    // Inside: the region's pixels whose 9×9 neighbourhood is all the region, so its edges do not count as detail.
+    const mine = new Float32Array(bn);
+    for (let i = 0; i < bn; i++) mine[i] = label[i] === j ? 1 : 0;
+    const core = blur(mine, bw, bh, 4, false);
+    let inside = new Uint8Array(bn), count = 0;
+    for (let i = 0; i < bn; i++) if (core[i] > 0.999) { inside[i] = 1; count++; }
+    if (count < 200) { inside = new Uint8Array(bn); for (let i = 0; i < bn; i++) inside[i] = label[i] === j ? 1 : 0; }
+    const s = sums[j];
+    const rgb = (s.n ? s.rgb.map((v) => clamp01(toScreen(v / s.n))) : [0.5, 0.5, 0.5]) as Rgb;
+    return { j, share: split.shares[j], rgb, look: lookOf(L, bw, bh, inside, false), inside };
+  });
+  regions.sort((a, b) => b.share - a.share);
+
+  // The surfaces to score.
+  // Not the engine's defaults or its debug surfaces (a UV test grid): they are no material to give anything.
+  let templates = lib.templates.filter((t) => t.colors.length && t.textures.color && !/^(default|debug)$/i.test(t.category) && !/debug/i.test(t.name));
+  if (req.words?.trim()) {
+    // A word that names a category (metal, fabric, concrete...) means that category, not every name holding it ("nylon metallic").
+    const categories = new Set(templates.map((t) => t.category.toLowerCase()));
+    const words = req.words.trim().toLowerCase().split(/\s+/);
+    const inCategory = words.filter((w) => categories.has(w));
+    const rest = words.filter((w) => !categories.has(w)).join(" ");
+    const pool = inCategory.length ? templates.filter((t) => inCategory.includes(t.category.toLowerCase())) : templates;
+    const found = rest ? searchTemplates({ ...lib, templates: pool }, rest) : pool;
+    if (found.length) templates = found;
+    else notes.push(`No surface matches "${req.words}": every surface was scored.`);
+  }
+
+  // Their textures and measures (once; kept in the cache).
+  const looks = readLooks(dir);
+  const todo = templates.filter((t) => !(t.textures.color!.toLowerCase() in looks.textures));
+  if (todo.length) {
+    progress(`Reading ${todo.length} surfaces' textures (once)`);
+    let done = 0;
+    for (const t of todo) {
+      await loadSurfaceTextures(bridge, lib, dir, [t.path]);
+      looks.textures[t.textures.color!.toLowerCase()] = measureSurface(dir, t) ?? null;
+      progress("Reading surfaces' textures", ++done, todo.length);
+    }
+    fs.writeFileSync(path.join(dir, LooksName), JSON.stringify(looks));
+  }
+  const missing = templates.filter((t) => !looks.textures[t.textures.color!.toLowerCase()]).length;
+  if (missing) notes.push(`${missing} surfaces' color textures could not be read: they are scored by color as their swatches show it, with no look.`);
+
+  progress("Scoring surfaces");
+  const dataCache = new Map<string, number>();
+  const surfaces = templates.map((t) => {
+    const m = looks.textures[t.textures.color!.toLowerCase()] ?? undefined;
+    const colors = t.colors.map((c) => {
+      const shown = shownPreset(c.name, c.rgb, m?.mean);
+      return { name: c.name, rgb: c.rgb, shown, lab: toLab(shown) };
+    });
+    const rough = req.roughness !== undefined ? shineValues(dir, t, "rough", dataCache) : [];
+    const metal = req.metal !== undefined ? shineValues(dir, t, "metal", dataCache) : [];
+    return { t, m, colors, rough, metal };
+  });
+
+  const result: MatchRegion[] = regions.map((r, index) => {
+    const target = toLab(r.rgb);
+    const scored = surfaces.map(({ t, m, colors, rough, metal }) => {
+      let best = colors[0], bd = Infinity;
+      for (const c of colors) {
+        const d = Math.hypot(c.lab[0] - target[0], c.lab[1] - target[1], c.lab[2] - target[2]);
+        if (d < bd) { bd = d; best = c; }
+      }
+      const near = m ? closestLook(r.look, m.looks) : undefined;
+      const look = near?.look ?? { strength: 0, fineness: 0.5, direction: 0 };
+      const ld = near ? near.distance : 1;
+      const nearest = <T extends { value: number }>(list: T[], v?: number) => (v === undefined || !list.length ? undefined : list.reduce((a, b) => (Math.abs(b.value - v) < Math.abs(a.value - v) ? b : a)));
+      const ro = nearest(rough, req.roughness), me = nearest(metal, req.metal);
+      // Scaled so 1 is "clearly off" in each: color 0.1 in OKLab, look 1, shine 0.4. A new color costs a little, as it is a change.
+      const newColor = bd > CloseColor;
+      const colorTerm = newColor ? 0.3 + Math.min(bd, 0.3) / 0.3 : bd / 0.1;
+      const shineTerm = (ro ? Math.abs(ro.value - req.roughness!) / 0.4 : 0) + (me ? Math.abs(me.value - req.metal!) / 0.4 : 0);
+      // A look read from bumps is a guess at how they shade (scale unverified), so it counts half.
+      const score = r3(colorTerm + (m?.relief ? 0.4 : 0.8) * ld + shineTerm);
+      return { t, m, best, bd, look, ld, ro, me, newColor, score };
+    });
+    scored.sort((a, b) => a.score - b.score);
+    // One per surface group first, so the list is not five versions of one leather; then the rest.
+    const picked: typeof scored = [], groups = new Set<string>();
+    for (const s of scored) {
+      if (picked.length >= keep) break;
+      const g = `${s.t.category}/${s.t.group}`;
+      if (groups.has(g)) continue;
+      groups.add(g); picked.push(s);
+    }
+    for (const s of scored) if (picked.length < keep && !picked.includes(s)) picked.push(s);
+    picked.sort((a, b) => a.score - b.score);
+
+    const candidates = picked.map((s): MatchCandidate => {
+      const reach = s.newColor ? presetFor(r.rgb, s.m?.mean ?? [0.5, 0.5, 0.5]) : undefined;
+      const why = [
+        s.newColor ? `no color close (nearest ${r3(s.bd)}); a new one would be added` : s.bd < 0.02 ? "color the same to the eye" : `color close (${r3(s.bd)})`,
+        !s.m ? "look unknown" : s.ld < 0.3 ? "look alike" : s.ld < 0.7 ? "look somewhat alike" : "look differs",
+        s.m?.relief ? "its detail is in its bumps" : "",
+        s.ro ? `roughness ${s.ro.value} (${s.ro.name})` : "",
+        s.me ? `metal ${s.me.value} (${s.me.name})` : "",
+        reach && !reach.reached ? "too dark to reach the color in full" : "",
+      ].filter(Boolean).join("; ");
+      return {
+        surface: s.t.path, title: s.t.title, category: s.t.category, group: s.t.group,
+        color: { name: s.best.name, plain: plainColorName(s.best.shown), hex: swatchHex(s.best.shown), distance: r3(s.bd), rgb: s.best.rgb },
+        newColor: s.newColor,
+        ...(reach ? { newColorReached: reach.reached } : {}),
+        ...(s.ro ? { roughness: s.ro } : {}), ...(s.me ? { metal: s.me } : {}),
+        look: s.look, lookDistance: s.ld, score: s.score, why,
+      };
+    });
+    return { index, share: r3(r.share), color: { hex: swatchHex(r.rgb), plain: plainColorName(r.rgb), rgb: r.rgb.map(r3) as Rgb }, look: r.look, candidates };
+  });
+
+  const out: MatchResult = { picture: { file: req.file, width: full.width, height: full.height }, regions: result, surfaces: templates.length, notes };
+  if (regions.length === 1 && most > 1) notes.push("The picture reads as one material: one region.");
+
+  if (req.pictures) {
+    progress("Drawing pictures");
+    const folder = path.join(dir, "match");
+    fs.mkdirSync(folder, { recursive: true });
+    const id = crypto.createHash("sha1").update(`${req.file}:${fs.statSync(req.file).mtimeMs}:${JSON.stringify(req)}`).digest("hex").slice(0, 12);
+    // The region map: each region painted in its color, the unused parts dark.
+    const map = new Uint8Array(bn * 4);
+    const colorOf = new Map(regions.map((r) => [r.j, r.rgb]));
+    for (let i = 0; i < bn; i++) {
+      const c = label[i] >= 0 ? colorOf.get(label[i])! : ([0.08, 0.08, 0.08] as Rgb);
+      for (let k = 0; k < 3; k++) map[i * 4 + k] = Math.round(c[k] * 255);
+      map[i * 4 + 3] = 255;
+    }
+    out.regionMap = path.join(folder, `${id}-regions.png`);
+    writePngFile(out.regionMap, bw, bh, map);
+    const byPath = new Map(templates.map((t) => [t.path, t]));
+    result.forEach((region, ri) => {
+      const r = regions[ri];
+      // The region's sample: the square of its inside pixels around their middle.
+      let cx = 0, cy = 0, cn = 0;
+      for (let i = 0; i < bn; i++) if (r.inside[i]) { cx += i % bw; cy += Math.floor(i / bw); cn++; }
+      cx = cn ? cx / cn : bw / 2; cy = cn ? cy / cn : bh / 2;
+      // The nearest inside pixel to the middle, in case the region is ring-shaped.
+      let best = 0, bd = Infinity;
+      for (let i = 0; i < bn; i++) if (r.inside[i]) { const d = (i % bw - cx) ** 2 + (Math.floor(i / bw) - cy) ** 2; if (d < bd) { bd = d; best = i; } }
+      const side = Math.min(sampleTile, bw, bh), x0 = Math.max(0, Math.min(bw - side, (best % bw) - side / 2)), y0 = Math.max(0, Math.min(bh - side, Math.floor(best / bw) - side / 2));
+      const tiles = 1 + region.candidates.length, gap = 4, W = tiles * sampleTile + (tiles - 1) * gap;
+      const strip = new Uint8Array(W * sampleTile * 4);
+      for (let y = 0; y < sampleTile; y++) for (let x = 0; x < sampleTile; x++) {
+        const sx = Math.floor(x0 + (x * side) / sampleTile), sy = Math.floor(y0 + (y * side) / sampleTile), so = (sy * bw + sx) * 4, o = (y * W + x) * 4;
+        // Only the region's own pixels; the rest (other regions, padding) a flat dark grey.
+        const mine = label[sy * bw + sx] === r.j;
+        for (let k = 0; k < 3; k++) strip[o + k] = mine ? big.data[so + k] : 20;
+        strip[o + 3] = 255;
+      }
+      region.candidates.forEach((c, ci) => {
+        const t = byPath.get(c.surface)!;
+        const mean = looks.textures[t.textures.color!.toLowerCase()]?.mean;
+        const preset = c.newColor ? presetFor(region.color.rgb, mean ?? [0.5, 0.5, 0.5]).preset : c.color.rgb;
+        const tile = surfaceTile(dir, t, shownColor(c.color.name) && !c.newColor ? (shownColor(c.color.name)!.map(toLinear).map((v, k) => v / (2 * (mean?.[k] ?? 0.5))) as Rgb) : preset);
+        c.picture = path.join(folder, `${id}-r${ri + 1}-c${ci + 1}.png`);
+        writePngFile(c.picture, sampleTile, sampleTile, tile);
+        const left = (ci + 1) * (sampleTile + gap);
+        for (let y = 0; y < sampleTile; y++) strip.set(tile.subarray(y * sampleTile * 4, (y + 1) * sampleTile * 4), (y * W + left) * 4);
+      });
+      region.strip = path.join(folder, `${id}-r${ri + 1}.png`);
+      writePngFile(region.strip, W, sampleTile, strip);
+    });
+  }
+  progress("Done");
+  return out;
+}
