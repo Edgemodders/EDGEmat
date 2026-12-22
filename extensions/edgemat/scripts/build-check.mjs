@@ -6,7 +6,8 @@
 // 3. The setup opens in the setup editor's reader with the mask set and as many layers as regions, each
 // showing. 4. The comparison picture (the picture beside the bake) is written. 5. A choice for region 1 is
 // kept. 6. With three tries, no region comes out farther than with the best alone, and the files are the kept build's.
-// 7. A picture that repeats is scattered by microblends. 8. No raised shapes the picture lacks; the part's size is read. Run `npm run build` first. Steps: docs/testing.md, "Build check".
+// 7. A picture that repeats is scattered by microblends. 8. No raised shapes the picture lacks; the part's size is read.
+// 9. Words for one region name its surface, the others keep theirs. Run `npm run build` first. Steps: docs/testing.md, "Build check".
 //
 //   node scripts/build-check.mjs [--keep]
 //   node scripts/build-check.mjs --picture <file> [--words <w>]   builds that picture onto the dumpster's body and prints the answer
@@ -128,6 +129,11 @@ try {
   const reliefs = r5.layerList.map((l) => r5.match.regions[l.region - 1].candidates.find((c) => c.surface.toLowerCase() === l.surface.replace(/\\edgemat\\([^\\]+)$/i, "\\$1").toLowerCase()));
   check(reliefs.every((c) => c && c.relief < 0.06) && !r5.layerList.some((l) => /stud|corrugated/.test(l.surface)) && r5.notes.some((n) => /the part spans about/.test(n)),
     `8. metal painted: ${reliefs.map((c) => `${c?.title} (relief ${c?.relief})`).join(", ")}; ${r5.difference?.overall} from the picture; ${r5.notes.find((n) => /^Tiling|Tiling \d/.test(n))}`);
+  // 9. Words for one region: the brown of the painted metal is rust, the others stay painted.
+  const brown = r5.match.regions.find((x) => /brown/.test(x.color.plain) && x.index > 0);
+  const r6 = brown && await core.buildFromPicture(bridge, lib, dir, archive, { file: picture, words: "metal painted", regionWords: [{ region: brown.index + 1, words: "rust" }], mesh, part: body, onPart: true, tries: 3 }, undefined, () => undefined);
+  check(!!r6 && r6.layerList.every((l) => (l.region === brown.index + 1 ? /rust/i : /painted/i).test(l.surface)),
+    `9. rust for region ${brown ? brown.index + 1 : "?"} (${brown?.color.plain}): ${r6?.layerList.map((l) => path.win32.basename(l.surface, ".mltemplate")).join(", ")}; ${r6?.difference?.overall} from the picture`);
 } catch (e) {
   check(false, e instanceof Error ? e.stack ?? e.message : String(e));
 } finally {

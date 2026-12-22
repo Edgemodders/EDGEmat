@@ -158,7 +158,7 @@ async function scaled(bridge: BridgeClient, file: string, w: number, h: number):
  */
 export async function buildFromPicture(bridge: BridgeClient, lib: Library, dir: string, archive: string, req: BuildRequest, folder = partFolder(req.mesh), progress: Progress = () => undefined): Promise<BuildResult> {
   if (!req.onPart && !req.appearance?.trim()) throw new Error("EDGEmat: name the new appearance, or pass onPart to change the part itself.");
-  const match = await matchPicture(bridge, lib, dir, { ...req, regions: req.regions ?? 6, labels: true, pictures: false }, progress);
+  const match = await matchPicture(bridge, lib, dir, { ...req, labels: true, pictures: false }, progress);
   const map = match.labelMap!;
   delete match.labelMap;
   let best = await buildOnce(bridge, lib, dir, archive, req, folder, progress, match, map);

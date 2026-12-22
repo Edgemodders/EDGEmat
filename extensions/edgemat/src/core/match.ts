@@ -43,12 +43,14 @@ export interface MatchRequest {
   file: string;
   /** Optional: a PNG the size of the picture (or any size; it is scaled), white where the picture is used (a part's UVs). */
   used?: string;
-  /** Most regions to split the picture into: 1 to 6, default 4. */
+  /** Most regions to split the picture into: 1 to 6, default 6. */
   regions?: number;
   /** Surfaces kept per region: 1 to 12, default 5. */
   candidates?: number;
   /** Optional words that every surface must match, such as "metal" or "leather" (mat_templates' search). */
   words?: string;
+  /** Optional words for single regions, in place of `words` there: rust in painted metal (regions numbered from 1, the largest first). */
+  regionWords?: { region: number; words: string }[];
   /** Optional: the picture's roughness and metal, 0 to 1 (a model's own, such as Tripo's). */
   roughness?: number;
   metal?: number;
@@ -524,6 +526,23 @@ function nearestCenter(lab: Lab, centers: Lab[]): number {
   return best;
 }
 
+/** The surfaces a picture is matched to: not the engine's defaults or its debug surfaces (a UV test grid), which are no material to give anything. */
+const matchable = (lib: Library): Template[] => lib.templates.filter((t) => t.colors.length && t.textures.color && !/^(default|debug)$/i.test(t.category) && !/debug/i.test(t.name));
+
+/**
+ * The surfaces words for a material name, as matchPicture takes them. A word that names a category (metal,
+ * fabric, concrete...) means that category, not every name holding it ("nylon metallic").
+ */
+export function surfacesFor(lib: Library, words: string): Template[] {
+  const all = matchable(lib);
+  const categories = new Set(all.map((t) => t.category.toLowerCase()));
+  const list = words.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const inCategory = list.filter((w) => categories.has(w));
+  const rest = list.filter((w) => !categories.has(w)).join(" ");
+  const pool = inCategory.length ? all.filter((t) => inCategory.includes(t.category.toLowerCase())) : all;
+  return rest ? searchTemplates({ ...lib, templates: pool }, rest) : pool;
+}
+
 async function readPicture(bridge: BridgeClient, file: string): Promise<Rgba> {
   if (!fs.existsSync(file)) throw new Error(`EDGEmat: no picture at ${file}.`);
   const bytes = await imageAsPng(bridge, fs.readFileSync(file), path.extname(file) || ".png");
@@ -565,7 +584,7 @@ function surfaceTile(dir: string, t: Template, preset: Rgb): Uint8Array {
  */
 export async function matchPicture(bridge: BridgeClient, lib: Library, dir: string, req: MatchRequest, progress: Progress = () => undefined): Promise<MatchResult> {
   const notes: string[] = [];
-  const most = Math.max(1, Math.min(6, Math.round(req.regions ?? 4)));
+  const most = Math.max(1, Math.min(6, Math.round(req.regions ?? 6)));
   const keep = Math.max(1, Math.min(12, Math.round(req.candidates ?? 5)));
 
   progress("Reading the picture");
@@ -672,19 +691,25 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
   regions.sort((a, b) => b.share - a.share);
 
   // The surfaces to score.
-  // Not the engine's defaults or its debug surfaces (a UV test grid): they are no material to give anything.
-  let templates = lib.templates.filter((t) => t.colors.length && t.textures.color && !/^(default|debug)$/i.test(t.category) && !/debug/i.test(t.name));
+  const every = matchable(lib);
+  let common = every;
   if (req.words?.trim()) {
-    // A word that names a category (metal, fabric, concrete...) means that category, not every name holding it ("nylon metallic").
-    const categories = new Set(templates.map((t) => t.category.toLowerCase()));
-    const words = req.words.trim().toLowerCase().split(/\s+/);
-    const inCategory = words.filter((w) => categories.has(w));
-    const rest = words.filter((w) => !categories.has(w)).join(" ");
-    const pool = inCategory.length ? templates.filter((t) => inCategory.includes(t.category.toLowerCase())) : templates;
-    const found = rest ? searchTemplates({ ...lib, templates: pool }, rest) : pool;
-    if (found.length) templates = found;
+    const found = surfacesFor(lib, req.words);
+    if (found.length) common = found;
     else notes.push(`No surface matches "${req.words}": every surface was scored.`);
   }
+  // A region with words of its own is scored on the surfaces those name.
+  const pools = regions.map((_, i) => {
+    const words = req.regionWords?.find((w) => w.region === i + 1)?.words.trim();
+    if (!words) return undefined;
+    const found = surfacesFor(lib, words);
+    if (!found.length) notes.push(`Region ${i + 1}: no surface matches "${words}".`);
+    return found.length ? new Set(found) : undefined;
+  });
+  const lost = (req.regionWords ?? []).filter((w) => w.region < 1 || w.region > regions.length);
+  if (lost.length) notes.push(`The picture has ${regions.length} region${regions.length === 1 ? "" : "s"}: the words for ${lost.map((w) => w.region).join(", ")} were not used.`);
+  const inCommon = new Set(common);
+  const templates = every.filter((t) => inCommon.has(t) || pools.some((p) => p?.has(t)));
 
   // Their textures and measures (once; kept in the cache).
   const looks = readLooks(dir);
@@ -728,7 +753,8 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
 
   const result: MatchRegion[] = regions.map((r, index) => {
     const target = toLab(r.rgb);
-    const scored = surfaces.map(({ t, m, relief, colors, rough, metal }) => {
+    const pool = pools[index] ?? inCommon;
+    const scored = surfaces.filter(({ t }) => pool.has(t)).map(({ t, m, relief, colors, rough, metal }) => {
       let best = colors[0], bd = Infinity;
       for (const c of colors) {
         const d = Math.hypot(c.lab[0] - target[0], c.lab[1] - target[1], c.lab[2] - target[2]);

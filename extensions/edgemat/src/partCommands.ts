@@ -8,7 +8,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
-import { AnyMask, backToGame, backToModel, buildFromPicture, composeMaterial, deskPartFolder, describeSurface, dropPartFiles, gameMaterials, materialFit, onDisk, parseColor, searchGameMaterials, useGameMaterial, useSurface, type BridgeClient, type ComposeLayer, type Desk, type GameMaterialList, type Library, type PartResult, type Template } from "./core";
+import { AnyMask, backToGame, backToModel, buildFromPicture, composeMaterial, deskPartFolder, describeSurface, dropPartFiles, gameMaterials, materialFit, matchPicture, surfacesFor, onDisk, parseColor, searchGameMaterials, useGameMaterial, useSurface, type BridgeClient, type ComposeLayer, type Desk, type GameMaterialList, type Library, type PartResult, type Template } from "./core";
 import { FindView } from "./findView";
 
 export interface PartHost {
@@ -361,8 +361,10 @@ export function registerPartCommands(host: PartHost): vscode.Disposable[] {
     });
     if (words === undefined) return;
     try {
+      const regionWords = await nameRegions(bridge, lib, part.material, picture, words.trim() || undefined);
+      if (!regionWords) return;
       const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `EDGEmat: Match a Picture on ${part.material}` }, (progress) =>
-        buildFromPicture(bridge, lib, host.cacheDir(), part.archive, { file: picture!, words: words.trim() || undefined, mesh: part.mesh, part: part.material, onPart: true, tries: 3, layout }, part.onDesk ? deskPartFolder(part.mesh) : undefined, (message, done, total) => progress.report({ message: total ? `${message} (${done} of ${total}; the first time only)` : message })),
+        buildFromPicture(bridge, lib, host.cacheDir(), part.archive, { file: picture!, words: words.trim() || undefined, regionWords, mesh: part.mesh, part: part.material, onPart: true, tries: 3, layout }, part.onDesk ? deskPartFolder(part.mesh) : undefined, (message, done, total) => progress.report({ message: total ? `${message} (${done} of ${total}; the first time only)` : message })),
       );
       for (const n of r.notes) host.log(`  ${n}`);
       for (const l of r.layerList) host.log(`  layer ${l.index}: region ${l.region} (${Math.round(l.share * 100)}%), ${path.win32.basename(l.surface, ".mltemplate")} ${l.color ?? ""}${l.newColor ? " (a new color)" : ""}`);
@@ -378,6 +380,54 @@ export function registerPartCommands(host: PartHost): vscode.Disposable[] {
     } catch (e) {
       fail(e);
     }
+  }
+
+  /**
+   * The picture's colors, each with the surface it would get, to say what single ones are made of: rust for the
+   * brown in painted metal. Each answer matches again. Undefined when the modder leaves; a picture of one color skips it.
+   */
+  async function nameRegions(bridge: BridgeClient, lib: Library, material: string, picture: string, words: string | undefined): Promise<{ region: number; words: string }[] | undefined> {
+    const named = new Map<number, string>();
+    type Item = vscode.QuickPickItem & { region?: number; iconPath?: vscode.Uri };
+    for (;;) {
+      const regionWords = [...named].map(([region, w]) => ({ region, words: w }));
+      const match = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `EDGEmat: Match a Picture on ${material}` }, (progress) =>
+        matchPicture(bridge, lib, host.cacheDir(), { file: picture, words, regionWords, candidates: 1 }, (message, done, total) => progress.report({ message: total ? `${message} (${done} of ${total}; the first time only)` : message })),
+      );
+      if (match.regions.length < 2) return regionWords;
+      const items: Item[] = [
+        { label: "$(check) Build it", detail: "Each color below becomes a layer of the surface named beside it." },
+        { label: "The picture's colors: choose one to say what it is made of", kind: vscode.QuickPickItemKind.Separator },
+        ...match.regions.map((r): Item => ({
+          label: `${r.color.plain}, ${Math.round(r.share * 100)}%`,
+          description: `${r.candidates[0]?.title ?? "no surface"}${named.has(r.index + 1) ? ` · from your words: ${named.get(r.index + 1)}` : ""}`,
+          region: r.index + 1,
+          iconPath: swatchFile(r.color.hex),
+        })),
+      ];
+      const pick = await vscode.window.showQuickPick(items, { title: `Match a Picture on ${material}: ${match.regions.length} colors`, placeHolder: "Build it, or choose a color to say what it is made of, such as rust" });
+      if (!pick) return undefined;
+      if (!pick.region) return regionWords;
+      const said = await vscode.window.showInputBox({
+        title: `What is the ${pick.label.replace(/, \d+%$/, "")} made of?`,
+        prompt: `Words for this color only, such as rust, bare steel or rubber. Leave empty to use ${words ? `"${words}"` : "every surface"}.`,
+        value: named.get(pick.region) ?? "",
+        validateInput: (v) => (v.trim() && !surfacesFor(lib, v).length ? "No game surface matches these words. Try fewer or simpler ones." : undefined),
+      });
+      if (said === undefined) continue;
+      if (said.trim()) named.set(pick.region, said.trim());
+      else named.delete(pick.region);
+    }
+  }
+
+  /** A small square of a color, for a list's icon. */
+  function swatchFile(hex: string): vscode.Uri {
+    const f = path.join(host.cacheDir(), "match", `swatch-${hex.slice(1)}.svg`);
+    if (!fs.existsSync(f)) {
+      fs.mkdirSync(path.dirname(f), { recursive: true });
+      fs.writeFileSync(f, `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="${hex}"/></svg>`);
+    }
+    return vscode.Uri.file(f);
   }
 
   /** A click on a material with no layers: there is no setup to open, so a menu of what can go on it, and where that is written. */

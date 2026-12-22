@@ -1,7 +1,7 @@
 // The EDGE wiki's pages on EDGEmat, in an editor tab (#26, as REDcode has): a book button on each EDGEmat view opens
 // that view's page, one on EDGEmat's editor tabs opens the page on what the tab shows, and EDGEmat: Open the Wiki
-// opens EDGEmat's front page. The pages show in VS Code's own Simple Browser (the wiki allows being framed); without
-// it, in the browser.
+// opens EDGEmat's front page. The pages show in the editor's integrated browser, in a tab (the owner's word for every
+// EDGE tool, 2026-12-22); in an editor without it, in the older Simple Browser; without that, in the system's browser.
 
 import * as vscode from "vscode";
 import { WikiHome, WikiPages, wikiPageForTab } from "./wikiPages";
@@ -11,11 +11,15 @@ export const WikiBase = "https://edgemodders.ai/wiki/";
 /** Opens a wiki page (relative to the wiki's root) in an editor tab, or in the browser when that cannot be done. */
 export async function openWiki(page: string): Promise<void> {
   const url = WikiBase + page;
-  try {
-    await vscode.commands.executeCommand("simpleBrowser.show", url);
-  } catch {
-    await vscode.env.openExternal(vscode.Uri.parse(url));
+  for (const command of ["workbench.action.browser.open", "simpleBrowser.show"]) {
+    try {
+      await vscode.commands.executeCommand(command, url);
+      return;
+    } catch {
+      // Not in this editor: the next way.
+    }
   }
+  await vscode.env.openExternal(vscode.Uri.parse(url));
 }
 
 /** The active tab's view type, for its wiki page. */

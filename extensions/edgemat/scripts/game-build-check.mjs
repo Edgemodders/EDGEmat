@@ -6,7 +6,7 @@
 // Tripo texture is), so A looks like the game's dumpster as EDGEmat draws it. Writes a WolvenKit project and
 // packs it. Run `npm run build` first. Steps: docs/testing.md, "Match a picture in the game".
 //
-//   node scripts/game-build-check.mjs --project <folder> [--words <w>]
+//   node scripts/game-build-check.mjs --project <folder> [--words <w>] [--region "2=rust"]
 
 import * as fs from "node:fs";
 import { createRequire } from "node:module";
@@ -21,6 +21,8 @@ if (!projectArg) {
   process.exit(1);
 }
 const words = argOf("--words") ?? "metal painted";
+// Words for single regions: --region "2=rust,4=steel".
+const regionWords = (argOf("--region") ?? "").split(",").filter(Boolean).map((s) => ({ region: Number(s.split("=")[0]), words: s.split("=")[1] }));
 
 const settings = core.vscodeUserSettings();
 const game = await core.resolveGame(settings, {}, true);
@@ -77,7 +79,7 @@ try {
   check(true, `2. A: ${meshes.A}, its body on ${mi}`);
 
   // 3. B: built from the picture.
-  const r = await core.buildFromPicture(bridge, lib, dir, archive, { file: picture, words, mesh: meshes.B, part: body, onPart: true, tries: 3 }, `${Folder}\\materials`, () => undefined);
+  const r = await core.buildFromPicture(bridge, lib, dir, archive, { file: picture, words, regionWords, mesh: meshes.B, part: body, onPart: true, tries: 3 }, `${Folder}\\materials`, () => undefined);
   for (const l of r.layerList) console.log(`     layer ${l.index}: region ${l.region} (${Math.round(l.share * 100)}%), ${path.win32.basename(l.surface, ".mltemplate")} ${l.color ?? ""}${l.newColor ? " (new color)" : ""}`);
   check(!!r.setup, `3. B: ${meshes.B}, built with "${words}": ${r.difference?.overall} from the picture (${r.difference?.regions.map((x) => x.distance).join(", ")}); compare ${r.compare}`);
 

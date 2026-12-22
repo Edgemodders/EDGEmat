@@ -52,5 +52,5 @@ export {
 } from "./parts";
 export { atlasFrame, decalMaterialJson, isMeshDecalShader, materialChain, MeshDecal, meshDecal, meshDecalFor, MeshDecalShaders, textureSize, type MeshDecalRequest, type MeshDecalResult } from "./decal";
 export { buildFromPicture, type BuildRequest, type BuildResult, type BuiltLayer, type RegionChoice } from "./buildPicture";
-export { loadSurfaceMeans, lookDistance, LookVersion, matchPicture, shownPreset, type DetailLook, type MatchCandidate, type MatchColor, type MatchRegion, type MatchRequest, type MatchResult } from "./match";
+export { loadSurfaceMeans, lookDistance, LookVersion, matchPicture, shownPreset, surfacesFor, type DetailLook, type MatchCandidate, type MatchColor, type MatchRegion, type MatchRequest, type MatchResult } from "./match";
 export { applyPatterns, applyRecipe, describeLook, RestyleBrief, type Look, type LookLayer, type LookMaterial, type PatternImage, type PatternPlan, type PatternResult, type Recipe, type RestyleResult } from "./restyle";
