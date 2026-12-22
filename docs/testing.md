@@ -70,7 +70,7 @@ Last updated 2026-10-26.
 | [EDGEmat on Linux](#edgemat-on-linux) | By hand, on the Linux laptop | #27, after 0.4.0 (branch `next`), with EDGEkit #11 | | **Not run** (needs REDbridge's Linux artifact and a `linux-x64` VSIX from a build-only run on `next`; L1 to L6 the owner's) |
 | [Match check](#match-check) | From `npm run match-check` | Match a picture, T1 (after 0.5.0) | 2026-12-22 | **Passed** (Claude, all 18 checks; also tried on a Tripo texture) |
 | [Color check](#color-check) | `scripts/color-check.mjs --project`, then in the game's Shadow Box | The swatch question (Match a picture), after 0.5.0 | 2026-12-22 | **Passed** (Claude in the owner's game, Shadow Box: under an overhead lamp A 212, B 214, C 121: the bake's color math is right, the swatches show presets too dark) |
-| [Shine in the game](#shine-in-the-game) | `scripts/game-shine-check.mjs --project`, then in the game's Shadow Box | Toward the game's look, after 0.5.0 | | **Built, not run in the game** (project `EDGEmat_ShineCheck` packed; the game closed before the run) |
+| [Shine in the game](#shine-in-the-game) | `scripts/game-shine-check.mjs --project`, then in the game's Shadow Box | Toward the game's look, after 0.5.0 | 2026-12-22 | **Passed** (Claude in the owner's game, Shadow Box: B shines like A, the bake's reading, and not like C) |
 | [Match a Picture](#match-a-picture) | By hand, Ctrl+F5, the game folder set | Match a picture, T1 and T2 (after 0.5.0) | | **Not run** (MP1 to MP6 and MP8 to MP11 for EDGEweb's script; MP7 a look for the owner). Built 2026-12-22 |
 | [Build check](#build-check) | From `node scripts/build-check.mjs` | Match a picture, T2 (after 0.5.0) | 2026-12-22 | **Passed** (Claude, all 5; the dumpster's own material built back from its bake, 0.045 from the picture) |
 | [Actions on a part in the 3D view](#actions-on-a-part-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main (07a504b or later) | REDcode #57 for EDGEmat, after 0.5.0 | | **Not run** (AP1 to AP7 for EDGEweb's script). Built 2026-12-21; typecheck and unit tests pass |
@@ -1441,7 +1441,7 @@ A and C repeat their maps as often as B's layer does. In the game, through the S
 
 | Run | Result |
 |---|---|
-| 2026-12-22, Claude | Project made and packed (10 files). Not run in the game yet: REDnode stopped answering (the game closed) before the run |
+| 2026-12-22, Claude, in the owner's game (Shadow Box 0.1.9 through REDnode, each call allowed in the game; the archive installed by `files`) | **Passed: the bake's reading is right** (In preset, then Out). With the three side by side and the lamp opposite the view, the reflection falls only on the middle panel, so each was then shown alone in the middle under the same lamp (around 270°, above 35°, distance 6, beam 150) and view (around 90°, above 35°, 4.5 m). Mean grey of the panel's four corners, away from the highlight: **A 100 to 128, B 85 to 109, C 214 to 226**; A and B a tight white highlight on a dark panel, C a broad sheen over the whole panel. Found: `show` with one smaller object moves the lamp in (to 2.2 m), so set the lamp again after each `show`. SH3 (the lamp turned) not run: the answer is not close |
 
 ### Match a Picture
 
