@@ -100,7 +100,7 @@ function renderSurface(d: Extract<PageData, { kind: "surface" }>): void {
     const target = nearText.value.trim() ? parseColor(nearText.value) : undefined;
     nearText.classList.toggle("bad", !!nearText.value.trim() && !target);
     let list = info.colors.filter((c) => words.every((w) => c.plain.includes(w) || c.name.toLowerCase().includes(w)));
-    if (target) list = list.map((c) => ({ c, d: colorDistance(c.rgb, target) })).sort((a, b) => a.d - b.d).map((x) => x.c);
+    if (target) list = list.map((c) => ({ c, d: colorDistance(c.screen ?? c.rgb, target) })).sort((a, b) => a.d - b.d).map((x) => x.c);
     count.textContent = list.length === info.colors.length ? `${info.colors.length} colors` : `${list.length} of ${info.colors.length} colors`;
     grid.replaceChildren(
       ...list.map((c) => {

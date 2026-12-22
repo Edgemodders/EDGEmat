@@ -27,7 +27,7 @@ import { plainColorName, swatchHex, toLab, type Lab, type Rgb } from "./colors";
 import { searchTemplates, type LevelPreset, type Library, type Progress, type Template } from "./library";
 import { imageAsPng } from "./material";
 import { CloseColor, presetFor } from "./newColor";
-import { flatTextureValue, shownColor } from "./surface";
+import { flatTextureValue, presetOnScreen, setSurfaceMean, shownColor } from "./surface";
 
 export const LookVersion = 3;
 
@@ -281,12 +281,20 @@ function shineValues(dir: string, t: Template, kind: "rough" | "metal", cache: M
   return (kind === "rough" ? t.roughLevelsOut : t.metalLevelsOut).map((p) => ({ name: p.name, value: r3(applyLevel(p, x)) }));
 }
 
-/** A preset as the bake draws it on a surface whose color texture's linear mean is `mean`. */
+/** A preset as the game draws it on a surface whose color texture's linear mean is `mean` (presetOnScreen; 0.5 when unknown). */
 export function shownPreset(name: string, preset: Rgb, mean: Rgb | undefined): Rgb {
-  const own = shownColor(name);
-  if (own) return own;
-  if (!mean) return preset.map(clamp01) as Rgb;
-  return preset.map((v, k) => clamp01(toScreen(Math.min(1, v * 2 * mean[k])))) as Rgb;
+  return shownColor(name) ?? presetOnScreen(preset, mean);
+}
+
+/**
+ * Tells the swatches every surface color texture mean measured so far (looks.json), so they show a
+ * preset as the game draws it on that surface. Cheap; call once the cache folder is known.
+ */
+export function loadSurfaceMeans(dir: string): number {
+  const looks = readLooks(dir);
+  let n = 0;
+  for (const [texture, m] of Object.entries(looks.textures)) if (m) { setSurfaceMean(texture, m.mean); n++; }
+  return n;
 }
 
 // ---- regions -------------------------------------------------------------------------------------
@@ -558,7 +566,9 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
     let done = 0;
     for (const t of todo) {
       await loadSurfaceTextures(bridge, lib, dir, [t.path]);
-      looks.textures[t.textures.color!.toLowerCase()] = measureSurface(dir, t) ?? null;
+      const measured = measureSurface(dir, t);
+      looks.textures[t.textures.color!.toLowerCase()] = measured ?? null;
+      if (measured) setSurfaceMean(t.textures.color!, measured.mean);
       progress("Reading surfaces' textures", ++done, todo.length);
     }
     fs.writeFileSync(path.join(dir, LooksName), JSON.stringify(looks));

@@ -23,7 +23,7 @@ import {
   applyMaterial, materialsFromModel, applyPatterns, applyRecipe, describeLook, RestyleBrief, generateTexture, envKey, imageAsPng, keysBridgeExe, KeysBridge, McpKeyCaller, type KeyService, makeMaterial, materialSlug, texturePrompt, Services,
   bridgeOver, loadReshape, readPng, reshapeBack, reshapeChange, reshapeFit, reshapeModel, reshapeViews, resize, Tripo, writePng,
   addLook, changedLooks, hidePart, ownMaterial, readLooks, removeLook, renameLook, setLookMaterial, type LookResult,
-  backToGame, backToModel, deskPartFolder, dropPartFiles, gameMaterials, layerPart, partsOf, searchGameMaterials, useGameMaterial, useSurface, meshDecal, matchPicture,
+  backToGame, backToModel, deskPartFolder, dropPartFiles, gameMaterials, layerPart, partsOf, searchGameMaterials, useGameMaterial, useSurface, meshDecal, matchPicture, loadSurfaceMeans,
   type ColorInfo, type DeskEntry, type LayerInfo, type Library, type MaterialResult, type PatternImage, type MaterialUse, type MeshLook, type MeshSearch, type ServiceId, type SettingsReader, type Template,
 } from "../../../extensions/edgemat/src/core";
 
@@ -87,7 +87,10 @@ async function getBridge(): Promise<BridgeClient> {
 }
 
 /** The cached library; built first when there is none. */
+let meansLoaded = false;
 async function library(): Promise<Library> {
+  // Surface texture means measured so far (mat_match), so colors read as the game draws them on each surface.
+  if (!meansLoaded) { meansLoaded = true; try { loadSurfaceMeans(cacheDir); } catch { /* none yet */ } }
   const cached = loadLibrary(cacheDir);
   if (cached) return cached;
   log("no library yet: building it from the game");

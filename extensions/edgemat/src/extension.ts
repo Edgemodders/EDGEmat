@@ -9,6 +9,7 @@ import * as fs from "node:fs";
 import { addToInventory, itemsWearing, namedMaterials, projectArchive, propRecord, backToModel, BridgeClient, buildLibrary, defaultCacheDir, Desk, deskLabel, deskProjectName, findGames, findTemplate, gamePathInProject, isCurrent, isFilePath, isGameFolder, layerPart, loadLibrary, meshDecal, onDisk, partsOf, projectAt, liveUniforms, materialsFromModel, renderMaterials, resolveBridge, resolveGame, suffixFor, useGameMaterial, useSurface, type DeskConflict, type GameChoice, type Library, type OpenedSetup, type Project } from "./core";
 import { registerPartCommands } from "./partCommands";
 import { matchPictureCommand } from "./matchCommand";
+import { loadSurfaceMeans } from "./core";
 import { DeskView } from "./deskView";
 import { ProjectView } from "./projectView";
 import { openHairTuner } from "./hairTuner";
@@ -521,6 +522,8 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
   void vscode.commands.executeCommand("setContext", "edgemat.filtered", false);
   const pages = new SurfacePages(context.extensionUri, () => cacheDir, bridgeNow, log);
   const library = () => view.current ?? loadLibrary(cacheDir);
+  // Surface texture means measured so far, so swatches show presets as the game draws them on each surface.
+  try { loadSurfaceMeans(cacheDir); } catch { /* none yet: swatches take 0.5 */ }
   const find = new FindView(bridgeNow, () => cacheDir, log);
   const findTree = vscode.window.createTreeView("edgemat.find", { treeDataProvider: find, showCollapseAll: true });
   context.subscriptions.push(...find.folding.watch(findTree), ...view.folding.watch(tree as vscode.TreeView<never>));

@@ -765,8 +765,8 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
       surfaces[l.surface.path] = {
         thumb: t.thumbnail ? uri(path.join(this.host.cacheDir(), "thumbs", t.thumbnail)) : undefined,
         factor: t.tiling,
-        // rgb is what the page measures closeness by: an EDGEmat color's picked color, else the preset.
-        colors: s.colors.map((c) => ({ name: c.name, plain: c.plain, hex: c.hex, rgb: c.shows ?? c.rgb, isDefault: c.isDefault })),
+        // rgb is what the page measures closeness by: the color as the game draws it on this surface.
+        colors: s.colors.map((c) => ({ name: c.name, plain: c.plain, hex: c.hex, rgb: c.screen, isDefault: c.isDefault })),
         roughLevelsOut: presets(s.roughness),
         roughLevelsIn: presets(s.roughnessContrast),
         metalLevelsOut: presets(s.metal),

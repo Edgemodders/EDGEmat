@@ -165,7 +165,7 @@ export function describeSetup(setup: Setup, lib: Library | undefined, maskCount?
       color = s.colors.find((c) => c.name === l.colorScale);
       if (!color && l.colorScale !== "None") {
         warnings.push(`Its color "${l.colorScale}" is not one of the surface's colors: the game draws it white (in-game test R1-A).`);
-        color = { name: l.colorScale, plain: "missing: shows white", rgb: [1, 1, 1], hex: "#ffffff", bright: false, isDefault: false };
+        color = { name: l.colorScale, plain: "missing: shows white", rgb: [1, 1, 1], screen: [1, 1, 1], hex: "#ffffff", bright: false, isDefault: false };
       }
     }
     const presetNames = [l.colorScale, l.normalStrength, l.roughLevelsIn, l.roughLevelsOut, l.metalLevelsIn, l.metalLevelsOut];

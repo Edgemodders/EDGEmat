@@ -2,14 +2,20 @@
 // color with a plain name and a swatch, the roughness, metal and bump presets in words, raw values
 // beside them. Level pairs are scale and bias, out = scale × in + bias (behavior spec, section 3).
 
-import { colorDistance, isBright, plainColorName, swatchHex, toLch, type Rgb } from "./colors";
+import { colorDistance, plainColorName, swatchHex, toLch, type Rgb } from "./colors";
 import { findTemplate, searchTemplates, type Library, type LevelPreset, type PresetKind, type ScalarPreset, type Template } from "./library";
 
 export interface ColorInfo {
   /** The game's preset name, such as 3a2b1c_null. */
   name: string;
   plain: string;
+  /** The preset's values, as the game keeps them (0 to 2): what the bake and the live shader multiply. */
   rgb: Rgb;
+  /**
+   * The color as the game draws it on this surface, clipped to a screen (presetOnScreen; testing, "Color
+   * check", 2026-12-22). The swatch, plain name and nearest-color search use it.
+   */
+  screen: Rgb;
   /** The swatch, clipped to what a screen shows. */
   hex: string;
   /** Above 1 in a channel: brighter than the swatch can show. */
@@ -21,6 +27,31 @@ export interface ColorInfo {
    * the live shader multiply.
    */
   shows?: Rgb;
+}
+
+const toScreen = (v: number) => (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055);
+
+/** Each surface color texture's mean, in linear light, by its game path in lower case (setSurfaceMean). */
+const means = new Map<string, Rgb>();
+
+/** Tells EDGEmat a surface color texture's mean, in linear light (Match a Picture measures them; looks.json). */
+export function setSurfaceMean(texture: string, mean: Rgb): void {
+  means.set(texture.toLowerCase(), mean);
+}
+
+/** A surface's color texture mean, in linear light, when it is known. */
+export function surfaceMeanOf(t: Template): Rgb | undefined {
+  return t.textures.color ? means.get(t.textures.color.toLowerCase()) : undefined;
+}
+
+/**
+ * A preset as the game draws it, on a screen: preset × 2 × the surface color texture's mean, in linear
+ * light (settled in the game, testing "Color check", 2026-12-22: a preset read 214 where this predicted
+ * 212). Without the mean, 0.5, which most surfaces' textures are near (felt, plastic, leather: 186 to 188
+ * of 255). Each channel clipped to 1.
+ */
+export function presetOnScreen(preset: Rgb, mean: Rgb = [0.5, 0.5, 0.5]): Rgb {
+  return preset.map((v, k) => Math.max(0, Math.min(1, toScreen(Math.max(0, Math.min(1, v * 2 * mean[k])))))) as Rgb;
 }
 
 /** The screen color an EDGEmat color's name carries (edgemat_<rrggbb>), or undefined for the game's own. */
@@ -120,7 +151,7 @@ export function plainBumps(p: ScalarPreset): string {
 
 /** Swatch order: greys from dark to light first, then hues in 30° bands from red round to pink, dark to light in each. */
 function swatchOrder(a: ColorInfo, b: ColorInfo): number {
-  const p = toLch(a.shows ?? a.rgb), q = toLch(b.shows ?? b.rgb);
+  const p = toLch(a.screen), q = toLch(b.screen);
   const greyA = p.C < 0.03, greyB = q.C < 0.03;
   if (greyA !== greyB) return greyA ? -1 : 1;
   if (!greyA) {
@@ -138,11 +169,14 @@ function levelInfo(t: Template, kind: PresetKind, list: LevelPreset[], plain: (p
 const isDefaultTexture = (p?: string) => !p || /\\surfaces\\materials\\default\\/i.test(p);
 
 export function describeSurface(t: Template): SurfaceInfo {
+  const mean = surfaceMeanOf(t) ?? [0.5, 0.5, 0.5];
   const colors = t.colors
     .map((c): ColorInfo => {
       const shows = shownColor(c.name);
-      const look = shows ?? c.rgb;
-      return { name: c.name, plain: plainColorName(look), rgb: c.rgb, hex: swatchHex(look), bright: !shows && isBright(c.rgb), isDefault: c.name === t.defaults.colorScale, ...(shows ? { shows } : {}) };
+      const screen = shows ?? presetOnScreen(c.rgb, mean);
+      // Brighter than a screen shows: over 1 in a channel once drawn (preset × 2 × the texture's mean).
+      const bright = !shows && c.rgb.some((v, k) => v * 2 * mean[k] > 1.02);
+      return { name: c.name, plain: plainColorName(screen), rgb: c.rgb, screen, hex: swatchHex(screen), bright, isDefault: c.name === t.defaults.colorScale, ...(shows ? { shows } : {}) };
     })
     .sort(swatchOrder);
   return {
@@ -167,7 +201,7 @@ export function describeSurface(t: Template): SurfaceInfo {
 /** The surface's colors nearest to `target`, closest first, with their distance. */
 export function nearestColors(info: SurfaceInfo, target: Rgb, limit = 10): (ColorInfo & { distance: number })[] {
   return info.colors
-    .map((c) => ({ ...c, distance: Math.round(colorDistance(c.shows ?? c.rgb, target) * 1000) / 1000 }))
+    .map((c) => ({ ...c, distance: Math.round(colorDistance(c.screen, target) * 1000) / 1000 }))
     .sort((a, b) => a.distance - b.distance)
     .slice(0, limit);
 }
