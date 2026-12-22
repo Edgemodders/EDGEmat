@@ -157,7 +157,7 @@ function blur(v: Float32Array, w: number, h: number, r: number, wrap: boolean): 
 }
 
 /** The look of a lightness image, over the pixels `inside` marks (all when undefined). */
-function lookOf(L: Float32Array, w: number, h: number, inside: Uint8Array | undefined, wrap: boolean): DetailLook {
+export function lookOf(L: Float32Array, w: number, h: number, inside: Uint8Array | undefined, wrap: boolean): DetailLook {
   const b1 = blur(L, w, h, 1, wrap), b4 = blur(L, w, h, 4, wrap);
   let sf = 0, sm = 0, jxx = 0, jyy = 0, jxy = 0, n = 0, sl = 0;
   const at = (x: number, y: number) => b1[(wrap ? (y + h) % h : Math.max(0, Math.min(h - 1, y))) * w + (wrap ? (x + w) % w : Math.max(0, Math.min(w - 1, x)))];

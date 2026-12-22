@@ -334,9 +334,18 @@ export function registerPartCommands(host: PartHost): vscode.Disposable[] {
     const source = sources.length === 1 ? sources[0] : await vscode.window.showQuickPick(sources, { title: `Match a Picture on ${part.material}: the picture` });
     if (!source) return;
     let picture: string | undefined;
+    let layout: "mesh" | "tile" = "mesh";
     if (source.go === "file") {
       const uris = await vscode.window.showOpenDialog({ title: "Match a Picture: the texture to match", canSelectMany: false, filters: { Pictures: ["png", "jpg", "jpeg", "tga", "dds", "bmp", "tif", "tiff"] } });
       picture = uris?.[0]?.fsPath;
+      if (!picture) return;
+      type Layout = vscode.QuickPickItem & { layout: "mesh" | "tile" };
+      const how = await vscode.window.showQuickPick<Layout>([
+        { label: "$(symbol-structure) Laid out for this part", detail: "A texture made for this mesh (a generated model's own): its colors land where they are in the picture", layout: "mesh" },
+        { label: "$(symbol-misc) A texture that repeats", detail: "A photo of a surface, such as rusty metal: the other colors are scattered over the base by the game's wear patterns", layout: "tile" },
+      ], { title: "Match a Picture: what kind of picture is it?" });
+      if (!how) return;
+      layout = how.layout;
     } else if (wears) {
       // The part's texture as a PNG: its project copy when there is one, else the game's.
       picture = path.join(host.cacheDir(), "match", `own-${path.win32.basename(wears, ".xbm")}.png`);
@@ -353,7 +362,7 @@ export function registerPartCommands(host: PartHost): vscode.Disposable[] {
     if (words === undefined) return;
     try {
       const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `EDGEmat: Match a Picture on ${part.material}` }, (progress) =>
-        buildFromPicture(bridge, lib, host.cacheDir(), part.archive, { file: picture!, words: words.trim() || undefined, mesh: part.mesh, part: part.material, onPart: true, tries: 3 }, part.onDesk ? deskPartFolder(part.mesh) : undefined, (message, done, total) => progress.report({ message: total ? `${message} (${done} of ${total}; the first time only)` : message })),
+        buildFromPicture(bridge, lib, host.cacheDir(), part.archive, { file: picture!, words: words.trim() || undefined, mesh: part.mesh, part: part.material, onPart: true, tries: 3, layout }, part.onDesk ? deskPartFolder(part.mesh) : undefined, (message, done, total) => progress.report({ message: total ? `${message} (${done} of ${total}; the first time only)` : message })),
       );
       for (const n of r.notes) host.log(`  ${n}`);
       for (const l of r.layerList) host.log(`  layer ${l.index}: region ${l.region} (${Math.round(l.share * 100)}%), ${path.win32.basename(l.surface, ".mltemplate")} ${l.color ?? ""}${l.newColor ? " (a new color)" : ""}`);

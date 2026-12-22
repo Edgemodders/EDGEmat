@@ -1474,9 +1474,11 @@ Added 2026-12-22 (design, "Match a picture", T2 Build). `npm run build`, then `n
 4. The comparison picture (the picture beside the bake) written.
 5. A choice for region 1 (the second candidate) kept: layer 0 reads that surface.
 6. Added 2026-12-22 (the search): with `tries: 3`, a region over 0.06 from the picture tries its next two candidates; no region comes out farther than with the best alone, and the setup on disk is the kept build's.
+7. Added 2026-12-22 (`layout: "tile"`, a picture that repeats): one layer per region, each above the base scattered by a microblend (not the default), as Compose writes it; the setup opens with them; no comparison with the picture.
 
 | Run | Result |
 |---|---|
+| 2026-12-22, Claude, dev PC, with step 7 | **Passed**, all 7. The dumpster's picture as a repeating texture: the base 55%, the dark region 27% by `pattern_lines`, the pale grey 18% by `stone_veins_01` (whether those patterns look right is unverified) |
 | 2026-12-22, Claude, dev PC, with step 6 | **Passed**, all 6. Region 3 (0.069) tried denim camo (0.089) and sequin (0.069) and kept its first; regions 1 and 2 were under 0.06 and tried nothing |
 | 2026-12-22, Claude, dev PC | **Passed**, all 5. Three regions (red paint 55%, dark 27%, pale grey 18%), three layers, **0.045** from the picture (per region 0.032, 0.055, 0.069). Found on the way and fixed: the split stopped at one region on this picture (a seed on the yellow specks made a cluster under 3%; small clusters now fold into their neighbours, and a step needs 15% less spread, not 30%, since rust speckled over paint blends into a run of colors once smoothed); the masks came from the picture smoothed for splitting and turned the speckle into blobs (they now come from the picture smoothed one pixel; 0.053 before, 0.045 after). Without words it chose fabrics for a metal dumpster, as expected. `mat_match_build` over stdio: the vending box's Tripo texture onto the dumpster's body with `metal painted`: painted cast iron in two colors, 0.061 |
 

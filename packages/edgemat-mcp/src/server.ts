@@ -1076,18 +1076,19 @@ server.registerTool(
       newColors: z.boolean().optional().describe("Make a color no preset has close on a copy of the surface; default true"),
       tile: z.number().positive().optional().describe("Repeats of each surface across the part's UV square; default from the part's size"),
       tries: z.number().int().min(1).max(4).optional().describe("Surfaces tried per region that comes out far from the picture (over 0.06), the closest kept; default 3. 1 builds the best only (quicker)"),
+      layout: z.enum(["mesh", "tile"]).optional().describe("mesh (default): the picture is laid out for the part's UVs, its regions become masks. tile: a picture that repeats (a photo of a surface): the layers above the base are scattered by the microblends whose patterns look most like the regions, at their shares, as mat_compose does; not compared with the picture"),
     },
   },
-  async ({ project, desk_id, mesh, part, file, onPart, appearance, from, choices, words, roughness, metal, regions, used, newColors, tile, tries }) => {
+  async ({ project, desk_id, mesh, part, file, onPart, appearance, from, choices, words, roughness, metal, regions, used, newColors, tile, tries, layout }) => {
     try {
       const b = await getBridge();
       const p = await partPlace(project, desk_id, b);
       if (p.entry && p.entry.path.toLowerCase() !== mesh.toLowerCase()) throw new Error(`Desk entry ${p.entry.id} is ${p.entry.path}, not ${mesh}.`);
-      const r = await buildFromPicture(b, await library(), cacheDir, p.archive, { file, mesh, part, onPart, appearance, from, choices, words, roughness, metal, regions, used, newColors, tile, tries: tries ?? 3 }, p.entry ? deskPartFolder(mesh) : undefined, (m, d, t) => t && d && d % 100 === 0 && log(`${m} ${d}/${t}`));
+      const r = await buildFromPicture(b, await library(), cacheDir, p.archive, { file, mesh, part, onPart, appearance, from, choices, words, roughness, metal, regions, used, newColors, tile, tries: tries ?? 3, layout }, p.entry ? deskPartFolder(mesh) : undefined, (m, d, t) => t && d && d % 100 === 0 && log(`${m} ${d}/${t}`));
       if (p.entry) desk.markPart(p.entry.id, r.materialEntry, true);
       const answer = text({
         saved: { ...(p.entry ? { desk: p.entry.id } : {}), where: p.where, ...(r.appearance ? { appearance: r.appearance } : {}), materialEntry: r.materialEntry, setup: r.setup, mi: r.mi, mask: r.mask || undefined, files: r.written },
-        layers: r.layerList.map((l) => ({ layer: l.index, region: l.region, share: `${Math.round(l.share * 100)}%`, surface: l.surface, color: l.color, newColor: l.newColor })),
+        layers: r.layerList.map((l) => ({ layer: l.index, region: l.region, share: `${Math.round(l.share * 100)}%`, surface: l.surface, color: l.color, newColor: l.newColor, microblend: l.microblend })),
         difference: r.difference,
         notes: r.notes.length ? r.notes : undefined,
         next: "Look at the picture (left the original, right the bake). A region far off: call again with a choice for it (mat_match lists more), or words. View in 3D shows it; pack the project to see it in the game.",

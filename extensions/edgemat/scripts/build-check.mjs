@@ -114,6 +114,13 @@ try {
   console.log(`     ${tried ?? "no region over 0.06: nothing tried"}`);
   check(noWorse && JSON.stringify(onDisk) === JSON.stringify(kept),
     `6. three tries: ${after.map((a) => `region ${a.region} ${a.distance}`).join(", ")} (with the best alone ${before.map((b) => b.distance).join(", ")}); the setup on disk is the kept build's`);
+  // 7. A picture that repeats: the layers above the base scattered by microblends, as Compose does.
+  const r4 = await core.buildFromPicture(bridge, lib, dir, archive, { file: picture, mesh, part: body, onPart: true, layout: "tile" }, undefined, () => undefined);
+  const opened4 = await core.openSetup(bridge, lib, dir, { file: core.onDisk(archive, r4.setup) }, r4.mask);
+  const mbs = r4.layerList.slice(1).map((l) => l.microblend);
+  console.log(`     tile: ${r4.layerList.map((l) => `${path.win32.basename(l.surface, ".mltemplate")} ${Math.round(l.share * 100)}%${l.microblend ? ` by ${path.win32.basename(l.microblend, ".xbm")}` : ""}`).join(" · ")}`);
+  check(mbs.length === r4.layerList.length - 1 && mbs.every((m) => m && !/default/i.test(m)) && opened4.info.layers.length === r4.layerList.length && opened4.setup.layers.slice(1).every((l, i) => l.microblend.toLowerCase() === mbs[i].toLowerCase()) && !r4.difference,
+    `7. a picture that repeats: ${r4.layerList.length} layers, each above the base scattered by a microblend; not compared with the picture`);
 } catch (e) {
   check(false, e instanceof Error ? e.stack ?? e.message : String(e));
 } finally {

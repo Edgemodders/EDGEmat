@@ -14,7 +14,10 @@ import type { BridgeClient } from "./bridgeClient";
 import { toLab, type Rgb } from "./colors";
 import { importMaskSet } from "./importImage";
 import type { Library, Progress } from "./library";
-import { matchPicture, type MatchRegion, type MatchRequest, type MatchResult } from "./match";
+import { composeMaterial } from "./compose";
+import { DefaultMicroblend } from "./edit";
+import { lookDistance, lookOf, matchPicture, type DetailLook, type MatchRegion, type MatchRequest, type MatchResult } from "./match";
+import { loadMicroblends, readMicroblend } from "./microblend";
 import { imageAsPng } from "./material";
 import { colorOrNew } from "./newColor";
 import { openSetup } from "./openSetup";
@@ -53,6 +56,13 @@ export interface BuildRequest extends MatchRequest {
    * the picture tries its next candidates and keeps the closest; each try writes and bakes again (seconds each).
    */
   tries?: number;
+  /**
+   * mesh (default): the picture is laid out for the part's UVs (a Tripo part's texture), so its regions
+   * become masks. tile: a picture that repeats (a photo of a surface): the regions above the base are
+   * scattered by the game microblend whose pattern looks most like the region's, at the region's share, as
+   * Compose does; not compared with the picture, which is not in the part's UV space.
+   */
+  layout?: "mesh" | "tile";
 }
 
 export interface BuiltLayer {
@@ -63,6 +73,8 @@ export interface BuiltLayer {
   color?: string;
   /** The color was made on a copy of the surface. */
   newColor?: boolean;
+  /** With layout tile: the microblend that scatters the layer. */
+  microblend?: string;
 }
 
 export interface BuildResult extends LayerPartResult {
@@ -219,6 +231,25 @@ async function buildOnce(bridge: BridgeClient, lib: Library, dir: string, archiv
     return single;
   }
 
+  // A picture that repeats: Compose, each layer above the base scattered by a microblend at its region's share.
+  if (req.layout === "tile") {
+    progress("Choosing a microblend per layer");
+    const picked = await microblendsFor(bridge, lib, dir, map, regions.length);
+    progress("Writing the material");
+    const raw = path.join(path.dirname(archive), "raw");
+    const strip = (l: (typeof layers)[number]): PartLayer => ({ surface: l.surface, color: l.color, roughness: l.roughness, metal: l.metal, bumps: l.bumps, tile: l.tile });
+    const c = await composeMaterial(bridge, lib, dir, archive, raw, {
+      mesh: req.mesh, part: req.part, appearance: req.appearance, onPart: req.onPart, from: req.from, newColors: false,
+      base: strip(layers[0]), layers: layers.slice(1).map((l, i) => ({ ...strip(l), coverage: l.share, microblend: picked[i] })),
+    }, folder);
+    progress("Done");
+    return {
+      written: c.written, setup: c.setup, mi: c.mi, materialEntry: c.materialEntry, ...(c.appearance ? { appearance: c.appearance } : {}), match, mask: c.mask,
+      layerList: layers.map((l, index) => ({ index, region: l.region, share: r3(l.share), surface: l.surface, ...(l.color ? { color: l.color } : {}), ...(l.newColor ? { newColor: true } : {}), ...(index ? { microblend: picked[index - 1] } : {}) })),
+      notes: [...match.notes, ...notes, ...c.notes, "A picture that repeats: the layers above the base are scattered by microblends at their regions' shares, and the result is not compared with the picture (it is not in the part's UV space)."],
+    };
+  }
+
   // The masks: layer 0 (the largest region) everywhere, each layer above where its region is.
   progress("Writing the masks");
   const filled = fillLabels(map.labels, map.width, map.height);
@@ -243,6 +274,48 @@ async function buildOnce(bridge: BridgeClient, lib: Library, dir: string, archiv
   await compare(bridge, lib, dir, archive, req, result, map, regions.length, layers.map((l) => l.surface));
   progress("Done");
   return result;
+}
+
+/** Each game microblend's pattern, measured as a picture's detail is (lookOf on its alpha, at most 128 a side); cached for the session. */
+const microblendLooks = new Map<string, DetailLook | null>();
+
+/**
+ * For each region above the first, the microblend whose pattern looks most like the way that region lies in
+ * the picture (its mask's detail: how strong, how fine, which way). **Unverified** that this picks what a
+ * modder would.
+ */
+async function microblendsFor(bridge: BridgeClient, lib: Library, dir: string, map: { width: number; height: number; labels: Int16Array }, regionCount: number): Promise<string[]> {
+  const paths = lib.microblends.map((m) => m.path).filter((p) => p.toLowerCase() !== DefaultMicroblend.toLowerCase());
+  await loadMicroblends(bridge, dir, paths.filter((p) => !microblendLooks.has(p)));
+  for (const p of paths) {
+    if (microblendLooks.has(p)) continue;
+    const m = readMicroblend(dir, p);
+    if (!m || m.size <= 1) { microblendLooks.set(p, null); continue; }
+    const step = Math.max(1, Math.ceil(m.size / 128)), s = Math.floor(m.size / step);
+    const v = new Float32Array(s * s);
+    for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
+      let sum = 0;
+      for (let dy = 0; dy < step; dy++) for (let dx = 0; dx < step; dx++) sum += m.alpha[(y * step + dy) * m.size + x * step + dx];
+      v[y * s + x] = sum / (step * step) / 255;
+    }
+    microblendLooks.set(p, lookOf(v, s, s, undefined, true));
+  }
+  const used = Uint8Array.from(map.labels, (l) => (l >= 0 ? 1 : 0));
+  const out: string[] = [];
+  for (let region = 1; region < regionCount; region++) {
+    const mine = Float32Array.from(map.labels, (l) => (l === region ? 1 : 0));
+    const look = lookOf(mine, map.width, map.height, used, false);
+    let best = "", bd = Infinity;
+    for (const p of paths) {
+      const ml = microblendLooks.get(p);
+      if (!ml) continue;
+      const d = lookDistance(look, ml);
+      if (d < bd) { bd = d; best = p; }
+    }
+    if (!best) throw new Error("EDGEmat: no microblend could be read from the game to scatter the layers.");
+    out.push(best);
+  }
+  return out;
 }
 
 /** The bake against the picture: View in 3D's color map in the mesh's UV space, as the picture is. Fills result.difference, bake and compare. */
