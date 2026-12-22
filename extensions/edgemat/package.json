@@ -433,6 +433,13 @@
       }
     ],
     "menus": {
+      "viewContainer/title": [
+        {
+          "command": "edgemat.wiki",
+          "when": "viewContainer == workbench.view.extension.edgemat",
+          "group": "navigation"
+        }
+      ],
       "view/title": [
         {
           "command": "edgemat.refreshProject",

@@ -16,6 +16,7 @@ How to keep it (the same way as [REDnode's](https://edgemodders.github.io/REDnod
 
 - **Change a part from the 3D view.** In REDcode's 3D view of a mesh on the Desk or in your project, right-click a part: **Use a Game Surface...**, **Use a Game Material...**, **Compose a Material...**, **Edit Looks...** and **More for This Part...** act on that part, as its row on the Desk does. Needs REDcode with its menu on a clicked part (REDcode #57, after 0.10.20); an older REDcode's 3D view works as before.
 - **The Looks editor.** A mesh's looks in one tab: which materials each look wears, part by part. Make a new look from another, change a part in one look only or in every look that wears it, put another of the mesh's materials on it, or hide it, with Undo. **Edit Looks** on a mesh or a look on the Desk, or on a mesh in the Project view; `mat_looks` for assistants.
+- **A book at the top of EDGEmat's side bar** opens EDGEmat's wiki front page. It shows in EDGEkit from its next release; VS Code does not show it yet.
 
 **Changed**
 
