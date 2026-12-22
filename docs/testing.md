@@ -1450,7 +1450,7 @@ Added 2026-12-22 (design, "Match a picture", T2's last check). `npm run build`, 
 
 | Run | Result |
 |---|---|
-| 2026-12-22, Claude, in the owner's game (Shadow Box 0.1.9 through REDnode) | **As expected, with two differences to work on.** Built with `metal painted`: painted cast iron with studs in red (55%) and a dark grey (27%), plain painted cast iron in a pale grey (18%); 0.043 from the picture in the bake. In the game both dumpsters are the same red with a dark band low on the front, where the picture has it. Differences: B carries the studs surface's large square relief, which the picture does not have (the word chose a surface by color and look, and the picture's look gives no relief to compare); and the picture's pale wear and brown rust specks read finer on A than on B. Found: the first `show` used the default look, which wears another body entry, so both looked green; the script now names the look to show |
+| 2026-12-22, Claude, in the owner's game (Shadow Box 0.1.9 through REDnode) | **As expected, with two differences to work on.** Built with `metal painted`: painted cast iron with studs in red (55%) and a dark grey (27%), plain painted cast iron in a pale grey (18%); 0.043 from the picture in the bake. In the game both dumpsters are the same red with a dark band low on the front, where the picture has it. Differences: B carries the studs surface's large square relief, which the picture does not have (the word chose a surface by color and look, and the picture's look gives no relief to compare); and the picture's pale wear and brown rust specks read finer on A than on B. Found: the first `show` used the default look, which wears another body entry, so both looked green; `show` must name `appearance_1` |
 
 ### Match a Picture
 
