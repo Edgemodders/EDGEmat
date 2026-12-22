@@ -70,6 +70,7 @@ Last updated 2026-10-26.
 | [EDGEmat on Linux](#edgemat-on-linux) | By hand, on the Linux laptop | #27, after 0.4.0 (branch `next`), with EDGEkit #11 | | **Not run** (needs REDbridge's Linux artifact and a `linux-x64` VSIX from a build-only run on `next`; L1 to L6 the owner's) |
 | [Match check](#match-check) | From `npm run match-check` | Match a picture, T1 (after 0.5.0) | 2026-12-22 | **Passed** (Claude, all 18 checks; also tried on a Tripo texture) |
 | [Color check](#color-check) | `scripts/color-check.mjs --project`, then in the game's Shadow Box | The swatch question (Match a picture), after 0.5.0 | 2026-12-22 | **Passed** (Claude in the owner's game, Shadow Box: under an overhead lamp A 212, B 214, C 121: the bake's color math is right, the swatches show presets too dark) |
+| [Shine in the game](#shine-in-the-game) | `scripts/game-shine-check.mjs --project`, then in the game's Shadow Box | Toward the game's look, after 0.5.0 | | **Built, not run in the game** (project `EDGEmat_ShineCheck` packed; the game closed before the run) |
 | [Match a Picture](#match-a-picture) | By hand, Ctrl+F5, the game folder set | Match a picture, T1 and T2 (after 0.5.0) | | **Not run** (MP1 to MP6 and MP8 to MP11 for EDGEweb's script; MP7 a look for the owner). Built 2026-12-22 |
 | [Build check](#build-check) | From `node scripts/build-check.mjs` | Match a picture, T2 (after 0.5.0) | 2026-12-22 | **Passed** (Claude, all 5; the dumpster's own material built back from its bake, 0.045 from the picture) |
 | [Actions on a part in the 3D view](#actions-on-a-part-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main (07a504b or later) | REDcode #57 for EDGEmat, after 0.5.0 | | **Not run** (AP1 to AP7 for EDGEweb's script). Built 2026-12-21; typecheck and unit tests pass |
@@ -1419,6 +1420,28 @@ All three rough and not metal, so only the color differs. In the game, through R
 | Run | Result |
 |---|---|
 | 2026-12-22, Claude, in the owner's game (Shadow Box through REDnode, each call allowed in the game; the archive installed by the box's `files`) | **Passed: the bake is right, the swatches are not.** Mean grey of each square's middle in `game_image` pictures (SDR from HDR, approximate). Lamp from the side (around 65°, above 45°): A 187, B 218, C 107 (A at the edge of the lamp's pool). Lamp overhead (above 88°): **A 212, B 214, C 121**. Which square was C was checked by taking it out of the box. So a preset is drawn as preset × 2 × the surface texture's mean, in linear light, and a swatch showing the preset as a screen color shows it far too dark (here 62 for what the game draws as 135). The archive `EDGEmat_ColorCheck.archive` stays installed in the game until removed |
+
+### Shine in the game
+
+Added 2026-12-22 (after the color check; design, "Toward the game's look"): how the game reads a layered surface's roughness presets. The bake takes a roughness map through the layer's In preset, then its Out preset (each scale × x + bias, clamped). `npm run build`, then `node scripts/game-shine-check.mjs --project "E:\Modding\Cyberpunk 2077\Projects\EDGEmat_ShineCheck"` makes and packs the project, three floor panels as in the color check, all dark grey 70 (the color as the game draws B's preset) and not metal:
+
+| Panel | Mesh | Material |
+|---|---|---|
+| A | `edgemat\tests\shine\panel_a_bake.mesh` | Plain (metal_base): ebony's own roughness map, each pixel through the bake's reading (In then Out): about **0.09**, glossy |
+| B | `edgemat\tests\shine\panel_b_surface.mesh` | One layer: `ebony_straight_polished_02_hrz_300`, its default In preset (scale 1.889, bias −0.889), Out `null` (as it is), not metal, its weakest bumps |
+| C | `edgemat\tests\shine\panel_c_other.mesh` | Plain: the same map through the Out preset alone (In ignored): about **0.52**, satin |
+
+A and C repeat their maps as often as B's layer does. In the game, through the Shadow Box:
+
+| # | Do | Expect |
+|---|---|---|
+| SH1 | `show` the three meshes (A at x −1.2, B at 0, C at +1.2) with the archive in `files`; the view from around 90°, above 35°; the lamp opposite it (around 270°, above 35°, distance 6), so a glossy panel catches its reflection | Three dark squares, at least one with a bright reflection |
+| SH2 | A picture (`game_image`); each square's brightest part and its spread | **Look:** does B shine like A (a tight, bright reflection) or like C (a broad, dim sheen)? |
+| SH3 | Turn the lamp 20° each way and take a picture each time | The same answer |
+
+| Run | Result |
+|---|---|
+| 2026-12-22, Claude | Project made and packed (10 files). Not run in the game yet: REDnode stopped answering (the game closed) before the run |
 
 ### Match a Picture
 
