@@ -127,7 +127,7 @@ From 0.3.0, the first preview (0.2.0 was never released). `.github/workflows/rel
    | Change | EDGEweb pages |
    |---|---|
    | Linux, first stage (#27; only if the next release ships a Linux build, the owner's word) | `install.md`, `troubleshooting.md` |
-   | Search and Filter: Find's button is **Search...**; **Filter...** on the Desk, Project, Game Materials and Find; the header and **Clear the Filter** / **Clear the Search**; Search without the item list | `find.md`, `desk.md` (the Desk and the Project view), `game-materials.md`, `settings.md` (the commands) |
+   | Search and Filter: Find's button is **Search...**; **Filter...** on the Desk, Project, Game Materials and Find; the header and the one Clear button (**Clear the Filter** first, then **Clear the Search**); **Clear the Desk...** is a trash can; Search without the item list | `find.md`, `desk.md` (the Desk and the Project view), `game-materials.md`, `settings.md` (the commands) |
    | Connect an Assistant's hint names VS Code's own chat, and only when it is on | `assistants.md` ("Connect Claude Code", step 1's hint) |
    | The Looks editor (**Edit Looks**; `mat_looks`) | `desk.md` (a section of its own or a new page), `assistants.md` (the tools list) |
    | Actions on a part in REDcode's 3D view (needs a REDcode with #57) | `view-in-3d.md`, `desk.md` |

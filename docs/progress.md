@@ -74,6 +74,7 @@ Last updated 2026-11-03.
 
 | What | Detail |
 |---|---|
+| **2026-12-23: one Clear button** | Your rule for every EDGE tool, through EDGEweb: a view shows one Clear, with one icon; with a search and a filter both on it takes the filter off first, then the search. **Clear the Desk...** had that same icon, so it is a trash can now |
 | **2026-12-23: View in Shadow Box** | Your ask. A surface's page shows the surface in the chosen color on a cube; a mesh or a look on the Desk shows as itself, in its own materials and masks; a setup's tab shows its mesh with your unsaved edits. Seen in your game: painted iron in dark red on the cube, the dumpster, and a vest on its own. **Passed the same day**, all 5 of your steps. You found the surface page's colors sliding over the preview in a narrow tab: fixed, with a setup tab that ran past its edge. Match a Picture passed the same day, all 7 of your steps |
 | **2026-12-23: Looks in the game passed** | You, with four dumpsters in front of V: a look added in the Looks editor, a look's own recolored layers and hidden graffiti all draw in the game. Two came out in other colors than the test said, because the project was made with the old swatches; the game shows exactly what today's swatches do. Every in-game test for 0.6.0 is done |
 | **2026-12-22: EM18 passed** | Your word: every step passed. 0.5.0 installs from the Marketplace, and Connect an Assistant works. The four test archives of 2026-12-22 (color, shine, metal and bumps, the dumpsters) are out of your game at your word; the projects keep their copies |

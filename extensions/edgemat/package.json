@@ -153,7 +153,7 @@
         "command": "edgemat.clearFind",
         "title": "Clear the Search",
         "category": "EDGEmat",
-        "icon": "$(search-stop)"
+        "icon": "$(clear-all)"
       },
       {
         "command": "edgemat.openFoundSetup",
@@ -182,7 +182,7 @@
         "command": "edgemat.clearSearch",
         "title": "Clear the Filter",
         "category": "EDGEmat",
-        "icon": "$(filter-filled)"
+        "icon": "$(clear-all)"
       },
       {
         "command": "edgemat.filterFind",
@@ -194,7 +194,7 @@
         "command": "edgemat.clearFindFilter",
         "title": "Clear the Filter",
         "category": "EDGEmat",
-        "icon": "$(filter-filled)"
+        "icon": "$(clear-all)"
       },
       {
         "command": "edgemat.filterDesk",
@@ -206,7 +206,7 @@
         "command": "edgemat.clearDeskFilter",
         "title": "Clear the Filter",
         "category": "EDGEmat",
-        "icon": "$(filter-filled)"
+        "icon": "$(clear-all)"
       },
       {
         "command": "edgemat.filterProject",
@@ -218,7 +218,7 @@
         "command": "edgemat.clearProjectFilter",
         "title": "Clear the Filter",
         "category": "EDGEmat",
-        "icon": "$(filter-filled)"
+        "icon": "$(clear-all)"
       },
       {
         "command": "edgemat.rebuildLibrary",
@@ -388,7 +388,7 @@
         "command": "edgemat.clearDesk",
         "title": "Clear the Desk...",
         "category": "EDGEmat",
-        "icon": "$(clear-all)"
+        "icon": "$(trash)"
       },
       {
         "command": "edgemat.removeFromDesk",
@@ -523,8 +523,8 @@
         },
         {
           "command": "edgemat.clearFind",
-          "when": "view == edgemat.find && edgemat.findActive",
-          "group": "navigation@2"
+          "when": "view == edgemat.find && edgemat.findActive && !edgemat.findFiltered",
+          "group": "navigation@4"
         },
         {
           "command": "edgemat.filterFind",
@@ -809,7 +809,7 @@
         },
         {
           "command": "edgemat.clearSearch",
-          "when": "false"
+          "when": "edgemat.filtered"
         },
         {
           "command": "edgemat.viewIn3D",
@@ -917,7 +917,7 @@
         },
         {
           "command": "edgemat.clearFindFilter",
-          "when": "false"
+          "when": "edgemat.findFiltered"
         },
         {
           "command": "edgemat.filterDesk",
@@ -925,7 +925,7 @@
         },
         {
           "command": "edgemat.clearDeskFilter",
-          "when": "false"
+          "when": "edgemat.deskFiltered"
         },
         {
           "command": "edgemat.filterProject",
@@ -933,7 +933,7 @@
         },
         {
           "command": "edgemat.clearProjectFilter",
-          "when": "false"
+          "when": "edgemat.projectFiltered"
         }
       ],
       "explorer/context": [
@@ -1021,7 +1021,7 @@
     "watch": "node esbuild.mjs --watch",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "smoke": "node scripts/smoke.mjs",
-    "test:unit": "node --test scripts/project-files.test.mjs scripts/newest-edit.test.mjs scripts/filter.test.mjs",
+    "test:unit": "node --test scripts/project-files.test.mjs scripts/newest-edit.test.mjs scripts/filter.test.mjs scripts/clear-buttons.test.mjs",
     "tiling-check": "node scripts/tiling-check.mjs",
     "paint-check": "node scripts/paint-check.mjs",
     "reshape-check": "node scripts/reshape-check.mjs",
