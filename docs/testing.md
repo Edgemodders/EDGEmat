@@ -74,6 +74,7 @@ Last updated 2026-10-26.
 | [Metal and bumps in the game](#metal-and-bumps-in-the-game) | `scripts/game-metal-bumps-check.mjs --project`, then in the game's Shadow Box | Toward the game's look, after 0.5.0 | 2026-12-22 | **Passed** (Claude in the owner's game: B is like A, the bake's reading, in both sets) |
 | [Match a picture in the game](#match-a-picture-in-the-game) | `scripts/game-build-check.mjs --project`, then in the game's Shadow Box | Match a picture, T2's last check | 2026-12-22 | **As expected** (Claude in the owner's game, after the relief and fine wear fixes: the same paint, rust, pale wear and dark metal, in the same places) |
 | [Match a Picture](#match-a-picture) | By hand, Ctrl+F5, the game folder set | Match a picture, T1 and T2 (after 0.5.0) | | **Not run** (MP1 to MP6 and MP8 to MP11 for EDGEweb's script; MP7 a look for the owner). Built 2026-12-22 |
+| [Match a Picture by the owner](#match-a-picture-by-the-owner) | By hand, in a normal VS Code | Match a picture, before 0.6.0 (EM19) | | **Not run** (MO1 to MO7, the owner) |
 | [Build check](#build-check) | From `node scripts/build-check.mjs` | Match a picture, T2 (after 0.5.0) | 2026-12-22 | **Passed** (Claude, all 5; the dumpster's own material built back from its bake, 0.045 from the picture) |
 | [Actions on a part in the 3D view](#actions-on-a-part-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main (07a504b or later) | REDcode #57 for EDGEmat, after 0.5.0 | | **Not run** (AP1 to AP7 for EDGEweb's script). Built 2026-12-21; typecheck and unit tests pass |
 | [Search and Filter](#search-and-filter) | By hand, Ctrl+F5 | The EDGE tools' rule for side bar views (2026-12-20), after 0.5.0 | 2026-12-21 | **Partly run**: SF1 to SF8 passed (EDGEweb by script, on 065a895 and f64fbe2); SF9, a folder keeping its state through a filter (added 2026-12-21 from EDGEfx's finding, built the same day), for EDGEweb's script |
@@ -1488,6 +1489,23 @@ Added 2026-12-22 (design, "Match a picture", T1). For EDGEweb's script. Start: C
 | MP9 | Choose a picture: the match check's `two.png`; **Laid out for this part**; words `metal painted`, Enter. In the list of the picture's colors, choose the second and type `rust`, Enter; then **Build it** | The list titled "Match a Picture on ...: 2 colors": **Build it**, then each color with a square of it, its share and the surface it would get. After `rust`, the second names a rust surface and "from your words: rust". After Build it, a progress notice, then "EDGEmat: ml_medium_dumpsters_masksset_all now wears ... · ..., close to the picture" (or "very close"), with **Show the Comparison** and **Open Setup**. On the Desk the dumpster reads "edited on the Desk" |
 | MP10 | **Show the Comparison** | A picture: `two.png` on the left, the built material's bake on the right, its two halves in the picture's two colors, the second a rust |
 | MP11 | **View in 3D** on `appearance_4` | The body in painted metal and rust, split as the picture is laid out over its UVs (the halves fall across the body's UV islands, not as halves of the dumpster) |
+
+| Run | Result |
+|---|---|
+
+### Match a Picture by the owner
+
+Added 2026-12-23 (the owner asked for it; EM19). The feature as a modder meets it, in a normal VS Code. Before: `code --install-extension "E:\Modding\Cyberpunk 2077\EDGEmat\extensions\edgemat\dist\edgemat-main-95af0de.vsix" --force`, then Command Palette › **Developer: Reload Window**. The picture: `E:\Modding\Cyberpunk 2077\Projects\EDGEmat_MatchTest\red_rusty_dumpster.png` (the game's red dumpster paint, laid out for the dumpster's body). The game is not needed.
+
+| # | Do | Expect |
+|---|---|---|
+| MO1 | EDGEmat's side bar › **Find** › the magnifier › `medium_dumpster_a`, Enter. On the line `medium_dumpster_a.mesh`, its **+**. On the **Desk**, open that line, then the look `appearance_4` | The dumpster's materials under `appearance_4`; the body is `ml_medium_dumpsters_masksset_all` |
+| MO2 | Right-click the body › **Match a Picture...** › **Choose a picture...** › the picture above › **Laid out for this part** › type `metal painted`, Enter | A list titled "Match a Picture on ...: 4 colors": **Build it**, then a red, a brown, a pale and a dark one, each with a color square, its share and a painted surface |
+| MO3 | Choose the brown › type `rust`, Enter | The list again; the brown now names a rust surface and "from your words: rust" |
+| MO4 | **Build it** | A message that the body now wears the four surfaces, "very close to the picture", with **Show the Comparison** and **Open Setup** |
+| MO5 | **Show the Comparison** | **Look:** the picture on the left, the result on the right: the same red, rust, pale wear and dark metal in the same places? |
+| MO6 | On the Desk, the eye on `appearance_4` (**View in 3D**) | **Look:** the green dumpster is now red with rust, and it looks like worn painted metal? |
+| MO7 | EDGEmat's **Game Materials** › the **...** in its title bar › **Match a Picture...** › the same picture › `metal`, Enter | A list of the picture's colors as headings, each with the metal surfaces that fit it best and a small picture of each. **Look:** do they look right for their color? Choosing one opens its page |
 
 | Run | Result |
 |---|---|
