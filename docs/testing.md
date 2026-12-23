@@ -1500,8 +1500,8 @@ Added 2026-12-23 (the owner asked for it; EM19). The feature as a modder meets i
 | # | Do | Expect |
 |---|---|---|
 | MO1 | EDGEmat's side bar › **Find** › the magnifier › `medium_dumpster_a`, Enter. On the line `medium_dumpster_a.mesh`, its **+**. On the **Desk**, open that line, then the look `appearance_4` | The dumpster's materials under `appearance_4`; the body is `ml_medium_dumpsters_masksset_all` |
-| MO2 | Right-click the body › **Match a Picture...** › **Choose a picture...** › the picture above › **Laid out for this part** › type `metal painted`, Enter | A list titled "Match a Picture on ...: 4 colors": **Build it**, then a red, a brown, a pale and a dark one, each with a color square, its share and a painted surface |
-| MO3 | Choose the brown › type `rust`, Enter | The list again; the brown now names a rust surface and "from your words: rust" |
+| MO2 | Right-click the body › **Match a Picture...** › **Choose a picture...** › the picture above › **Laid out for this part** › type `metal painted`, Enter | A list titled "Match a Picture on ...: 4 colors": **Build it**, then **brown, 54%** (the red paint; its square is brick red), **greyish brown, 21%** (the rust), **greyish red, 15%** and **dark grey, 10%**, each with a color square and a painted surface |
+| MO3 | Choose **greyish brown, 21%** › type `rust`, Enter | The list again; that line now names a rust surface and "from your words: rust" |
 | MO4 | **Build it** | A message that the body now wears the four surfaces, "very close to the picture", with **Show the Comparison** and **Open Setup** |
 | MO5 | **Show the Comparison** | **Look:** the picture on the left, the result on the right: the same red, rust, pale wear and dark metal in the same places? |
 | MO6 | On the Desk, the eye on `appearance_4` (**View in 3D**) | **Look:** the green dumpster is now red with rust, and it looks like worn painted metal? |
