@@ -79,7 +79,7 @@ Last updated 2026-10-26.
 | [Search and Filter](#search-and-filter) | By hand, Ctrl+F5 | The EDGE tools' rule for side bar views (2026-12-20), after 0.5.0 | 2026-12-21 | **Partly run**: SF1 to SF8 passed (EDGEweb by script, on 065a895 and f64fbe2); SF9, a folder keeping its state through a filter (added 2026-12-21 from EDGEfx's finding, built the same day), for EDGEweb's script |
 | [Looks check](#looks-check) | From `npm run looks-check` | The Looks editor (M4), branch `looks`, after 0.5.0 | 2026-12-20 | **Passed** (Claude, outside the game, all 10 steps) |
 | [The Looks editor](#the-looks-editor) | By hand, Ctrl+F5, with REDcode main | The Looks editor (M4), branch `looks`, after 0.5.0 | 2026-12-21 | **Passed** (EDGEweb by script, beside REDcode main: every step over three runs, LK1 whole on main 9b5efca after the merge; the looks of LK6 and LK7 also put to the owner) |
-| [Looks in the game](#looks-in-the-game) | In the game, with REDnode | The Looks editor: added looks, a look's own materials, hidden parts | | **Not run** (LG3 the owner's look) |
+| [Looks in the game](#looks-in-the-game) | In the game, with REDnode | The Looks editor: added looks, a look's own materials, hidden parts | 2026-12-23 | **Passed** (LG3 the owner: yes to all three) |
 | [Compose check](#compose-check) | From `npm run compose-check` | Compose a material (M4), after 0.4.0 | 2026-12-20 | **Passed** (Claude, outside the game, all 10 steps, also in folders past 260 characters with `--long`) |
 | [Compose a Material on the Desk](#compose-a-material-on-the-desk) | By hand, Ctrl+F5, with REDcode main | Compose a material (M4), after 0.4.0 | 2026-12-20 | **Passed** (EDGEweb by script: CM1 to CM6 on 801c5d3, CM7 and CM8 on 1d1c218; CM4 found a fault there, fixed the same day) |
 | [Composed wear in the game](#composed-wear-in-the-game) | In the game, with REDnode | Compose a material: wear placed by flat masks | 2026-12-18 | **Passed** (CW3 the owner's yes; the dirt lighter in the game than in the bake, to measure) |
@@ -1588,10 +1588,11 @@ Added 2026-12-20. The questions: does the game draw a look EDGEmat added, a look
 |---|---|---|
 | LG1 | With the game closed: the project's archive (`packed\archive\pc\mod\EDGEmat_LooksCheck.archive`) installed through EDGEdeck (the owner's yes first). Start the game, load a save in daylight | |
 | LG2 | Claude, through REDnode: `world_spawn` the mesh four times in a row before V: `appearance_4`, `red_body`, `recolored`, `no_graffiti`; `game_image` of them | Four dumpsters side by side |
-| LG3 | **Look** (the owner), from the left: the first is the game's green one | Yes or no for each: the second plain dark red with no rust; the third blue where the first is green, with the same rust and scratches; the fourth green like the first, with no graffiti or stickers on it? |
+| LG3 | **Look** (the owner), from the left: the first is the game's green one | Yes or no for each: the second one plain even color with no rust (orange in the project of 2026-12-20, whose "dark red" was picked by the old swatches; dark red in one made since 2026-12-22); the third blue (pale in that project) where the first is green, with the same rust and scratches; the fourth green like the first, with no graffiti or stickers on it? |
 
 | Run | Result |
 |---|---|
+| 2026-12-23, the owner, with Claude | **Passed: yes to all three.** Four dumpsters in a row with the sun behind V. The second came out orange and the third pale blue, where the test said dark red and blue: the project was made before the swatches were fixed, and the colors in its files are those (`#bf6c13` and `#7094be` by the bake's math, which today's swatches show). So the looks draw as made, and the color check's answer holds in daylight on a real mesh |
 | 2026-12-22, Claude | LG1 half done: the archive installed through EDGEdeck at the owner's yes, the game closed. LG2 and LG3 wait for the game |
 
 ### Compose check
