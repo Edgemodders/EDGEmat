@@ -42,7 +42,9 @@ function header(title: string, crumb: string, path: string): HTMLElement {
     box.checked = !!state.raw;
     document.body.classList.toggle("raw", !!state.raw);
     box.onchange = () => { state.raw = box.checked; document.body.classList.toggle("raw", box.checked); save(); };
-    actions.append(raw);
+    const box3d = el("button", { title: "The game draws this surface, in the color chosen below, on a cube in its Shadow Box. Needs the game running with REDnode." }, "View in Shadow Box");
+    box3d.onclick = () => vscode.postMessage({ type: "shadowBox" });
+    actions.append(box3d, raw);
   }
   if (!data.kept) {
     const keep = el("button", { title: "Keep this page open; the next surface you click opens in a new tab" }, "Keep open");
@@ -68,7 +70,7 @@ function renderSurface(d: Extract<PageData, { kind: "surface" }>): void {
   tintBox.checked = state.tint !== false;
   tintBox.onchange = () => { state.tint = tintBox.checked; save(); paintTint(); };
   const detail = el("div", { class: "detail" });
-  const side = el("div", { class: "side" }, hero, el("label", { class: "toggle" }, tintBox, "Tint with the selected color"), el("p", { class: "note" }, "The surface's detail map tinted with the color: a rough idea, not the game's look. The real preview comes later."), detail);
+  const side = el("div", { class: "side" }, hero, el("label", { class: "toggle" }, tintBox, "Tint with the selected color"), el("p", { class: "note" }, "The surface's detail map tinted with the color: a rough idea. View in Shadow Box shows it as the game draws it."), detail);
 
   const paintTint = () => {
     tint.style.background = selected && tintBox.checked ? selected.hex : "transparent";
@@ -78,6 +80,7 @@ function renderSurface(d: Extract<PageData, { kind: "surface" }>): void {
     detail.replaceChildren();
     if (!selected) return;
     const c = selected;
+    vscode.postMessage({ type: "color", text: c.name });
     detail.append(
       el("div", { class: "big-swatch", style: `background:${c.hex}` }, c.bright ? badge("brighter than shown", "bright") : undefined),
       el("div", { class: "detail-name" }, c.plain, c.isDefault ? badge("default") : undefined),

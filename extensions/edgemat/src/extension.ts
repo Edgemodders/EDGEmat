@@ -521,7 +521,7 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
   view = new LibraryView();
   tree = vscode.window.createTreeView("edgemat.library", { treeDataProvider: view, showCollapseAll: true }) as vscode.TreeView<unknown>;
   void vscode.commands.executeCommand("setContext", "edgemat.filtered", false);
-  const pages = new SurfacePages(context.extensionUri, () => cacheDir, bridgeNow, log);
+  const pages = new SurfacePages(context.extensionUri, () => cacheDir, bridgeNow, log, () => library());
   const library = () => view.current ?? loadLibrary(cacheDir);
   // Surface texture means measured so far, so swatches show presets as the game draws them on each surface.
   try { loadSurfaceMeans(cacheDir); } catch { /* none yet: swatches take 0.5 */ }
@@ -726,6 +726,7 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
     vscode.workspace.registerFileSystemProvider(GameScheme, new GameFiles(bridgeNow, () => cacheDir), { isCaseSensitive: false }),
     vscode.window.registerCustomEditorProvider(SetupEditor.viewType, setupEditor, { supportsMultipleEditorsPerDocument: true }),
     vscode.commands.registerCommand("edgemat.shadowBox", () => setupEditor.viewActiveInShadowBox()),
+    vscode.commands.registerCommand("edgemat.shadowBoxSurface", () => pages.viewActiveInShadowBox()),
     vscode.commands.registerCommand("edgemat.saveToProject", () => setupEditor.saveActiveToProject()),
     vscode.commands.registerCommand("edgemat.openSetup", () => openSetupCommand(host)),
     vscode.commands.registerCommand("edgemat.openMaterial", (arg) => openMaterial(arg, host)),
@@ -876,6 +877,18 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
       const bridge = target && entry?.kind === "mesh" ? await bridgeNow() : undefined;
       if (target && entry && bridge) target.mesh = await desk.meshFile(bridge, entry);
       await viewIn3D(target);
+    }),
+    vscode.commands.registerCommand("edgemat.shadowBoxMesh", async (node) => {
+      // A mesh's or a look's line on the Desk or in Find, or a mesh in the Project view.
+      const row = ProjectView.fileOf(node);
+      const at = row ? undefined : FindView.meshOf(node);
+      const entry = row ? undefined : desk.get(FindView.deskOf(node));
+      // Find names a project's mesh by its file.
+      const file = row ?? (!entry && at && isFilePath(at.mesh) ? at.mesh : undefined);
+      const mesh = file ? gamePathInProject(file) : (entry?.path ?? at?.mesh);
+      if (!mesh || isFilePath(mesh)) return void vscode.window.showInformationMessage("EDGEmat: View in Shadow Box works on a game mesh, or one in a project's source\\archive.");
+      const roots = file ? [projectArchive(file)] : [entry && desk.archiveOf(entry), entry?.root];
+      await setupEditor.viewMeshInShadowBox({ mesh, look: at?.appearance, roots: roots.filter((r): r is string => !!r) });
     }),
     vscode.commands.registerCommand("edgemat.editLooks", async (node) => {
       // A Project view row is a file; FindView's helpers read only Find's and the Desk's lines.

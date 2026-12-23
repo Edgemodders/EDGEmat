@@ -285,6 +285,18 @@
         "icon": "$(color-mode)"
       },
       {
+        "command": "edgemat.shadowBoxMesh",
+        "title": "View in Shadow Box",
+        "category": "EDGEmat",
+        "icon": "$(color-mode)"
+      },
+      {
+        "command": "edgemat.shadowBoxSurface",
+        "title": "View in Shadow Box",
+        "category": "EDGEmat",
+        "icon": "$(color-mode)"
+      },
+      {
         "command": "edgemat.newMaterial",
         "title": "New Material...",
         "category": "EDGEmat",
@@ -682,6 +694,21 @@
           "group": "make@4"
         },
         {
+          "command": "edgemat.shadowBoxMesh",
+          "when": "view == edgemat.desk && viewItem =~ /^edgemat\\.mesh/",
+          "group": "inline@6"
+        },
+        {
+          "command": "edgemat.shadowBoxMesh",
+          "when": "view =~ /^edgemat\\.(desk|find)$/ && viewItem =~ /^edgemat\\.mesh/",
+          "group": "view@3"
+        },
+        {
+          "command": "edgemat.shadowBoxMesh",
+          "when": "view == edgemat.project && viewItem =~ /^edgemat\\.projectFile mesh/",
+          "group": "2_open@3"
+        },
+        {
           "command": "edgemat.editLooks",
           "when": "view == edgemat.desk && viewItem =~ /^edgemat\\.mesh/",
           "group": "inline@7"
@@ -795,6 +822,14 @@
         {
           "command": "edgemat.shadowBox",
           "when": "activeCustomEditorId == edgemat.setup"
+        },
+        {
+          "command": "edgemat.shadowBoxMesh",
+          "when": "false"
+        },
+        {
+          "command": "edgemat.shadowBoxSurface",
+          "when": "activeWebviewPanelId =~ /edgemat\\.surface$/"
         },
         {
           "command": "edgemat.newMaterialHere",
@@ -934,6 +969,11 @@
         {
           "command": "edgemat.shadowBox",
           "when": "activeCustomEditorId == edgemat.setup",
+          "group": "navigation@0"
+        },
+        {
+          "command": "edgemat.shadowBoxSurface",
+          "when": "activeWebviewPanelId =~ /edgemat\\.surface$/",
           "group": "navigation@0"
         },
         {

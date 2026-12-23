@@ -3,7 +3,8 @@
 // the cached thumbnail at once and swaps in larger images as REDbridge makes them.
 
 import * as vscode from "vscode";
-import { describeSurface, imageFile, textureImage, thumbnailFile, type BridgeClient, type Microblend, type Template } from "./core";
+import { describeSurface, imageFile, textureImage, thumbnailFile, type BridgeClient, type Microblend, type Template, packCube, surfaceSetup, type Library } from "./core";
+import { viewInShadowBox } from "./shadowBoxView";
 import type { PageData } from "./webview/surface";
 import ButtonCss from "../media/buttons.css";
 
@@ -23,7 +24,27 @@ export class SurfacePages {
     private readonly cacheDir: () => string,
     private readonly bridge: () => Promise<BridgeClient | undefined>,
     private readonly log: (line: string) => void,
+    private readonly library: () => Library | undefined,
   ) {}
+
+  /** What each page shows, and the color chosen on it (the page says), for View in Shadow Box. */
+  private readonly at = new Map<vscode.WebviewPanel, { subject: Subject; color?: string }>();
+
+  /** View in Shadow Box for the page in front (the editor title button): its surface in the color chosen there. */
+  async viewActiveInShadowBox(): Promise<void> {
+    const panel = [...this.at.keys()].find((p) => p.active);
+    if (panel) await this.shadowBox(panel);
+  }
+
+  private async shadowBox(panel: vscode.WebviewPanel): Promise<void> {
+    const shown = this.at.get(panel), lib = this.library();
+    if (!shown || !lib) return;
+    if (shown.subject.kind !== "surface") return void vscode.window.showInformationMessage("EDGEmat: A microblend only shows where layers meet. Open a surface's page, or a setup, to see it in the Shadow Box.");
+    const t = shown.subject.template;
+    const plain = shown.color && describeSurface(t).colors.find((c) => c.name === shown.color)?.plain;
+    await viewInShadowBox({ bridge: this.bridge, cacheDir: this.cacheDir, log: this.log }, plain ? `${t.title}, ${plain}` : t.title, "a cube",
+      (bridge, dir) => packCube(bridge, dir, { setup: surfaceSetup(lib, { surface: t.path, color: shown.color }) }));
+  }
 
   async show(subject: Subject): Promise<void> {
     const title = subject.kind === "surface" ? subject.template.title : subject.microblend.name.replace(/_/g, " ");
@@ -38,8 +59,14 @@ export class SurfacePages {
       });
       const p = panel;
       this.reused = p;
-      p.onDidDispose(() => { if (this.reused === p) this.reused = undefined; });
+      p.onDidDispose(() => { if (this.reused === p) this.reused = undefined; this.at.delete(p); });
       p.webview.onDidReceiveMessage(async (m: { type: string; text?: string }) => {
+        if (m.type === "color") {
+          const shown = this.at.get(p);
+          if (shown) shown.color = m.text;
+          return;
+        }
+        if (m.type === "shadowBox") return void this.shadowBox(p);
         if (m.type === "copy" && m.text) {
           await vscode.env.clipboard.writeText(m.text);
           vscode.window.setStatusBarMessage(`Copied ${m.text.length > 60 ? m.text.slice(0, 57) + "..." : m.text}`, 2500);
@@ -50,6 +77,7 @@ export class SurfacePages {
     }
     const id = ++this.serial;
     this.shown.set(panel, id);
+    this.at.set(panel, { subject });
     const thumb = subject.kind === "surface" ? subject.template.thumbnail : subject.microblend.thumbnail;
     panel.iconPath = thumb ? vscode.Uri.file(thumbnailFile(this.cacheDir(), thumb)) : undefined;
 

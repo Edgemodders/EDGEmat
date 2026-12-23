@@ -51,7 +51,7 @@ export {
   type GameMaterial, type GameMaterialList, type LayerPartRequest, type LayerPartResult, type MaterialFit, type Part, type PartLayer, type PartResult, type PartWear, type PropRecord, type SurfaceChoice,
 } from "./parts";
 export { atlasFrame, decalMaterialJson, isMeshDecalShader, materialChain, MeshDecal, meshDecal, meshDecalFor, MeshDecalShaders, textureSize, type MeshDecalRequest, type MeshDecalResult } from "./decal";
-export { CubeArchive, packCube, type CubeRequest, type CubeResult } from "./cube";
+export { CubeArchive, packCube, packMesh, surfaceSetup, type CubeRequest, type MeshRequest, type Preview } from "./cube";
 export { buildFromPicture, type BuildRequest, type BuildResult, type BuiltLayer, type RegionChoice } from "./buildPicture";
 export { loadSurfaceMeans, lookDistance, LookVersion, matchPicture, shownPreset, surfacesFor, type DetailLook, type MatchCandidate, type MatchColor, type MatchRegion, type MatchRequest, type MatchResult } from "./match";
 export { applyPatterns, applyRecipe, describeLook, RestyleBrief, type Look, type LookLayer, type LookMaterial, type PatternImage, type PatternPlan, type PatternResult, type Recipe, type RestyleResult } from "./restyle";

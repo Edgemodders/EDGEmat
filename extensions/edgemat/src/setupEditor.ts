@@ -9,9 +9,9 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
-import { cubeInShadowBox } from "./shadowBoxView";
+import { viewInShadowBox } from "./shadowBoxView";
 import {
-  addSurfaceColor, addToInventory, applyLayerEdit, Desk, deskLabel, describeSurface, findTemplate, gamePathInProject, parseColor, inOwnArchive, isGameFile, itemsWearing, loadMicroblends, meshesToPoint, meshesUsing, newestEdit, newPathFor, onDisk, openSetup, projectArchive, readMicroblend, sameSetup, saveToProject, setupToJson, suffixFor, withSetup,
+  addSurfaceColor, addToInventory, applyLayerEdit, Desk, deskLabel, describeSurface, findTemplate, gamePathInProject, parseColor, inOwnArchive, isFilePath, isGameFile, itemsWearing, loadMicroblends, meshesToPoint, meshesUsing, newestEdit, newPathFor, onDisk, openSetup, packCube, packMesh, projectArchive, readMicroblend, sameSetup, saveToProject, setupToJson, suffixFor, withSetup,
   type BridgeClient, type LayerPatch, type Library, type MeshSearch, type OpenedSetup, type Project, type Setup, type SetupSource, type WornBy,
 } from "./core";
 import type { SetupPageData, SurfaceChoices } from "./webview/setup";
@@ -552,21 +552,40 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
     }
   }
 
-  /** View in Shadow Box for the setup editor in front (the editor title button). */
+  /**
+   * View in Shadow Box for the setup editor in front (the editor title button): on the mesh it was opened from,
+   * with the mesh's own masks; on a cube when it was opened alone.
+   */
   async viewActiveInShadowBox(): Promise<void> {
     const doc = this.active;
     if (!doc?.setup) return void vscode.window.showInformationMessage("EDGEmat: Open a setup in EDGEmat's setup editor first.");
-    const file = "file" in doc.source ? doc.source.file : undefined;
+    const entry = this.host.desk.get(doc.deskId);
+    const place = this.placeOf(doc);
+    const mesh = doc.mesh?.path;
+    if (mesh && !isFilePath(mesh)) return this.viewMeshInShadowBox({ mesh, look: doc.mesh?.look, roots: [place, entry?.root].filter((r): r is string => !!r) }, doc);
     const masks = doc.opened?.masks?.source;
-    await cubeInShadowBox(
-      { bridge: () => this.host.bridge(), cacheDir: () => this.host.cacheDir(), log: (l) => this.host.log(l) },
-      {
-        setup: doc.setup,
-        mask: masks ? ("file" in masks ? masks.file : masks.gamePath) : doc.mask,
-        archive: doc.deskId ? this.host.desk.archiveOf({ id: doc.deskId }) : file ? projectArchive(file) : undefined,
-      },
-      this.title(doc),
-    );
+    const setup = doc.setup;
+    await viewInShadowBox(this.host, this.title(doc), "a cube", (bridge, dir) => packCube(bridge, dir, { setup, mask: masks ? ("file" in masks ? masks.file : masks.gamePath) : doc.mask, archive: place }));
+  }
+
+  /** The source\archive folder a setup's tab reads and saves in: its Desk entry's or its project's; undefined for the game's. */
+  private placeOf(doc: SetupDocument): string | undefined {
+    if (doc.deskId) return this.host.desk.archiveOf({ id: doc.deskId });
+    return "file" in doc.source ? projectArchive(doc.source.file) : undefined;
+  }
+
+  /**
+   * A mesh in its materials in the Shadow Box, with the unsaved edits of the setups open from the same place.
+   * `from`: the tab it was asked on, whose setup shows even when saved elsewhere.
+   */
+  async viewMeshInShadowBox(on: { mesh: string; look?: string; roots: string[] }, from?: SetupDocument): Promise<void> {
+    const same = (x?: string, y?: string) => (x ? path.resolve(x).toLowerCase() : "") === (y ? path.resolve(y).toLowerCase() : "");
+    const places: (string | undefined)[] = on.roots.length ? on.roots : [undefined];
+    // The tab edited last first: packMesh takes the first that a material names.
+    const docs = [...this.open].filter((d) => d !== from && d.dirty && places.some((r) => same(r, this.placeOf(d)))).sort((x, y) => y.touched - x.touched);
+    const edits = [...(from ? [from] : []), ...docs].flatMap((d) => (d.setup ? [{ setup: d.setup, named: [d.gamePath, d.savedTo].filter((p): p is string => !!p) }] : []));
+    const name = path.win32.basename(on.mesh);
+    await viewInShadowBox(this.host, on.look ? `${name}, ${on.look}` : name, undefined, (bridge, dir) => packMesh(bridge, dir, { ...on, edits }));
   }
 
   /**

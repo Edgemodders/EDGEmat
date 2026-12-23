@@ -23,7 +23,7 @@ import {
   applyMaterial, materialsFromModel, applyPatterns, applyRecipe, describeLook, RestyleBrief, generateTexture, envKey, imageAsPng, keysBridgeExe, KeysBridge, McpKeyCaller, type KeyService, makeMaterial, materialSlug, texturePrompt, Services,
   bridgeOver, loadReshape, readPng, reshapeBack, reshapeChange, reshapeFit, reshapeModel, reshapeViews, resize, Tripo, writePng,
   addLook, changedLooks, hidePart, ownMaterial, readLooks, removeLook, renameLook, setLookMaterial, type LookResult,
-  backToGame, backToModel, deskPartFolder, dropPartFiles, gameMaterials, layerPart, partsOf, searchGameMaterials, useGameMaterial, useSurface, meshDecal, matchPicture, loadSurfaceMeans, buildFromPicture, packCube, projectArchive, inOwnArchive,
+  backToGame, backToModel, deskPartFolder, dropPartFiles, gameMaterials, layerPart, partsOf, searchGameMaterials, useGameMaterial, useSurface, meshDecal, matchPicture, loadSurfaceMeans, buildFromPicture, packCube, packMesh, readSetup, surfaceSetup, type Preview, projectArchive, inOwnArchive,
   type ColorInfo, type DeskEntry, type LayerInfo, type Library, type MaterialResult, type PatternImage, type MaterialUse, type MeshLook, type MeshSearch, type ServiceId, type SettingsReader, type Template,
 } from "../../../extensions/edgemat/src/core";
 
@@ -1103,29 +1103,56 @@ server.registerTool(
 );
 
 server.registerTool(
-  "mat_cube",
+  "mat_preview",
   {
     annotations: Annotations.local,
     description:
-      "Puts a multilayered setup on a plain 1 m cube and packs it as a preview of its own, to see the material as the game draws it, the light on its sides at different angles (EDGEmat's View in Shadow Box on the setup editor). " +
-      "No project needed; each preview replaces the last. It only packs: then call REDnode's shadow_box__show with the mesh returned and the archive in files, which installs it as edgemat_preview.archive (the player is asked in the game). " +
-      "Every side shows the setup's whole texture square once, so on a part several metres wide its grain is larger than here.",
+      "Packs a preview for the game's Shadow Box, to see a material as the game draws it (EDGEmat's View in Shadow Box): one game surface (surface, with color and finish in words) on a plain 1 m cube, the light on its sides at different angles; or a mesh in its materials (mesh, look), a game mesh or one in a project or Desk entry, with a setup saved elsewhere shown in place of the one it names if given (setup, in_place_of); a setup without a mesh goes on the cube. " +
+      "No project needed; each preview replaces the last. It only packs: then call REDnode's shadow_box tools with the values returned, which installs it as edgemat_preview.archive (the player is asked in the game). " +
+      "A surface covers every side at the size it has on a part. On the cube a setup's masks, laid out for its mesh, show unwrapped: give the mesh.",
     inputSchema: {
-      setup: z.string().describe("The .mlsetup: a game path, or a file (a project's or a Desk entry's)"),
-      mask: z.string().optional().describe("Its mask set: a game path or an .mlmask file; default the one its material names, or one beside it"),
+      surface: z.string().optional().describe("A game surface: its path, name, or words that fit one (mat_templates)"),
+      color: z.string().optional().describe("With surface: a preset's name, words or #rrggbb (the closest preset); default its own"),
+      roughness: z.string().optional(),
+      metal: z.string().optional(),
+      bumps: z.string().optional(),
+      setup: z.string().optional().describe("A .mlsetup: a game path, or a file (a project's or a Desk entry's)"),
+      mesh: z.string().optional().describe("A mesh: a game path (mat_find gives one)"),
+      look: z.string().optional().describe("With mesh: its appearance; default the first that wears the setup, else the first"),
+      project: z.string().optional().describe("With mesh: a WolvenKit project folder whose own copies are used before the game's"),
+      desk_id: z.string().optional().describe("With mesh: a Desk entry (mat_desk) whose copies are used"),
+      in_place_of: z.string().optional().describe("With mesh and setup: the setup the mesh's material names, which setup is shown in place of; default setup's own game path"),
+      mask: z.string().optional().describe("With setup and no mesh, its mask set: a game path or an .mlmask file; default one beside it"),
     },
   },
-  async ({ setup, mask }) => {
+  async ({ surface, color, roughness, metal, bumps, setup, mesh, look, project, desk_id, in_place_of, mask }) => {
     try {
+      if (surface ? setup || mesh : !setup && !mesh) throw new Error("Give surface, or mesh, or setup.");
       const b = await getBridge();
+      const answer = (r: Preview, title: string) => text({
+        show: { objects: [{ mesh: r.mesh, appearance: r.appearance, title, key: r.key, at: r.at, size: r.size }], options: { files: [r.archive] } },
+        light: r.light, look: r.look, notes: r.notes.length ? r.notes : undefined,
+        next: "shadow_box__show with show, shadow_box__light with light as lamp, shadow_box__look with look as view, then game_image.",
+      });
+      if (surface) return answer(await packCube(b, cacheDir, { setup: surfaceSetup(await library(), { surface, color, roughness, metal, bumps }) }), [surface, color].filter(Boolean).join(", "));
+      if (mesh) {
+        const entry = desk_id ? desk.get(desk_id) : undefined;
+        if (desk_id && !entry) throw new Error(`No Desk entry ${desk_id} (mat_desk lists them).`);
+        const own = setup && isFilePath(setup) ? projectArchive(setup) : undefined;
+        const roots = [entry && desk.archiveOf(entry), entry?.root, project ? projectFor(project).archive : undefined, own].filter((r): r is string => !!r);
+        const named = in_place_of ?? (setup && isFilePath(setup) ? gamePathInProject(setup) : setup);
+        if (setup && !named) throw new Error(`${setup} is not in a project's source\\archive: say which setup of the mesh it goes in place of (in_place_of).`);
+        const edits = setup ? [{ named: [named!], setup: await readSetup(b, isFilePath(setup) ? { file: setup } : { gamePath: setup }) }] : [];
+        const on = await packMesh(b, cacheDir, { mesh, look, roots, edits });
+        if (setup && !on.wears) throw new Error(`No material of ${mesh} uses ${named}.`);
+        return answer(on, [mesh.split("\\").pop(), on.appearance].filter(Boolean).join(", "));
+      }
+      if (!setup) throw new Error("Give surface, or mesh, or setup.");
       const source = isFilePath(setup) ? { file: setup } : { gamePath: setup };
       const o = await openSetup(b, await library(), cacheDir, source, mask && inOwnArchive(source, mask));
       const masks = o.masks?.source;
       const r = await packCube(b, cacheDir, { setup: o.setup, mask: masks ? ("file" in masks ? masks.file : masks.gamePath) : undefined, archive: isFilePath(setup) ? projectArchive(setup) : undefined });
-      return text({
-        mesh: r.mesh, archive: r.archive, notes: r.notes.length ? r.notes : undefined,
-        next: `shadow_box__show with objects [{ mesh: "${r.mesh.replace(/\\/g, "\\\\")}", key: "edgemat-cube", at: { x: 0, y: 0, z: 0.5 }, size: { height: 1, width: 1.4 } }] and options { files: [the archive] }; then shadow_box__light { around: 75, above: 50, distance: 4, brightness: 2500 }, shadow_box__look { around: 45, above: 25, distance: 2.7, height: 0.5 } and game_image.`,
-      });
+      return answer(r, setup.split(/[\\/]/).pop()!);
     } catch (e) {
       return failure(e);
     }
