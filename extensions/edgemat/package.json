@@ -1044,6 +1044,7 @@
     "compose-check": "node scripts/compose-check.mjs",
     "looks-check": "node scripts/looks-check.mjs",
     "match-check": "node scripts/match-check.mjs",
+    "width-check": "node scripts/width-check.mjs",
     "cube-check": "node scripts/cube-check.mjs",
     "check:wiki": "node scripts/wiki-check.mjs"
   },

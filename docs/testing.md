@@ -75,7 +75,8 @@ Last updated 2026-10-26.
 | [Match a picture in the game](#match-a-picture-in-the-game) | `scripts/game-build-check.mjs --project`, then in the game's Shadow Box | Match a picture, T2's last check | 2026-12-22 | **As expected** (Claude in the owner's game, after the relief and fine wear fixes: the same paint, rust, pale wear and dark metal, in the same places) |
 | [Match a Picture](#match-a-picture) | By hand, Ctrl+F5, the game folder set | Match a picture, T1 and T2 (after 0.5.0) | | **Not run** (MP1 to MP6 and MP8 to MP11 for EDGEweb's script; MP7 a look for the owner). Built 2026-12-22 |
 | [Match a Picture by the owner](#match-a-picture-by-the-owner) | By hand, F5 or Ctrl+F5 | Match a picture, before 0.6.0 (EM19) | 2026-12-23 | **Passed** (the owner, all 7) |
-| [View in Shadow Box](#view-in-shadow-box) | By hand, F5 or Ctrl+F5, with the game running | The owner's ask, before 0.6.0 (EM20) | | **Not run** (VB1 to VB5, the owner) |
+| [View in Shadow Box](#view-in-shadow-box) | By hand, F5 or Ctrl+F5, with the game running | The owner's ask, before 0.6.0 (EM20) | 2026-12-23 | **Passed** (the owner, all 5) |
+| [Width check](#width-check) | From `npm run width-check`, needs Chrome or Edge | The owner's finding in EM20, before 0.6.0 | 2026-12-23 | **Passed** (Claude, both pages at all 6 widths) |
 | [Cube check](#cube-check) | From `npm run cube-check` | View in Shadow Box, before 0.6.0 | 2026-12-23 | **Passed** (Claude, all 7) |
 | [Build check](#build-check) | From `node scripts/build-check.mjs` | Match a picture, T2 (after 0.5.0) | 2026-12-22 | **Passed** (Claude, all 5; the dumpster's own material built back from its bake, 0.045 from the picture) |
 | [Actions on a part in the 3D view](#actions-on-a-part-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main (07a504b or later) | REDcode #57 for EDGEmat, after 0.5.0 | | **Not run** (AP1 to AP7 for EDGEweb's script). Built 2026-12-21; typecheck and unit tests pass |
@@ -1527,6 +1528,19 @@ Added 2026-12-23 (the owner's ask; EM20), reworked the same day: a surface on a 
 
 | Run | Result |
 |---|---|
+| 2026-12-23, the owner, F5 window | **Passed**, all 5. Found beside it: in a narrow tab the surface page's swatches scrolled over the preview; fixed the same day ("Width check") |
+
+### Width check
+
+Added 2026-12-23 (the owner's finding in EM20). `npm run build`, then `npm run width-check` in `extensions\edgemat` (`-- --out <dir>` keeps a picture of every width): a surface's page and a setup's tab, a layer open, laid out by headless Chrome at 300, 400, 560, 740, 900 and 1300 pixels.
+
+1. At each width nothing is wider than the page.
+2. Scrolled down, the preview never covers the colors or the layers.
+
+| Run | Result |
+|---|---|
+| 2026-12-23, Claude, before the fix | The surface page overlapped at 300 to 740 (the owner's finding); the setup's tab ran 70 to 226 pixels past the edge at 300, 400 and 900 |
+| 2026-12-23, Claude, after it | **Passed**, both pages at all 6 widths. The Looks editor and New Material not measured: their previews do not stay in place, so they cannot overlap |
 
 ### Cube check
 

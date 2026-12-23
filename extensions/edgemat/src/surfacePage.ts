@@ -162,25 +162,37 @@ body { font-family: var(--vscode-font-family); font-size: var(--vscode-font-size
 header { border-bottom: 1px solid var(--line); padding-bottom: 10px; margin-bottom: 16px; }
 .crumb { text-transform: uppercase; letter-spacing: .12em; font-size: 11px; color: var(--accent); }
 .title-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-h1 { font-size: 1.6em; font-weight: 600; margin: 4px 0; flex: 1; text-transform: capitalize; }
+h1 { font-size: 1.6em; font-weight: 600; margin: 4px 0; flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; text-transform: capitalize; }
 h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .12em; color: var(--accent); margin: 0 0 6px; border-left: 2px solid var(--accent); padding-left: 8px; }
 h2 .count { color: var(--vscode-descriptionForeground); text-transform: none; letter-spacing: 0; margin-left: 6px; font-weight: normal; }
-.actions { display: flex; gap: 10px; align-items: center; }
+.actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .path { display: flex; gap: 6px; align-items: center; min-width: 0; }
 .path code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 code { font-family: var(--vscode-editor-font-family); font-size: .92em; color: var(--vscode-textPreformat-foreground); }
 /* Buttons must read as buttons: a clear outline, and the accent color for actions such as Open. Their states
    (pointed at, pressed, on, cannot be used) are media/buttons.css, put after this. */
 button { background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); border: 1px solid var(--vscode-button-border, var(--vscode-descriptionForeground)); border-radius: 2px; padding: 2px 8px; cursor: pointer; font: inherit; }
-button.copy { font-size: 11px; padding: 0 6px; }
+button.copy { font-size: 11px; padding: 0 6px; white-space: nowrap; flex: none; }
 input[type=search], input[type=text] { background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border, var(--line)); padding: 3px 6px; font: inherit; min-width: 0; flex: 1; }
 input.bad { border-color: var(--vscode-inputValidation-errorBorder); }
 input[type=color] { width: 32px; height: 26px; padding: 0; border: 1px solid var(--line); background: none; }
 .toggle { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; user-select: none; }
 .layout { display: grid; grid-template-columns: minmax(220px, 360px) minmax(0, 1fr); gap: 24px; align-items: start; }
 .layout > *, figure { min-width: 0; }
-@media (max-width: 760px) { .layout { grid-template-columns: 1fr; } }
 .side { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 8px; }
+/* One column in a narrow editor: the preview goes above the colors, small, with the chosen color beside it, and
+   scrolls away with the page: pinned, the swatches would slide over it. Narrower still, one under the other. */
+@media (max-width: 760px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .side { position: static; display: grid; grid-template-columns: minmax(120px, 38%) minmax(0, 1fr); grid-template-rows: auto auto 1fr; gap: 4px 16px; align-items: start; }
+  .side .hero { grid-row: 1 / span 3; }
+  .side .note { margin: 0; }
+}
+@media (max-width: 420px) {
+  body { padding-inline: 12px; }
+  .side { display: flex; }
+  .side .hero { width: 100%; max-width: 220px; }
+}
 .hero { position: relative; aspect-ratio: 1; border: 1px solid var(--line); background: #808080; overflow: hidden; }
 .hero img { width: 100%; height: 100%; object-fit: cover; display: block; image-rendering: auto; }
 .tint { position: absolute; inset: 0; mix-blend-mode: multiply; pointer-events: none; }
@@ -191,12 +203,13 @@ input[type=color] { width: 32px; height: 26px; padding: 0; border: 1px solid var
 .big-swatch { height: 48px; border: 1px solid var(--line); position: relative; }
 .bright { position: absolute; right: 4px; bottom: 4px; font-size: 10px; background: rgba(0,0,0,.6); color: #fff; padding: 0 4px; }
 .detail-name { font-size: 1.2em; font-weight: 600; margin: 6px 0; text-transform: capitalize; }
-dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin: 0; }
+dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; margin: 0; }
 dt { color: var(--vscode-descriptionForeground); }
-dd { margin: 0; display: flex; gap: 6px; align-items: center; }
+dd { margin: 0; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; min-width: 0; overflow-wrap: anywhere; }
 .badge { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; border: 1px solid var(--accent); color: var(--accent); padding: 0 4px; margin-left: 8px; vertical-align: middle; font-weight: normal; }
 .main section { margin-bottom: 22px; }
-.tools { display: flex; gap: 8px; margin-bottom: 8px; align-items: center; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; align-items: center; }
+.tools input[type=search], .tools input[type=text] { flex: 1 1 140px; }
 .swatches { display: flex; flex-wrap: wrap; gap: 3px; }
 .swatch { width: 22px; height: 22px; padding: 0; border: 1px solid rgba(128,128,128,.4); position: relative; }
 .swatch:hover { outline: 1px solid var(--vscode-foreground); }

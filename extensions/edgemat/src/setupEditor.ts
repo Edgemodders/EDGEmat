@@ -967,7 +967,7 @@ body { font-family: var(--vscode-font-family); font-size: var(--vscode-font-size
 header { border-bottom: 1px solid var(--line); padding-bottom: 10px; margin-bottom: 16px; }
 .crumb { text-transform: uppercase; letter-spacing: .12em; font-size: 11px; color: var(--accent); }
 .title-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-h1 { font-size: 1.5em; font-weight: 600; margin: 4px 0; flex: 1; word-break: break-all; }
+h1 { font-size: 1.5em; font-weight: 600; margin: 4px 0; flex: 1 1 220px; min-width: 0; word-break: break-all; }
 h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .12em; color: var(--accent); margin: 0 0 6px; border-left: 2px solid var(--accent); padding-left: 8px; }
 .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .path { display: flex; gap: 6px; align-items: center; min-width: 0; }
@@ -977,7 +977,7 @@ code { font-family: var(--vscode-editor-font-family); font-size: .92em; color: v
 /* Buttons must read as buttons: a clear outline, and the accent color for actions such as Open. Their states
    (pointed at, pressed, on, cannot be used) are media/buttons.css, put after this. */
 button { background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); border: 1px solid var(--vscode-button-border, var(--vscode-descriptionForeground)); border-radius: 2px; padding: 2px 8px; cursor: pointer; font: inherit; }
-button.copy, button.small { font-size: 11px; padding: 0 6px; }
+button.copy, button.small { font-size: 11px; padding: 0 6px; white-space: nowrap; flex: none; }
 button.small { color: var(--accent); border-color: var(--accent); background: transparent; font-weight: 600; }
 button.main { background: var(--vscode-button-background); color: var(--vscode-button-foreground); border-color: var(--vscode-button-background); font-weight: 600; }
 button.link { background: none; border: none; color: var(--accent); padding: 0; text-decoration: underline; cursor: pointer; }
@@ -999,7 +999,8 @@ button.link { background: none; border: none; color: var(--accent); padding: 0; 
 .layout > * { min-width: 0; }
 .side { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 8px; }
 /* One column in a narrow editor: the map stays in place above the layers, not pinned over them as they scroll. */
-@media (max-width: 800px) { .layout { grid-template-columns: 1fr; } .side { position: static; } }
+@media (max-width: 800px) { .layout { grid-template-columns: minmax(0, 1fr); } .side { position: static; max-width: 420px; } }
+
 .map { position: relative; aspect-ratio: 1; border: 1px solid var(--line); background: #1f1f1f; cursor: crosshair; overflow: hidden; }
 .map { touch-action: none; user-select: none; }
 .map.zoomed { cursor: grab; }
@@ -1037,6 +1038,9 @@ button.link { background: none; border: none; color: var(--accent); padding: 0; 
 table { border-collapse: collapse; width: 100%; }
 td { padding: 4px 8px 4px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
 td:first-child { color: var(--vscode-descriptionForeground); width: 9em; }
+/* A long preset name shortens in its list instead of pushing the page wider than the editor. */
+.details table { table-layout: fixed; }
+.details td { overflow-wrap: anywhere; }
 .rawcol { display: none; }
 body.raw .rawcol { display: table-cell; }
 body.raw span.rawcol, body.raw p.rawcol { display: inline; }
@@ -1053,5 +1057,14 @@ select { max-width: 100%; }
 .swatch.on { outline: 2px solid var(--vscode-focusBorder, var(--accent)); outline-offset: 1px; }
 .swatch.def { border-style: dashed; }
 .colorpick { margin-top: 4px; }
-.colorpick input { width: 16em; }
+.colorpick input { width: 16em; max-width: 100%; box-sizing: border-box; }
+/* A very narrow editor: each value under its name. */
+@media (max-width: 420px) {
+  body { padding-inline: 12px; }
+  .row { gap: 6px; }
+  .idx { width: auto; }
+  .details { margin-left: 0; }
+  .details table, .details tbody, .details tr, .details td { display: block; width: auto; }
+  .details td:first-child { width: auto; border-bottom: 0; padding-bottom: 0; }
+}
 `;

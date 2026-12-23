@@ -276,7 +276,7 @@ details summary { cursor: pointer; color: var(--vscode-descriptionForeground); f
 .take span { display: block; font-size: 11px; color: var(--vscode-descriptionForeground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 3px; }
 .take.on { border-color: var(--accent); outline: 1px solid var(--accent); }
 .chosen { display: grid; grid-template-columns: minmax(220px, 420px) minmax(0, 1fr); gap: 20px; align-items: start; }
-@media (max-width: 760px) { .chosen { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { .chosen { grid-template-columns: minmax(0, 1fr); } .tiled { width: 100%; max-width: 420px; } }
 .tiled { aspect-ratio: 1; border: 1px solid var(--line); background-size: 33.333% 33.333%; background-repeat: repeat; image-rendering: auto; }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; margin: 0; align-items: center; }
 dt { color: var(--vscode-descriptionForeground); }
