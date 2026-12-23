@@ -71,6 +71,7 @@ Last updated 2026-10-26.
 | [Match check](#match-check) | From `npm run match-check` | Match a picture, T1 (after 0.5.0) | 2026-12-22 | **Passed** (Claude, all 18 checks; also tried on a Tripo texture) |
 | [Color check](#color-check) | `scripts/color-check.mjs --project`, then in the game's Shadow Box | The swatch question (Match a picture), after 0.5.0 | 2026-12-22 | **Passed** (Claude in the owner's game, Shadow Box: under an overhead lamp A 212, B 214, C 121: the bake's color math is right, the swatches show presets too dark) |
 | [Shine in the game](#shine-in-the-game) | `scripts/game-shine-check.mjs --project`, then in the game's Shadow Box | Toward the game's look, after 0.5.0 | 2026-12-22 | **Passed** (Claude in the owner's game, Shadow Box: B shines like A, the bake's reading, and not like C) |
+| [Metal and bumps in the game](#metal-and-bumps-in-the-game) | `scripts/game-metal-bumps-check.mjs --project`, then in the game's Shadow Box | Toward the game's look, after 0.5.0 | 2026-12-22 | **Passed** (Claude in the owner's game: B is like A, the bake's reading, in both sets) |
 | [Match a picture in the game](#match-a-picture-in-the-game) | `scripts/game-build-check.mjs --project`, then in the game's Shadow Box | Match a picture, T2's last check | 2026-12-22 | **As expected** (Claude in the owner's game, after the relief and fine wear fixes: the same paint, rust, pale wear and dark metal, in the same places) |
 | [Match a Picture](#match-a-picture) | By hand, Ctrl+F5, the game folder set | Match a picture, T1 and T2 (after 0.5.0) | | **Not run** (MP1 to MP6 and MP8 to MP11 for EDGEweb's script; MP7 a look for the owner). Built 2026-12-22 |
 | [Build check](#build-check) | From `node scripts/build-check.mjs` | Match a picture, T2 (after 0.5.0) | 2026-12-22 | **Passed** (Claude, all 5; the dumpster's own material built back from its bake, 0.045 from the picture) |
@@ -1443,6 +1444,21 @@ A and C repeat their maps as often as B's layer does. In the game, through the S
 | Run | Result |
 |---|---|
 | 2026-12-22, Claude, in the owner's game (Shadow Box 0.1.9 through REDnode, each call allowed in the game; the archive installed by `files`) | **Passed: the bake's reading is right** (In preset, then Out). With the three side by side and the lamp opposite the view, the reflection falls only on the middle panel, so each was then shown alone in the middle under the same lamp (around 270°, above 35°, distance 6, beam 150) and view (around 90°, above 35°, 4.5 m). Mean grey of the panel's four corners, away from the highlight: **A 100 to 128, B 85 to 109, C 214 to 226**; A and B a tight white highlight on a dark panel, C a broad sheen over the whole panel. Found: `show` with one smaller object moves the lamp in (to 2.2 m), so set the lamp again after each `show`. SH3 (the lamp turned) not run: the answer is not close |
+
+### Metal and bumps in the game
+
+Added 2026-12-22 (after color and shine; design, "Toward the game's look"). `npm run build`, then `node scripts/game-metal-bumps-check.mjs --project "E:\Modding\Cyberpunk 2077\Projects\EDGEmat_MetalBumpsCheck"`: two sets of three floor panels (`edgemat\tests\metal\panel_a.mesh`, `_b`, `_c`, and the same under `bumps`), each set in one grey and one roughness.
+
+| Set | A, the bake's reading | B, the game's surface | C, the other reading |
+|---|---|---|---|
+| Metal | Plain, its metal map through the In preset, then the Out preset (1.0 on the map's mean) | `concrete_smooth_tile_hex_foil_5x6_02_300`, In (3.109, −1.878), Out (−1, 1) | The Out preset alone (0.47) |
+| Bumps | Plain, the normal map's slopes times the preset (0.33) | `plastic_pattern_bubble_01_30` on that preset | The normal map as it is |
+
+In the Shadow Box, A at x −1.05, B at 0, C at +1.05; the view from around 90°, above 65°, 3.2 m. Metal with the lamp at around 90°, above 70°, distance 6, beam 150, and again with A and C swapped; bumps with the lamp low from the other side (around 270°, above 25°). Set the lamp again after each `show`, and wait a moment after `look` before the picture.
+
+| Run | Result |
+|---|---|
+| 2026-12-22, Claude, in the owner's game (Shadow Box 0.1.9) | **Passed: the bake's readings are right.** Metal (A and C swapped, seen from around 30° since the picture came before the view had moved): mean grey and fine contrast **A 92 and 0.108, B 97 and 0.102, C 139 and 0.035**. In the first picture the light was uneven across the panels, so only its pattern counts, and that agrees. Bumps, fine contrast: **A 0.068, B 0.064, C 0.209** |
 
 ### Match a picture in the game
 
