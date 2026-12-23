@@ -23,7 +23,7 @@ import {
   applyMaterial, materialsFromModel, applyPatterns, applyRecipe, describeLook, RestyleBrief, generateTexture, envKey, imageAsPng, keysBridgeExe, KeysBridge, McpKeyCaller, type KeyService, makeMaterial, materialSlug, texturePrompt, Services,
   bridgeOver, loadReshape, readPng, reshapeBack, reshapeChange, reshapeFit, reshapeModel, reshapeViews, resize, Tripo, writePng,
   addLook, changedLooks, hidePart, ownMaterial, readLooks, removeLook, renameLook, setLookMaterial, type LookResult,
-  backToGame, backToModel, deskPartFolder, dropPartFiles, gameMaterials, layerPart, partsOf, searchGameMaterials, useGameMaterial, useSurface, meshDecal, matchPicture, loadSurfaceMeans, buildFromPicture,
+  backToGame, backToModel, deskPartFolder, dropPartFiles, gameMaterials, layerPart, partsOf, searchGameMaterials, useGameMaterial, useSurface, meshDecal, matchPicture, loadSurfaceMeans, buildFromPicture, packCube, projectArchive, inOwnArchive,
   type ColorInfo, type DeskEntry, type LayerInfo, type Library, type MaterialResult, type PatternImage, type MaterialUse, type MeshLook, type MeshSearch, type ServiceId, type SettingsReader, type Template,
 } from "../../../extensions/edgemat/src/core";
 
@@ -1096,6 +1096,36 @@ server.registerTool(
         next: "Look at the picture (left the original, right the bake). A region far off: call again with a choice for it (mat_match lists more), or words. View in 3D shows it; pack the project to see it in the game.",
       });
       return r.compare && fs.existsSync(r.compare) ? { content: [...answer.content, picture(r.compare, 768)] } : answer;
+    } catch (e) {
+      return failure(e);
+    }
+  },
+);
+
+server.registerTool(
+  "mat_cube",
+  {
+    annotations: Annotations.local,
+    description:
+      "Puts a multilayered setup on a plain 1 m cube and packs it as a preview of its own, to see the material as the game draws it, the light on its sides at different angles (EDGEmat's View in Shadow Box on the setup editor). " +
+      "No project needed; each preview replaces the last. It only packs: then call REDnode's shadow_box__show with the mesh returned and the archive in files, which installs it as edgemat_preview.archive (the player is asked in the game). " +
+      "Every side shows the setup's whole texture square once, so on a part several metres wide its grain is larger than here.",
+    inputSchema: {
+      setup: z.string().describe("The .mlsetup: a game path, or a file (a project's or a Desk entry's)"),
+      mask: z.string().optional().describe("Its mask set: a game path or an .mlmask file; default the one its material names, or one beside it"),
+    },
+  },
+  async ({ setup, mask }) => {
+    try {
+      const b = await getBridge();
+      const source = isFilePath(setup) ? { file: setup } : { gamePath: setup };
+      const o = await openSetup(b, await library(), cacheDir, source, mask && inOwnArchive(source, mask));
+      const masks = o.masks?.source;
+      const r = await packCube(b, cacheDir, { setup: o.setup, mask: masks ? ("file" in masks ? masks.file : masks.gamePath) : undefined, archive: isFilePath(setup) ? projectArchive(setup) : undefined });
+      return text({
+        mesh: r.mesh, archive: r.archive, notes: r.notes.length ? r.notes : undefined,
+        next: `shadow_box__show with objects [{ mesh: "${r.mesh.replace(/\\/g, "\\\\")}", key: "edgemat-cube", at: { x: 0, y: 0, z: 0.5 }, size: { height: 1, width: 1.4 } }] and options { files: [the archive] }; then shadow_box__light { around: 75, above: 50, distance: 4, brightness: 2500 }, shadow_box__look { around: 45, above: 25, distance: 2.7, height: 0.5 } and game_image.`,
+      });
     } catch (e) {
       return failure(e);
     }

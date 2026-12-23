@@ -279,6 +279,12 @@
         "icon": "$(save-as)"
       },
       {
+        "command": "edgemat.shadowBox",
+        "title": "View in Shadow Box",
+        "category": "EDGEmat",
+        "icon": "$(color-mode)"
+      },
+      {
         "command": "edgemat.newMaterial",
         "title": "New Material...",
         "category": "EDGEmat",
@@ -787,6 +793,10 @@
           "when": "activeCustomEditorId == edgemat.setup"
         },
         {
+          "command": "edgemat.shadowBox",
+          "when": "activeCustomEditorId == edgemat.setup"
+        },
+        {
           "command": "edgemat.newMaterialHere",
           "when": "false"
         },
@@ -922,6 +932,11 @@
       ],
       "editor/title": [
         {
+          "command": "edgemat.shadowBox",
+          "when": "activeCustomEditorId == edgemat.setup",
+          "group": "navigation@0"
+        },
+        {
           "command": "edgemat.saveToProject",
           "when": "activeCustomEditorId == edgemat.setup",
           "group": "navigation@1"
@@ -989,6 +1004,7 @@
     "compose-check": "node scripts/compose-check.mjs",
     "looks-check": "node scripts/looks-check.mjs",
     "match-check": "node scripts/match-check.mjs",
+    "cube-check": "node scripts/cube-check.mjs",
     "check:wiki": "node scripts/wiki-check.mjs"
   },
   "dependencies": {

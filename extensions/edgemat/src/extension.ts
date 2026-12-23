@@ -725,6 +725,7 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
     }),
     vscode.workspace.registerFileSystemProvider(GameScheme, new GameFiles(bridgeNow, () => cacheDir), { isCaseSensitive: false }),
     vscode.window.registerCustomEditorProvider(SetupEditor.viewType, setupEditor, { supportsMultipleEditorsPerDocument: true }),
+    vscode.commands.registerCommand("edgemat.shadowBox", () => setupEditor.viewActiveInShadowBox()),
     vscode.commands.registerCommand("edgemat.saveToProject", () => setupEditor.saveActiveToProject()),
     vscode.commands.registerCommand("edgemat.openSetup", () => openSetupCommand(host)),
     vscode.commands.registerCommand("edgemat.openMaterial", (arg) => openMaterial(arg, host)),

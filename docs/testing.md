@@ -74,7 +74,9 @@ Last updated 2026-10-26.
 | [Metal and bumps in the game](#metal-and-bumps-in-the-game) | `scripts/game-metal-bumps-check.mjs --project`, then in the game's Shadow Box | Toward the game's look, after 0.5.0 | 2026-12-22 | **Passed** (Claude in the owner's game: B is like A, the bake's reading, in both sets) |
 | [Match a picture in the game](#match-a-picture-in-the-game) | `scripts/game-build-check.mjs --project`, then in the game's Shadow Box | Match a picture, T2's last check | 2026-12-22 | **As expected** (Claude in the owner's game, after the relief and fine wear fixes: the same paint, rust, pale wear and dark metal, in the same places) |
 | [Match a Picture](#match-a-picture) | By hand, Ctrl+F5, the game folder set | Match a picture, T1 and T2 (after 0.5.0) | | **Not run** (MP1 to MP6 and MP8 to MP11 for EDGEweb's script; MP7 a look for the owner). Built 2026-12-22 |
-| [Match a Picture by the owner](#match-a-picture-by-the-owner) | By hand, F5 or Ctrl+F5 | Match a picture, before 0.6.0 (EM19) | | **Not run** (MO1 to MO7, the owner) |
+| [Match a Picture by the owner](#match-a-picture-by-the-owner) | By hand, F5 or Ctrl+F5 | Match a picture, before 0.6.0 (EM19) | 2026-12-23 | **Passed** (the owner, all 7) |
+| [View in Shadow Box](#view-in-shadow-box) | By hand, F5 or Ctrl+F5, with the game running | The owner's ask, before 0.6.0 (EM20) | | **Not run** (VB1 to VB4, the owner) |
+| [Cube check](#cube-check) | From `npm run cube-check` | View in Shadow Box, before 0.6.0 | 2026-12-23 | **Passed** (Claude, all 3) |
 | [Build check](#build-check) | From `node scripts/build-check.mjs` | Match a picture, T2 (after 0.5.0) | 2026-12-22 | **Passed** (Claude, all 5; the dumpster's own material built back from its bake, 0.045 from the picture) |
 | [Actions on a part in the 3D view](#actions-on-a-part-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main (07a504b or later) | REDcode #57 for EDGEmat, after 0.5.0 | | **Not run** (AP1 to AP7 for EDGEweb's script). Built 2026-12-21; typecheck and unit tests pass |
 | [Search and Filter](#search-and-filter) | By hand, Ctrl+F5 | The EDGE tools' rule for side bar views (2026-12-20), after 0.5.0 | 2026-12-21 | **Partly run**: SF1 to SF8 passed (EDGEweb by script, on 065a895 and f64fbe2); SF9, a folder keeping its state through a filter (added 2026-12-21 from EDGEfx's finding, built the same day), for EDGEweb's script |
@@ -1509,6 +1511,33 @@ Added 2026-12-23 (the owner asked for it; EM19). The feature as a modder meets i
 
 | Run | Result |
 |---|---|
+| 2026-12-23, the owner, in the F5 window | **Passed**, all 7 |
+
+### View in Shadow Box
+
+Added 2026-12-23 (the owner's ask: a button on a material editor tab to see the material in the game's Shadow Box, on a cube so the light meets its sides at different angles; EM20). Before: `npm run build` in `extensions\edgemat` (Claude does it), the game running with REDnode and a save loaded, then F5 or Ctrl+F5 with **Run EDGEmat**.
+
+| # | Do | Expect |
+|---|---|---|
+| VB1 | Open a setup's tab, such as the dumpster's from Match a Picture: on the **Desk**, a click on the body `ml_medium_dumpsters_masksset_all` under `appearance_4`. At the top right of the tab, press **View in Shadow Box** (the half-dark circle, first in the row). The first time, allow EDGEmat in the game (F10) | A notice while it packs (a few seconds). In the game, the black room with a cube wearing the material, three sides showing. **Look:** is each side lit differently, and are none washed out? |
+| VB2 | In the game, turn the cube with the mouse | The light slides over it: shine and bumps change as it turns |
+| VB3 | Back in the tab, without saving, change layer 0's color; press **View in Shadow Box** again | The cube changes color, seen from where you left it |
+| VB4 | Esc in the game | The game is back as it was |
+
+| Run | Result |
+|---|---|
+
+### Cube check
+
+Added 2026-12-23. `npm run build`, then `npm run cube-check` in `extensions\edgemat`: the setup on the preview cube, packed, outside the game.
+
+1. A game setup with an unsaved change and its game mask set: the packed setup has the change, the material names the game's masks.
+2. A project's setup with a mask set and a surface (a new color) of its own: both come along.
+3. One layer and no mask set: packed, with nothing left of the last preview.
+
+| Run | Result |
+|---|---|
+| 2026-12-23, Claude | **Passed**, all 3, 3.4 s the first. Then `mat_cube` over stdio on the rusty dumpster's setup and REDnode's `shadow_box__show`: the cube wears it in the game; the lamp and the view the button starts with were chosen there |
 
 ### Build check
 

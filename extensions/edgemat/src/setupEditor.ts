@@ -9,6 +9,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
+import { cubeInShadowBox } from "./shadowBoxView";
 import {
   addSurfaceColor, addToInventory, applyLayerEdit, Desk, deskLabel, describeSurface, findTemplate, gamePathInProject, parseColor, inOwnArchive, isGameFile, itemsWearing, loadMicroblends, meshesToPoint, meshesUsing, newestEdit, newPathFor, onDisk, openSetup, projectArchive, readMicroblend, sameSetup, saveToProject, setupToJson, suffixFor, withSetup,
   type BridgeClient, type LayerPatch, type Library, type MeshSearch, type OpenedSetup, type Project, type Setup, type SetupSource, type WornBy,
@@ -549,6 +550,23 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
     } catch (e) {
       void vscode.window.showErrorMessage(`EDGEmat: ${e instanceof Error ? e.message : String(e)}`);
     }
+  }
+
+  /** View in Shadow Box for the setup editor in front (the editor title button). */
+  async viewActiveInShadowBox(): Promise<void> {
+    const doc = this.active;
+    if (!doc?.setup) return void vscode.window.showInformationMessage("EDGEmat: Open a setup in EDGEmat's setup editor first.");
+    const file = "file" in doc.source ? doc.source.file : undefined;
+    const masks = doc.opened?.masks?.source;
+    await cubeInShadowBox(
+      { bridge: () => this.host.bridge(), cacheDir: () => this.host.cacheDir(), log: (l) => this.host.log(l) },
+      {
+        setup: doc.setup,
+        mask: masks ? ("file" in masks ? masks.file : masks.gamePath) : doc.mask,
+        archive: doc.deskId ? this.host.desk.archiveOf({ id: doc.deskId }) : file ? projectArchive(file) : undefined,
+      },
+      this.title(doc),
+    );
   }
 
   /**
