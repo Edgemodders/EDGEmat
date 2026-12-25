@@ -1,6 +1,6 @@
 // Builds the Nexus Mods file: dist/EDGEmat-<version>-nexus.zip with the .vsix, the MCP server, how to
 // install them, and the licenses. Run after the VSIX is packaged and the MCP server built (the release
-// workflow's Package step, or npm run edgemat:package and npm run mcp:build). The workflow attaches the
+// workflow's Package step, or npm run edgemat:package:vscode and npm run mcp:build). The workflow attaches the
 // zip to the GitHub release; it is uploaded to Nexus by hand (nexus/README.md). The same way as REDcode's.
 //   node tools/release/nexus-zip.mjs
 import * as fs from "node:fs";
@@ -15,8 +15,11 @@ const vsix = path.join(dist, `edgemat-${version}.vsix`);
 const mcp = [path.join(dist, `edgemat-mcp-${version}.cjs`), path.join(root, "packages", "edgemat-mcp", "dist", "server.cjs")].find((p) => fs.existsSync(p));
 const stage = path.join(dist, "nexus");
 const zip = path.join(dist, `EDGEmat-${version}-nexus.zip`);
+const tar = path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe");
 
-if (!fs.existsSync(vsix)) throw new Error(`${vsix} is missing: package the extension first (npm run edgemat:package)`);
+if (!fs.existsSync(vsix)) throw new Error(`${vsix} is missing: package the extension first (npm run edgemat:package:vscode)`);
+// npm run edgemat:package writes EDGEkit's copy under the same name; Nexus takes the plain one, for VS Code.
+if (/"viewContainer\/title"/.test(spawnSync(tar, ["-xOf", vsix, "extension/package.json"], { encoding: "utf8" }).stdout ?? "")) throw new Error(`${vsix} is the copy for EDGEkit: package the plain one (npm run edgemat:package:vscode)`);
 if (!mcp) throw new Error("The MCP server is missing: build it first (npm run mcp:build)");
 spawnSync(process.execPath, [path.join(root, "tools", "release", "notices.mjs")], { stdio: "inherit" });
 fs.rmSync(stage, { recursive: true, force: true });
@@ -65,7 +68,6 @@ fs.writeFileSync(
 );
 
 // Windows' own tar writes zip files (-a picks the format from the name); Git's tar does not.
-const tar = path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe");
 const packed = spawnSync(tar, ["-a", "-c", "-f", zip, ...fs.readdirSync(stage)], { cwd: stage, stdio: "inherit" });
 if (packed.status !== 0) throw new Error("Zipping failed");
 fs.rmSync(stage, { recursive: true, force: true });

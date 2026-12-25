@@ -463,13 +463,6 @@
       }
     ],
     "menus": {
-      "viewContainer/title": [
-        {
-          "command": "edgemat.wiki",
-          "when": "viewContainer == workbench.view.extension.edgemat",
-          "group": "navigation"
-        }
-      ],
       "view/title": [
         {
           "command": "edgemat.refreshProject",
@@ -1021,7 +1014,7 @@
     "watch": "node esbuild.mjs --watch",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "smoke": "node scripts/smoke.mjs",
-    "test:unit": "node --test scripts/project-files.test.mjs scripts/newest-edit.test.mjs scripts/filter.test.mjs scripts/clear-buttons.test.mjs",
+    "test:unit": "node --test scripts/project-files.test.mjs scripts/newest-edit.test.mjs scripts/filter.test.mjs scripts/clear-buttons.test.mjs scripts/manifest.test.mjs",
     "tiling-check": "node scripts/tiling-check.mjs",
     "paint-check": "node scripts/paint-check.mjs",
     "reshape-check": "node scripts/reshape-check.mjs",

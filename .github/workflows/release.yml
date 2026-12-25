@@ -5,7 +5,8 @@
 #   Run workflow (Actions tab)                  builds the files and keeps them as the run's artifact,
 #                                               to install and test before a release
 #   Run workflow, "Make a release" ticked       also publishes the VSIX to the VS Code Marketplace
-#                                               (VSCE_PAT) and Open VSX (OVSX_PAT), tags the commit
+#                                               (VSCE_PAT) and Open VSX (OVSX_PAT; the copy
+#                                               for EDGEkit), tags the commit
 #                                               v<version> and makes the GitHub release with the files,
 #                                               then publishes the server to npm as
 #                                               @edgemodders/edgemat-mcp and the core as
@@ -137,6 +138,13 @@ jobs:
           # test (EDGEkit #11). Nothing publishes it: the steps below take ${VSIX} only, until the owner says so.
           "${GITHUB_WORKSPACE}/node_modules/.bin/vsce" package --no-dependencies --target linux-x64 --out "${VSIX_LINUX}"
           cd "${GITHUB_WORKSPACE}"
+          # Open VSX, where EDGEkit gets its extensions, takes a copy with the book in EDGEkit's side bar header. The
+          # Marketplace, GitHub and Nexus get the plain one: VS Code reports that menu as an error of the extension.
+          # In this step, not one of its own, so that nothing at all is published if it fails.
+          mkdir -p dist/open-vsx
+          openvsx="${GITHUB_WORKSPACE}/dist/open-vsx/$(basename "${VSIX}")"
+          node tools/package-extension.mjs --target win32-x64 --out "${openvsx}"
+          echo "OPENVSX=${openvsx}" >> "$GITHUB_ENV"
           # The Nexus Mods file (nexus/README.md); it also writes dist/THIRD-PARTY-NOTICES.txt.
           node tools/release/nexus-zip.mjs
 
@@ -145,6 +153,7 @@ jobs:
           name: EDGEmat-build
           path: |
             dist/edgemat-*.vsix
+            dist/open-vsx/*.vsix
             dist/edgemat-mcp-*.cjs
             dist/EDGEmat-*-nexus.zip
             dist/THIRD-PARTY-NOTICES.txt
@@ -166,7 +175,7 @@ jobs:
             echo "::warning::OVSX_PAT is not set; not published to Open VSX"
             exit 0
           fi
-          node_modules/.bin/ovsx publish "${VSIX}" --pat "${OVSX_PAT}"
+          node_modules/.bin/ovsx publish "${OPENVSX}" --pat "${OVSX_PAT}"
 
       - name: GitHub release
         id: github
