@@ -1541,6 +1541,7 @@ Added 2026-12-23 (the owner's finding in EM20). `npm run build`, then `npm run w
 |---|---|
 | 2026-12-23, Claude, before the fix | The surface page overlapped at 300 to 740 (the owner's finding); the setup's tab ran 70 to 226 pixels past the edge at 300, 400 and 900 |
 | 2026-12-23, Claude, after it | **Passed**, both pages at all 6 widths. The Looks editor and New Material not measured: their previews do not stay in place, so they cannot overlap |
+| 2026-12-24, Claude, with a third page: a setup as another tool's file (#30) | **Passed**, all three at all 6 widths; the picture shows the tool's title, **Save**, its save line, no path |
 
 ### Cube check
 
@@ -1581,6 +1582,37 @@ Added 2026-12-22 (design, "Match a picture", T2 Build). `npm run build`, then `n
 | 2026-12-22, Claude, dev PC, with step 7 | **Passed**, all 7. The dumpster's picture as a repeating texture: the base 55%, the dark region 27% by `pattern_lines`, the pale grey 18% by `stone_veins_01` (whether those patterns look right is unverified) |
 | 2026-12-22, Claude, dev PC, with step 6 | **Passed**, all 6. Region 3 (0.069) tried denim camo (0.089) and sequin (0.069) and kept its first; regions 1 and 2 were under 0.06 and tried nothing |
 | 2026-12-22, Claude, dev PC | **Passed**, all 5. Three regions (red paint 55%, dark 27%, pale grey 18%), three layers, **0.045** from the picture (per region 0.032, 0.055, 0.069). Found on the way and fixed: the split stopped at one region on this picture (a seed on the yellow specks made a cluster under 3%; small clusters now fold into their neighbours, and a step needs 15% less spread, not 30%, since rust speckled over paint blends into a run of colors once smoothed); the masks came from the picture smoothed for splitting and turned the speckle into blobs (they now come from the picture smoothed one pixel; 0.053 before, 0.045 after). Without words it chose fabrics for a metal dumpster, as expected. `mat_match_build` over stdio: the vending box's Tripo texture onto the dumpster's body with `metal painted`: painted cast iron in two colors, 0.061 |
+
+### Another tool's setup
+
+Added 2026-12-24 ([#30](https://github.com/Edgemodders/EDGEmat/issues/30), from EDGEfab: its **Edit** on a prop's part opens the part's setup here). For EDGEweb's script. `npm run test:unit` covers reading the file. Before, in a scratch project of its own (a folder with `Scratch.cpmodproj` and `source\archive`): the game's `base\environment\decoration\garbage\bins\medium_dumpster\textures\ml_medium_dumpsters.mlsetup` extracted twice into `source\archive\words\`, as `plain.mlsetup` and `body.mlsetup`, and beside the second a file `body.mlsetup.edgemat.json` with `{ "title": "Medium Dumpster: body", "saveLabel": "Ctrl+S puts it on the prop", "owned": true }`.
+
+| # | Do | Expect |
+|---|---|---|
+| OS1 | The Explorer › `plain.mlsetup` | As before: "Setup · project file", `plain`, the path with **Copy path**, a yellow **Save to Project** on the page and **Save to Project** on the tab bar, "Ctrl+S saves this project file; Ctrl+Z undoes." |
+| OS2 | The Explorer › `body.mlsetup` | "Setup" alone, then `Medium Dumpster: body`. No path. **Save** in place of **Save to Project**, greyed out. "Ctrl+S puts it on the prop; Ctrl+Z undoes." No **Save to Project** on the tab bar |
+| OS3 | Click a layer, change its color | **Save** lights up; "Edited, not saved yet." |
+| OS4 | **Save** on the page | The file on disk changes, "Edited, not saved yet." goes and **Save** greys out. No question about a project, and no message |
+| OS5 | Change a color again, Ctrl+S | The same as OS4 |
+| OS6 | Command Palette › `EDGEmat: Save to Project...`, with `body.mlsetup` in front | A message: "EDGEmat: Medium Dumpster: body is kept by the tool that opened it. Ctrl+S puts it on the prop." Nothing is written |
+| OS7 | Command Palette › `Developer: Reload Window` | The tab comes back with the same words as OS2 |
+| OS8 | Go to `plain.mlsetup`'s tab, then back | The tab bar's **Save to Project** is there on `plain`, and not on `body` |
+
+| Run | Result |
+|---|---|
+
+### Remove closes REDcode's tab
+
+Built 2026-12-21 (EDGEweb's finding that day); its own steps written 2026-12-24. For EDGEweb's script.
+
+| # | Do | Expect |
+|---|---|---|
+| RT1 | **Find** › **Search...** › `medium_dumpster_a`, Enter › **+** on `medium_dumpster_a.mesh`. On the Desk, the look `appearance_4` › its eye (**View in 3D**) | REDcode's 3D view on the Desk's copy of the dumpster |
+| RT2 | In **Find**, the eye on `medium_dumpster_a.mesh`'s own line | A second 3D view, on the game's file |
+| RT3 | The Desk's line › **Remove** (and **Remove** again if it asks) | The line goes and the first 3D view closes by itself. The second, of the game's file, stays |
+
+| Run | Result |
+|---|---|
 
 ### Search and Filter
 

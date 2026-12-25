@@ -11,8 +11,8 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 import { viewInShadowBox } from "./shadowBoxView";
 import {
-  addSurfaceColor, addToInventory, applyLayerEdit, Desk, deskLabel, describeSurface, findTemplate, gamePathInProject, parseColor, inOwnArchive, isFilePath, isGameFile, itemsWearing, loadMicroblends, meshesToPoint, meshesUsing, newestEdit, newPathFor, onDisk, openSetup, packCube, packMesh, projectArchive, readMicroblend, sameSetup, saveToProject, setupToJson, suffixFor, withSetup,
-  type BridgeClient, type LayerPatch, type Library, type MeshSearch, type OpenedSetup, type Project, type Setup, type SetupSource, type WornBy,
+  addSurfaceColor, addToInventory, applyLayerEdit, Desk, deskLabel, describeSurface, findTemplate, gamePathInProject, parseColor, inOwnArchive, isFilePath, isGameFile, itemsWearing, loadMicroblends, meshesToPoint, meshesUsing, newestEdit, newPathFor, onDisk, openSetup, packCube, packMesh, projectArchive, readMicroblend, readSetupWords, sameSetup, saveToProject, setupToJson, suffixFor, withSetup,
+  type BridgeClient, type LayerPatch, type Library, type MeshSearch, type OpenedSetup, type Project, type Setup, type SetupSource, type SetupWords, type WornBy,
 } from "./core";
 import type { SetupPageData, SurfaceChoices } from "./webview/setup";
 import ButtonCss from "../media/buttons.css";
@@ -106,10 +106,13 @@ export class SetupDocument implements vscode.CustomDocument {
   /** The game's items that wear that mesh look, once looked up; undefined until then. */
   worn?: WornBy[];
   wornAsked = false;
+  /** What a tool that opened its own file here says about it (EDGEmat #30); empty for any other setup. */
+  readonly words: SetupWords;
   /** `deskId`: the Desk entry it was opened from, so Ctrl+S saves that entry's copy. */
   constructor(readonly uri: vscode.Uri, readonly source: SetupSource, origin: string, readonly deskId?: string) {
     const { mask, via, mesh, look } = uriOptions(uri);
     this.mask = mask;
+    this.words = uri.scheme === "file" ? readSetupWords(uri.fsPath) : {};
     this.origin = via ? `${origin} · from ${via}` : origin;
     if (mesh) this.mesh = { path: mesh, look };
   }
@@ -309,6 +312,7 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
     w.options = { enableScripts: true, localResourceRoots: [vscode.Uri.joinPath(this.host.extensionUri, "dist"), vscode.Uri.file(this.host.cacheDir())] };
     doc.panels.add(panel);
     this.open.add(doc);
+    this.tellOwned();
     this.active = doc;
     // A hidden tab's page is thrown away, and comes back from the html it was first given; edits since came
     // as updates, so it would show the setup as opened. Coming back, it gets the setup as it is now.
@@ -325,7 +329,10 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
       doc.panels.delete(panel);
       if (this.active === doc && !doc.panels.size) this.active = undefined;
       // Closed: 3D views go back to the setup on disk.
-      if (!doc.panels.size && this.open.delete(doc)) this.changedLive(doc, false);
+      if (!doc.panels.size && this.open.delete(doc)) {
+        this.tellOwned();
+        this.changedLive(doc, false);
+      }
     });
 
     w.onDidReceiveMessage(async (m: { type: string; text?: string; path?: string; index?: number; patch?: LayerPatch }) => {
@@ -350,6 +357,9 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
         } else if (m.type === "pickMicroblend" && m.index !== undefined) {
           const p = await this.pickMicroblend(doc, m.index);
           if (p !== undefined) this.edit(doc, m.index, { microblend: p });
+        } else if (m.type === "save") {
+          // The page was just clicked, so its tab is the editor in front.
+          await vscode.commands.executeCommand("workbench.action.files.save");
         } else if (m.type === "saveToProject") {
           await this.saveToProjectFlow(doc);
         } else if (m.type === "newColor" && m.index !== undefined) {
@@ -461,6 +471,11 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
     this.changedLive(doc);
   }
 
+  /** The open setups another tool keeps, for the tab bar's Save to Project, which they do without. */
+  private tellOwned(): void {
+    void vscode.commands.executeCommand("setContext", "edgemat.ownedSetups", [...this.open].filter((d) => d.words.owned).map((d) => d.uri.toString()));
+  }
+
   private refresh(doc: SetupDocument): void {
     for (const p of doc.panels) this.post(doc, p);
   }
@@ -504,7 +519,7 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
     }
     // A project file at one of the game's own paths replaces the game's setup.
     const gamePath = gamePathInProject(inPlace.file);
-    if (bridge && gamePath && !doc.warnedInPlace && (await isGameFile(bridge, gamePath))) {
+    if (bridge && gamePath && !doc.words.owned && !doc.warnedInPlace && (await isGameFile(bridge, gamePath))) {
       doc.warnedInPlace = true;
       void vscode.window.showWarningMessage(
         `EDGEmat: ${path.basename(inPlace.file)} replaces the game's own setup at ${gamePath}. That shows in the game only with the Material Texture Override mod installed. Save to Project, "As a new setup", needs no other mod.`,
@@ -543,6 +558,10 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
   async saveActiveToProject(): Promise<void> {
     if (!this.active) {
       void vscode.window.showInformationMessage("EDGEmat: Open a setup in EDGEmat's setup editor first.");
+      return;
+    }
+    if (this.active.words.owned) {
+      void vscode.window.showInformationMessage(`EDGEmat: ${this.title(this.active)} is kept by the tool that opened it. ${this.active.words.saveLabel ?? "Ctrl+S saves it"}.`);
       return;
     }
     try {
@@ -757,7 +776,7 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
   }
 
   private title(doc: SetupDocument): string {
-    return path.basename(doc.uri.path).replace(/\.mlsetup(\.json)?$/i, "");
+    return doc.words.title ?? path.basename(doc.uri.path).replace(/\.mlsetup(\.json)?$/i, "");
   }
 
   private async chooseMask(o: OpenedSetup | undefined): Promise<string | undefined> {
@@ -812,12 +831,14 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
       };
     }
     const inPlace = saveInPlace(doc, this.host.desk);
+    const owned = !!doc.words.owned && !!inPlace;
     return {
       kind: "setup",
       title: this.title(doc),
       origin: doc.origin,
       path: "file" in doc.source && fromMods.has(doc.source.file.toLowerCase()) ? fromMods.get(doc.source.file.toLowerCase())!.gamePath : "file" in doc.source ? doc.source.file : sourcePath,
-      info: o.info,
+      // Masks past the last layer do no harm, and in another tool's file there is nothing to do about them.
+      info: owned ? { ...o.info, warnings: o.info.warnings.filter((x) => !/masks are unused\.$/.test(x)) } : o.info,
       mask: o.masks
         ? { name: o.masks.name, from: fromMaterial ? "material" : o.maskFrom!, path: "gamePath" in o.masks.source ? o.masks.source.gamePath : o.masks.source.file, images: o.masks.files.map(uri), choices: o.maskChoices.length }
         : undefined,
@@ -830,6 +851,8 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
       edit: {
         dirty: doc.dirty,
         notice: doc.notice,
+        words: doc.words.saveLabel,
+        owned,
         saves: inPlace?.desk ? "desk" : inPlace ? "file" : "project",
       },
     };

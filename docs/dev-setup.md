@@ -135,6 +135,7 @@ From 0.3.0, the first preview (0.2.0 was never released). `.github/workflows/rel
    | Actions on a part in REDcode's 3D view (needs a REDcode with #57) | `view-in-3d.md`, `desk.md` |
    | **Match a Picture...** (Game Materials' **...** menu, a picture's right-click; `mat_match`) | `game-materials.md`, `assistants.md` (the tools list) |
    | **View in Shadow Box** on a surface's page (on a cube), on a mesh or look on the Desk, in Find and in the Project view, and on a setup's tab (its mesh with unsaved edits); needs REDnode and EDGEfab's Shadow Box in the game; `mat_preview` | The surface page's page, `desk.md`, `setup-editor.md`, `assistants.md` (the tools list) |
+   | A setup another tool opened (EDGEfab's **Edit** on a part): its own title, **Save** in place of **Save to Project** (needs an EDGEfab that writes the words) | `setup-editor.md` |
    | The book in the side bar's top header (EDGEkit only) | `index.md` (where the wiki buttons are named) |
    | Pictures wanted since 0.5.0: **New Color...** beside the swatches (`setup-editor.md`), the **Compose a Material** list and its result in 3D (`desk.md`) | the owner's or EDGEweb's screenshot run |
    | Screenshots out of date since 0.4.0's wiki (EDGEweb's report): `edgemat/index-overview.png` and `install-first-start.png` (no Project view), `assistants-connect.png` (Reveal the server file), `view-in-3d-sneakers.png` and `view-in-3d-jacket.png` (no shine or bumps; also on `platform.html`) | the owner's or EDGEweb's screenshot run |

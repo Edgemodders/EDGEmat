@@ -14,6 +14,7 @@ export {
   type ColorInfo, type PresetInfo, type SurfaceInfo, type TextureInfo,
 } from "./surface";
 export { imageFile, textureImage, wholeTexture } from "./images";
+export { readSetupWords, setupWordsFile, writeSetupWords, type SetupWords } from "./setupWords";
 export { describeSetup, layerDefault, parseSetup, LayerFields, PathFields, type LayerInfo, type Setup, type SetupInfo, type SetupLayer } from "./setup";
 export {
   applyLayerEdit, patchFromWords, presetNames, sameSetup, setupToJson, templateOf, DefaultMicroblend, PresetWhat, type EditResult, type LayerPatch, type LayerWords,

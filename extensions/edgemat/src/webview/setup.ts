@@ -37,8 +37,11 @@ export type SetupPageData =
       surfaces: Record<string, SurfaceChoices>;
       /** The mesh look it was opened under and the game's items that wear it (undefined while being found), each with its REDnode Console command. */
       worn?: { mesh: string; look?: string; items?: { id: string; name: string | null; body: string; command: string }[] };
-      /** dirty: edits not saved yet; saves: where Ctrl+S goes, the file itself or into a project. */
-      edit: { dirty: boolean; notice?: string; saves: "file" | "desk" | "project" };
+      /**
+       * dirty: edits not saved yet; saves: where Ctrl+S goes, the file itself or into a project. words: what a
+       * save does, said by the tool that opened the setup; owned: that tool keeps the file (EDGEmat #30).
+       */
+      edit: { dirty: boolean; notice?: string; saves: "file" | "desk" | "project"; words?: string; owned?: boolean };
     };
 
 interface State { selected?: number; raw?: boolean; hideUnused?: boolean; view?: "all" | "layer"; colorFilter?: string; wornOpen?: boolean }
@@ -67,7 +70,7 @@ const pct = (v: number) => (v >= 0.995 ? "100%" : v < 0.001 ? "0%" : v < 0.01 ? 
 const edit = (index: number, patch: Record<string, unknown>) => vscode.postMessage({ type: "edit", index, patch });
 
 function header(title: string, origin: string, path?: string): HTMLElement {
-  const h = el("header", {}, el("div", { class: "crumb" }, `Setup · ${origin}`), el("div", { class: "title-row" }, el("h1", {}, title)));
+  const h = el("header", {}, el("div", { class: "crumb" }, ["Setup", origin].filter(Boolean).join(" · ")), el("div", { class: "title-row" }, el("h1", {}, title)));
   if (path) h.append(el("div", { class: "path" }, el("code", {}, path), copy(path, "Copy path")));
   return h;
 }
@@ -89,6 +92,13 @@ function wornBy(w: NonNullable<Extract<SetupPageData, { kind: "setup" }>["worn"]
       box.append(el("div", { class: "item" }, el("span", {}, i.name ?? "(no in-game name)"), el("code", {}, i.command), i.body !== "any" ? el("span", { class: "note" }, `${i.body} body`) : undefined, copy(i.command, "Copy")));
   }
   return box;
+}
+
+/** Save, as Ctrl+S does, for a file another tool keeps. */
+function saveButton(d: Extract<SetupPageData, { kind: "setup" }>): HTMLElement {
+  const b = button("Save", () => vscode.postMessage({ type: "save" }), "main", d.edit.dirty ? d.edit.words ?? "Ctrl+S saves it" : "Nothing to save yet");
+  b.disabled = !d.edit.dirty;
+  return b;
 }
 
 function show(data: SetupPageData): void {
@@ -121,7 +131,8 @@ window.addEventListener("message", (e: MessageEvent<{ type: string; data?: Setup
 
 function render(d: Extract<SetupPageData, { kind: "setup" }>): void {
   const info = d.info;
-  const head = header(d.title, d.origin, d.path);
+  // A file another tool keeps: where it lies says nothing to the modder.
+  const head = d.edit.owned ? header(d.title, "") : header(d.title, d.origin, d.path);
   const rawBox = el("input", { type: "checkbox" }) as HTMLInputElement;
   rawBox.checked = !!state.raw;
   document.body.classList.toggle("raw", !!state.raw);
@@ -132,7 +143,7 @@ function render(d: Extract<SetupPageData, { kind: "setup" }>): void {
   head.querySelector(".title-row")!.append(el("div", { class: "actions" },
     el("label", { class: "toggle", title: "Hide the empty slots (unused.mltemplate)" }, hideBox, "Hide unused slots"),
     el("label", { class: "toggle", title: "Show the game's names and values" }, rawBox, "Raw values"),
-    button("Save to Project", () => vscode.postMessage({ type: "saveToProject" }), "main", "Save this setup into a project: as a new setup with its meshes pointed at it, or at a path you choose")));
+    d.edit.owned ? saveButton(d) : button("Save to Project", () => vscode.postMessage({ type: "saveToProject" }), "main", "Save this setup into a project: as a new setup with its meshes pointed at it, or at a path you choose")));
   const unusedCount = info.layers.filter((l) => l.surface.unused || !l.surface.path).length;
   head.append(el("div", { class: "meta" },
     `${info.shownCount} of ${info.layers.length} layers show`,
@@ -141,7 +152,9 @@ function render(d: Extract<SetupPageData, { kind: "setup" }>): void {
     raw(`useNormal ${info.useNormal} · WolvenKit JSON ${info.jsonVersion}`)));
   head.append(el("div", { class: "editbar" },
     d.edit.dirty ? el("span", { class: "dirty" }, "Edited, not saved yet.") : "Select a layer to change it.",
-    d.edit.saves === "file" ? "Ctrl+S saves this project file; Ctrl+Z undoes."
+    d.edit.words ? `${d.edit.words}; Ctrl+Z undoes.`
+      : d.edit.owned ? "Ctrl+S saves it; Ctrl+Z undoes."
+      : d.edit.saves === "file" ? "Ctrl+S saves this project file; Ctrl+Z undoes."
       : d.edit.saves === "desk" ? "Ctrl+S saves it on the Desk; Save to Project, or + on the Desk, puts it in a project. Ctrl+Z undoes."
       : "Ctrl+S or Save to Project saves it into a project; the original is never changed. Ctrl+Z undoes."));
   document.body.append(head);

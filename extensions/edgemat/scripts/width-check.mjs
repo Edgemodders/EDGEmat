@@ -61,9 +61,12 @@ try {
     kind: "setup", title: "ml_medium_dumpsters", origin: "the game", path: `${T}ml_medium_dumpsters.mlsetup`, info: o.info, surfaces, edit: { dirty: true, saves: "project" },
     mask: o.masks && { name: o.masks.name, from: "beside", path: "", images: o.masks.files.map(uri), choices: 2 }, map: o.composite && { image: uri(o.composite.file), pick: o.composite.pick },
   };
+  // The same setup as another tool's own file (EDGEmat #30): its words, Save, no path.
+  const owned = { ...setup, title: "Medium Dumpster: body", edit: { dirty: true, saves: "file", owned: true, words: "Ctrl+S puts it on the prop" } };
   const pages = {
     surface: { html: page(css("surfacePage.ts", "Css"), "surface.js", surface), under: ".hero", over: ".main" },
     setup: { html: page(css("setupEditor.ts", "SetupCss"), "setup.js", setup), under: ".map", over: ".layers" },
+    owned: { html: page(css("setupEditor.ts", "SetupCss"), "setup.js", owned), under: ".map", over: ".layers" },
   };
   await Promise.all(Object.entries(pages).map(async ([name, p]) => {
     // One frame a width, so each has its own media queries; the page round them measures and prints.
@@ -109,7 +112,7 @@ for (const w of ${JSON.stringify(Widths)}) {
   console.log(`FAIL ${e instanceof Error ? e.stack : e}`);
 } finally {
   await bridge.stopAndWait?.().catch(() => undefined);
-  for (const n of ["surface", "setup"]) fs.rmSync(path.join(out, `chrome-${n}`), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  for (const n of ["surface", "setup", "owned"]) fs.rmSync(path.join(out, `chrome-${n}`), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   if (outAt < 0) fs.rmSync(out, { recursive: true, force: true });
 }
 console.log(failed ? "FAIL" : "PASS");
