@@ -11,14 +11,15 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const dist = path.join(root, "dist");
 const { version } = JSON.parse(fs.readFileSync(path.join(root, "extensions", "edgemat", "package.json"), "utf8"));
-const vsix = path.join(dist, `edgemat-${version}.vsix`);
+// By hand the plain copy is in dist/vscode; the release workflow has it in dist.
+const vsix = [path.join(dist, "vscode"), dist].map((d) => path.join(d, `edgemat-${version}.vsix`)).find((p) => fs.existsSync(p));
 const mcp = [path.join(dist, `edgemat-mcp-${version}.cjs`), path.join(root, "packages", "edgemat-mcp", "dist", "server.cjs")].find((p) => fs.existsSync(p));
 const stage = path.join(dist, "nexus");
 const zip = path.join(dist, `EDGEmat-${version}-nexus.zip`);
 const tar = path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe");
 
-if (!fs.existsSync(vsix)) throw new Error(`${vsix} is missing: package the extension first (npm run edgemat:package:vscode)`);
-// npm run edgemat:package writes EDGEkit's copy under the same name; Nexus takes the plain one, for VS Code.
+if (!vsix) throw new Error(`edgemat-${version}.vsix is missing: package the extension first (npm run edgemat:package:vscode)`);
+// npm run edgemat:package writes EDGEkit's copy into dist; Nexus takes the plain one, for VS Code.
 if (/"viewContainer\/title"/.test(spawnSync(tar, ["-xOf", vsix, "extension/package.json"], { encoding: "utf8" }).stdout ?? "")) throw new Error(`${vsix} is the copy for EDGEkit: package the plain one (npm run edgemat:package:vscode)`);
 if (!mcp) throw new Error("The MCP server is missing: build it first (npm run mcp:build)");
 spawnSync(process.execPath, [path.join(root, "tools", "release", "notices.mjs")], { stdio: "inherit" });

@@ -67,11 +67,11 @@ npm install
 npm run typecheck          # both packages
 npm run build              # extensions/edgemat/dist, packages/edgemat-mcp/dist and packages/edgemat-core/dist
 npm run smoke              # M1's test: builds the library from the game and checks its counts
-npm run edgemat:package:vscode    # dist\edgemat-0.1.0.vsix, for VS Code
-code --install-extension dist\edgemat-0.1.0.vsix
+npm run edgemat:package:vscode    # dist\vscode\edgemat-0.1.0.vsix, for VS Code
+code --install-extension dist\vscode\edgemat-0.1.0.vsix
 ```
 
-**Two copies of the VSIX** (the owner, 2026-12-24): `npm run edgemat:package` makes EDGEkit's, with the book in its side bar header (`viewContainer/title`, a menu only EDGEkit has; `tools/package-extension.mjs` writes it into `package.json` for the packaging and puts the file back; if it is stopped partway, `git status` shows the file changed: restore it). EDGEkit's local builds and Open VSX take that copy. VS Code reports the menu as an error, so the Marketplace, GitHub and Nexus take the plain one (`edgemat:package:vscode`), and the source has no such entry. Both write the same file name in `dist`. The release workflow's first run with this (0.6.0) is to be checked.
+**Two copies of the VSIX** (the owner, 2026-12-24): `npm run edgemat:package` makes EDGEkit's, with the book in its side bar header (`viewContainer/title`, a menu only EDGEkit has; `tools/package-extension.mjs` writes it into `package.json` for the packaging and puts the file back; if it is stopped partway, `git status` shows the file changed: restore it). EDGEkit's local builds and Open VSX take that copy. VS Code reports the menu as an error, so the Marketplace, GitHub and Nexus take the plain one (`edgemat:package:vscode`), and the source has no such entry. EDGEkit's build takes the newest `dist\edgemat-<version>.vsix`, so its copy keeps that name, and the plain one goes to `dist\vscode`. The release workflow's first run with this (0.6.0) is to be checked.
 
 The smoke test finds the game and REDbridge from the VS Code settings (`edgemat.*`, then `redcode.*`), as the extension does, and writes the library to `%LOCALAPPDATA%\EDGEmat`. F5 in VS Code, with the repository open, runs the extension in a development host (`.vscode/launch.json`, "Run EDGEmat"); build first. "Run EDGEmat with REDcode main" runs REDcode's checkout beside it (`../REDcode`: `git pull`, then `npm run build` in `extensions/redcode`), for what needs a REDcode not yet released, such as its Keys (EDGEmat #18).
 

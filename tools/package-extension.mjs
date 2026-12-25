@@ -5,8 +5,9 @@
 // package.json: it is written there for the packaging alone, and the file is put back byte for byte. (The way is
 // REDcode's, ca5ec7a; the owner's word for every EDGE tool, 2026-12-24.)
 // This copy is for EDGEkit's local builds (npm run edgemat:package, named in its extensions.json) and Open VSX, where it
-// gets its extensions. The Marketplace, GitHub and Nexus get the plain one: npm run edgemat:package:vscode, and the
-// release workflow. If this is stopped partway, git status shows package.json changed: restore it before a commit.
+// gets its extensions. EDGEkit's build takes the newest dist/edgemat-<version>.vsix, so it stays under that name and the
+// plain one is kept out of that folder. The Marketplace, GitHub and Nexus get the plain one: npm run edgemat:package:vscode (dist/vscode), and
+// the release workflow. If this is stopped partway, git status shows package.json changed: restore it before a commit.
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
