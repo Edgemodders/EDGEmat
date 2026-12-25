@@ -19,6 +19,12 @@ const hex2 = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 255).toStri
 /** How far (colorDistance) a surface's nearest color may be from the one asked for before a new color is worth making. */
 export const CloseColor = 0.03;
 
+/**
+ * The same for a color matched to a picture (match.ts), hue included: over this a preset beside the picture reads
+ * as another color (a cool dark grey came back warm at 0.014, EDGEmat #31). **Unverified** value.
+ */
+export const SameColor = 0.005;
+
 /** The folder a surface's copy goes in, beside the game's: `<folder>\edgemat\<file>`. */
 export function ownSurfacePath(surface: string): string {
   const p = surface.replace(/\//g, "\\");
@@ -138,18 +144,23 @@ export async function addSurfaceColor(bridge: BridgeClient, lib: Library | undef
  * A color for a layer on `surface` (a game path): the surface's own when it names one of its presets or one is
  * close (CloseColor), else the color added to a copy of the surface in `archive` (addSurfaceColor). Answers the
  * surface and color to set, and what was done in plain words. A color that cannot be read as one is handed back
- * as it came, for the caller's own words (patchFromWords) to take or refuse.
+ * as it came, for the caller's own words (patchFromWords) to take or refuse. `limit`: how far a preset may be and
+ * still do (SameColor for a match); one between the limit and CloseColor stays when the surface is too dark for the color.
  */
-export async function colorOrNew(bridge: BridgeClient, lib: Library | undefined, dir: string, archive: string, surface: string, color: string): Promise<{ surface: string; color: string; added?: NewColorResult; notes: string[] }> {
+export async function colorOrNew(bridge: BridgeClient, lib: Library | undefined, dir: string, archive: string, surface: string, color: string, limit = CloseColor): Promise<{ surface: string; color: string; added?: NewColorResult; notes: string[] }> {
   const t = findTemplate(lib, surface);
   const target = parseColor(color);
   if (!t || !target) return { surface, color, notes: [] };
   const info = describeSurface(t);
   if (info.colors.some((c) => c.name.toLowerCase() === color.trim().toLowerCase())) return { surface, color, notes: [] };
   const near = nearestColors(info, target, 1)[0];
-  if (near && near.distance <= CloseColor) return { surface, color, notes: [] };
+  if (near && near.distance <= limit) return { surface, color, notes: [] };
+  if (near && near.distance <= CloseColor && t.textures.color) {
+    await loadSurfaceTextures(bridge, lib, dir, [surface]).catch(() => undefined);
+    if (!presetFor(target, surfaceMeanLinear(dir, t.textures.color)).reached) return { surface, color: near.name, notes: [`${t.title} is too dark to reach ${color} in full, so its closest color was used: ${near.plain}, ${near.distance} apart.`] };
+  }
   const added = await addSurfaceColor(bridge, lib, dir, archive, surface, color);
-  const notes = [`${t.title} has nothing close to ${color}${near ? ` (nearest ${near.plain}, ${near.distance} apart)` : ""}, so the color was added to a copy of it: ${added.surface}.`];
+  const notes = [`${t.title} has ${near && near.distance <= CloseColor ? "no color quite the same as" : "nothing close to"} ${color}${near ? ` (nearest ${near.plain}, ${near.distance} apart)` : ""}, so the color was added to a copy of it: ${added.surface}.`];
   if (!added.reached) notes.push(`${t.title} is too dark to reach ${color} in full.`);
   return { surface: added.surface, color: added.name, added, notes };
 }

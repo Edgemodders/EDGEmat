@@ -460,12 +460,12 @@ export class FindView implements vscode.TreeDataProvider<Node> {
   }
 
   /** Any material's line, for the Looks editor's Change... menu: as plainOf, with how its setup opens when it has one. */
-  static wearsOf(node: unknown): { material: string; wears?: string; offModel: boolean; changed: boolean; added: boolean; setup?: unknown[] } | undefined {
+  static wearsOf(node: unknown): { material: string; wears?: string; normal?: string; offModel: boolean; changed: boolean; added: boolean; setup?: unknown[] } | undefined {
     const n = node as Node | undefined;
     if (n?.kind !== "material") return undefined;
     const u = n.use;
     return {
-      material: u.name, wears: u.baseColor, offModel: !!n.model && u.instances[0]?.toLowerCase() !== n.model.toLowerCase(), changed: !!n.changed, added: !!n.added,
+      material: u.name, wears: u.baseColor, normal: u.normal ?? u.globalNormal, offModel: !!n.model && u.instances[0]?.toLowerCase() !== n.model.toLowerCase(), changed: !!n.changed, added: !!n.added,
       ...(u.multilayered && u.setup ? { setup: [u.setup, u.mask, n.via, n.root, n.deskArchive ? n.desk : undefined, n.mesh, n.look] } : {}),
     };
   }

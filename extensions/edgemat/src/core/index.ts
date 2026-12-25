@@ -28,7 +28,7 @@ export { projectMaterialFiles, ProjectFileKinds, type ProjectFile, type ProjectF
 export { gamePathInProject, inOwnArchive, newestEdit, openSetup, readSetup, withSetup, type OpenedSetup, type SetupSource } from "./openSetup";
 export { addLook, changedLooks, hidePart, HiddenMaterial, ownMaterial, readLooks, removeLook, renameLook, setLookMaterial, undoable, type LookInfo, type LookChange, type LookPart, type LookResult, type MeshLooks, type MeshMaterial, type PartOfLook, type Submesh } from "./looks";
 export { composeMaterial, coverageShare, coveredShare, maskForShare, type ComposeLayer, type ComposeRequest, type ComposeResult, type ComposedLayer } from "./compose";
-export { addSurfaceColor, CloseColor, colorOrNew, isOwnSurfacePath, mergeOwnSurface, ownSurfacePath, presetFor, readOwnTemplates, type NewColorResult } from "./newColor";
+export { addSurfaceColor, CloseColor, colorOrNew, isOwnSurfacePath, mergeOwnSurface, ownSurfacePath, presetFor, readOwnTemplates, SameColor, type NewColorResult } from "./newColor";
 export { addToInventory, IrisSizeAdd, isEye, isEyeShadow, isFilePath, isHair, isIrisGradient, isSkin, itemMaterials, itemsWearing, loadItems, meshMaterials, namedMaterials, searchItems, type HairStop, type ItemEntry, type ItemLook, type ItemMaterials, type MaterialUse, type MeshLook, type WornBy } from "./find";
 export { Desk, deskLabel, meshChanged, deskProjectName, type DeskConflict, type DeskEntry, type DeskResult } from "./desk";
 export { bakeDecal, bakeHair, strandPosition, hairTuning, setHairTuning, cutoutMap, eyeShadowAlpha, hairGradientAt, irisColor, skinTone, glowColor, glowIntensity, renderMaterials, viewerGlow, ViewerGlowMost, viewerNormal, zoomIris, type RenderedMaterial, type RenderOptions, type RenderRequest } from "./render";
@@ -53,6 +53,6 @@ export {
 } from "./parts";
 export { atlasFrame, decalMaterialJson, isMeshDecalShader, materialChain, MeshDecal, meshDecal, meshDecalFor, MeshDecalShaders, textureSize, type MeshDecalRequest, type MeshDecalResult } from "./decal";
 export { CubeArchive, packCube, packMesh, surfaceSetup, type CubeRequest, type MeshRequest, type Preview } from "./cube";
-export { buildFromPicture, type BuildRequest, type BuildResult, type BuiltLayer, type RegionChoice } from "./buildPicture";
-export { loadSurfaceMeans, lookDistance, LookVersion, matchPicture, shownPreset, surfacesFor, type DetailLook, type MatchCandidate, type MatchColor, type MatchRegion, type MatchRequest, type MatchResult } from "./match";
+export { buildFromPicture, type BuildRequest, type BuildResult, type BuiltLayer, type RegionChoice, type RegionDifference } from "./buildPicture";
+export { loadSurfaceMeans, lookDistance, LookVersion, matchPicture, shownPreset, surfacesFor, type DetailLook, type MatchCandidate, type MatchColor, type MatchRegion, type MatchRequest, type MatchResult, type RegionBumps } from "./match";
 export { applyPatterns, applyRecipe, describeLook, RestyleBrief, type Look, type LookLayer, type LookMaterial, type PatternImage, type PatternPlan, type PatternResult, type Recipe, type RestyleResult } from "./restyle";

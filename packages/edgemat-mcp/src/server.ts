@@ -1002,6 +1002,7 @@ server.registerTool(
       "The first call reads every surface's textures through REDbridge (a minute or two, kept after).",
     inputSchema: {
       file: z.string().describe("The picture: a PNG, JPG, TGA or DDS file"),
+      normal: z.string().optional().describe("The part's own normal map (PNG or JPG, laid out as the picture is), when it has one: a flat part then gets a flat surface, each surface with a bumps preset, and bumps the part lacks cost more than a color miss"),
       words: z.string().optional().describe("Words for the material, such as 'metal painted', 'leather', 'concrete'; a category word keeps to that category"),
       region_words: z.array(z.object({ region: z.number().int().min(1), words: z.string() })).optional().describe("Words for single regions in place of words there, such as rust for the brown in painted metal"),
       roughness: z.number().min(0).max(1).optional().describe("The picture's roughness, 0 smooth to 1 rough (a model's own)"),
@@ -1012,19 +1013,19 @@ server.registerTool(
       pictures: z.boolean().optional().describe("Return the region map and a strip per region; default true"),
     },
   },
-  async ({ file, words, region_words, roughness, metal, regions, candidates, used, pictures }) => {
+  async ({ file, normal, words, region_words, roughness, metal, regions, candidates, used, pictures }) => {
     try {
       const withPictures = pictures !== false;
-      const r = await matchPicture(await getBridge(), await library(), cacheDir, { file, words, regionWords: region_words, roughness, metal, regions, candidates, used, pictures: withPictures }, (m, d, t) => t && d && d % 100 === 0 && log(`${m} ${d}/${t}`));
+      const r = await matchPicture(await getBridge(), await library(), cacheDir, { file, normal, words, regionWords: region_words, roughness, metal, regions, candidates, used, pictures: withPictures }, (m, d, t) => t && d && d % 100 === 0 && log(`${m} ${d}/${t}`));
       const answer = text({
         picture: r.picture,
         surfacesScored: r.surfaces,
         regions: r.regions.map((g) => ({
-          region: g.index + 1, share: `${Math.round(g.share * 100)}%`, color: g.color.plain, hex: g.color.hex, look: g.look,
+          region: g.index + 1, share: `${Math.round(g.share * 100)}%`, color: g.color.plain, hex: g.color.hex, look: g.look, ...(g.bumps ? { bumps: g.bumps } : {}),
           surfaces: g.candidates.map((c) => ({
             surface: c.surface, title: c.title, category: c.category, color: { name: c.color.name, plain: c.color.plain, hex: c.color.hex, distance: c.color.distance },
             newColor: c.newColor || undefined, ...(c.newColorReached === false ? { newColorReached: false } : {}),
-            roughness: c.roughness, metal: c.metal, lookDistance: c.lookDistance, score: c.score, why: c.why,
+            roughness: c.roughness, metal: c.metal, bumps: c.bumps, lookDistance: c.lookDistance, score: c.score, why: c.why,
           })),
         })),
         notes: r.notes.length ? r.notes : undefined,
@@ -1054,10 +1055,10 @@ server.registerTool(
     annotations: Annotations.local,
     description:
       "Builds a prop part's layered material from a picture of its texture (EDGEmat's Match a Picture... on a part): the picture is matched as mat_match does, each region takes its surface (your choices, else the best), the regions become the layers' masks, " +
-      "a color no preset has close is made on a copy of the surface (New colors, unless newColors is false), and the setup, its mask set, its .mi and the part's entry are written (mat_layer_part's rules). " +
+      "a color no preset has the same is made on a copy of the surface (New colors, unless newColors is false), and the setup, its mask set, its .mi and the part's entry are written (mat_layer_part's rules). " +
       "The picture must be laid out for the part's UVs, as a Tripo model's texture is: its regions are placed where its colors are. One region puts one surface on the part (onPart only). " +
       "Call mat_match first, look at its strips, and say what each region is made of with `region_words` (the brown in painted metal: rust), or pass `choices` where the best is still wrong; pass `words` and the model's roughness and metal as for mat_match. " +
-      "Returns the layers, how far the result's bake is from the picture (mean OKLab distance: under 0.02 looks the same, over 0.1 clearly differs, overall and per region) and a picture: the original left, the bake right. " +
+      "Returns the layers, how far the result's bake is from the picture (mean OKLab distance: under 0.02 looks the same, over 0.1 clearly differs, overall and per region; with normal, also the tilt the surface adds in degrees) and a picture: the original left, the bake right. " +
       "desk_id in place of project: a game mesh on the Desk. REDcode's 3D view (View in 3D) shows it; REDnode's Shadow Box shows it in the game's light once packed.",
     inputSchema: {
       project: z.string().optional().describe("The WolvenKit project folder; or desk_id"),
@@ -1065,6 +1066,7 @@ server.registerTool(
       mesh: z.string().describe("The mesh's game path"),
       part: z.string().describe("The material entry the part uses now (mat_parts)"),
       file: z.string().describe("The picture: a PNG, JPG, TGA or DDS laid out for the part's UVs"),
+      normal: z.string().optional().describe("The part's own normal map (PNG or JPG, laid out as the picture is), when it has one: a flat part then gets a flat surface, each surface with a bumps preset, and bumps the part lacks cost more than a color miss"),
       onPart: z.boolean().optional().describe("On the part itself, in every appearance that uses it; else give appearance"),
       appearance: z.string().optional().describe("A new appearance's name, copied from `from`"),
       from: z.string().optional(),
@@ -1081,12 +1083,12 @@ server.registerTool(
       layout: z.enum(["mesh", "tile"]).optional().describe("mesh (default): the picture is laid out for the part's UVs, its regions become masks. tile: a picture that repeats (a photo of a surface): the layers above the base are scattered by the microblends whose patterns look most like the regions, at their shares, as mat_compose does; not compared with the picture"),
     },
   },
-  async ({ project, desk_id, mesh, part, file, onPart, appearance, from, choices, words, region_words, roughness, metal, regions, used, newColors, tile, tries, layout }) => {
+  async ({ project, desk_id, mesh, part, file, normal, onPart, appearance, from, choices, words, region_words, roughness, metal, regions, used, newColors, tile, tries, layout }) => {
     try {
       const b = await getBridge();
       const p = await partPlace(project, desk_id, b);
       if (p.entry && p.entry.path.toLowerCase() !== mesh.toLowerCase()) throw new Error(`Desk entry ${p.entry.id} is ${p.entry.path}, not ${mesh}.`);
-      const r = await buildFromPicture(b, await library(), cacheDir, p.archive, { file, mesh, part, onPart, appearance, from, choices, words, regionWords: region_words, roughness, metal, regions, used, newColors, tile, tries: tries ?? 3, layout }, p.entry ? deskPartFolder(mesh) : undefined, (m, d, t) => t && d && d % 100 === 0 && log(`${m} ${d}/${t}`));
+      const r = await buildFromPicture(b, await library(), cacheDir, p.archive, { file, normal, mesh, part, onPart, appearance, from, choices, words, regionWords: region_words, roughness, metal, regions, used, newColors, tile, tries: tries ?? 3, layout }, p.entry ? deskPartFolder(mesh) : undefined, (m, d, t) => t && d && d % 100 === 0 && log(`${m} ${d}/${t}`));
       if (p.entry) desk.markPart(p.entry.id, r.materialEntry, true);
       const answer = text({
         saved: { ...(p.entry ? { desk: p.entry.id } : {}), where: p.where, ...(r.appearance ? { appearance: r.appearance } : {}), materialEntry: r.materialEntry, setup: r.setup, mi: r.mi, mask: r.mask || undefined, files: r.written },

@@ -68,17 +68,17 @@ Last updated 2026-10-26.
 | [Cover check](#cover-check) | From `npm run cover-check` | #28, before 0.4.0 | 2026-12-16 | **Passed** (Claude, outside the game, all 3 steps). The Avenger's look: CC3 |
 | [New color check](#new-color-check) | From `npm run new-color-check` | New colors (M6), after 0.4.0 (branch `next`) | 2026-12-20 | **Passed** (Claude, outside the game, all 6 steps). In the game: "New colors in the game" |
 | [EDGEmat on Linux](#edgemat-on-linux) | By hand, on the Linux laptop | #27, after 0.4.0 (branch `next`), with EDGEkit #11 | | **Not run** (needs REDbridge's Linux artifact and a `linux-x64` VSIX from a build-only run on `next`; L1 to L6 the owner's) |
-| [Match check](#match-check) | From `npm run match-check` | Match a picture, T1 (after 0.5.0) | 2026-12-22 | **Passed** (Claude, all 18 checks; also tried on a Tripo texture) |
+| [Match check](#match-check) | From `npm run match-check` | Match a picture, T1 (after 0.5.0) | 2026-12-25 | **Passed** (Claude, all 22 checks, with a flat part's own normal map; also tried on a Tripo texture) |
 | [Color check](#color-check) | `scripts/color-check.mjs --project`, then in the game's Shadow Box | The swatch question (Match a picture), after 0.5.0 | 2026-12-22 | **Passed** (Claude in the owner's game, Shadow Box: under an overhead lamp A 212, B 214, C 121: the bake's color math is right, the swatches show presets too dark) |
 | [Shine in the game](#shine-in-the-game) | `scripts/game-shine-check.mjs --project`, then in the game's Shadow Box | Toward the game's look, after 0.5.0 | 2026-12-22 | **Passed** (Claude in the owner's game, Shadow Box: B shines like A, the bake's reading, and not like C) |
 | [Metal and bumps in the game](#metal-and-bumps-in-the-game) | `scripts/game-metal-bumps-check.mjs --project`, then in the game's Shadow Box | Toward the game's look, after 0.5.0 | 2026-12-22 | **Passed** (Claude in the owner's game: B is like A, the bake's reading, in both sets) |
 | [Match a picture in the game](#match-a-picture-in-the-game) | `scripts/game-build-check.mjs --project`, then in the game's Shadow Box | Match a picture, T2's last check | 2026-12-22 | **As expected** (Claude in the owner's game, after the relief and fine wear fixes: the same paint, rust, pale wear and dark metal, in the same places) |
-| [Match a Picture](#match-a-picture) | By hand, Ctrl+F5, the game folder set | Match a picture, T1 and T2 (after 0.5.0) | 2026-12-24 | **Passed** (EDGEweb by script; MP7's look is the owner's yes to MO7, 2026-12-23) |
+| [Match a Picture](#match-a-picture) | By hand, Ctrl+F5, the game folder set | Match a picture, T1 and T2 (after 0.5.0) | 2026-12-24 | **Partly run**: MP1 to MP11 passed (EDGEweb by script; MP7's look is the owner's yes to MO7, 2026-12-23); MP12 (2026-12-25, #31) not run |
 | [Match a Picture by the owner](#match-a-picture-by-the-owner) | By hand, F5 or Ctrl+F5 | Match a picture, before 0.6.0 (EM19) | 2026-12-23 | **Passed** (the owner, all 7) |
 | [View in Shadow Box](#view-in-shadow-box) | By hand, F5 or Ctrl+F5, with the game running | The owner's ask, before 0.6.0 (EM20) | 2026-12-23 | **Passed** (the owner, all 5) |
 | [Width check](#width-check) | From `npm run width-check`, needs Chrome or Edge | The owner's finding in EM20, before 0.6.0 | 2026-12-23 | **Passed** (Claude, both pages at all 6 widths) |
 | [Cube check](#cube-check) | From `npm run cube-check` | View in Shadow Box, before 0.6.0 | 2026-12-23 | **Passed** (Claude, all 7) |
-| [Build check](#build-check) | From `node scripts/build-check.mjs` | Match a picture, T2 (after 0.5.0) | 2026-12-22 | **Passed** (Claude, all 5; the dumpster's own material built back from its bake, 0.045 from the picture) |
+| [Build check](#build-check) | From `node scripts/build-check.mjs` | Match a picture, T2 (after 0.5.0) | 2026-12-25 | **Passed** (Claude, all 10; the dumpster's own material built back from its bake, 0.026 from the picture; a flat part flat, in its exact color) |
 | [Actions on a part in the 3D view](#actions-on-a-part-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main (07a504b or later) | REDcode #57 for EDGEmat, after 0.5.0 | 2026-12-24 | **Passed** (EDGEweb by script) |
 | [Another tool's setup](#another-tools-setup) | By hand, Ctrl+F5 | #30, after 0.5.0 | 2026-12-24 | **Passed** (EDGEweb by script) |
 | [Remove closes REDcode's tab](#remove-closes-redcodes-tab) | By hand, Ctrl+F5 | After 0.5.0 | 2026-12-24 | **Passed** (EDGEweb by script) |
@@ -1401,11 +1401,13 @@ Added 2026-12-22 (design, "Match a picture", T1 Suggest). `npm run build`, then 
 3. The denim with a light-to-dark slope painted over it (as Tripo bakes in shading): still one region.
 4. Brushed aluminium, whose color map is flat (its brushing is in its bumps), with the word `metal`, roughness 0.1 and metal 1: the first surface is a metal, its metal 0.8 or more.
 5. With pictures: the region map, one strip per region as wide as its tiles, a picture per surface.
+6. Added 2026-12-25 (#31), a plain `#31363b` picture with the part's own normal map: on a flat one nothing to add, every surface's bumps turned down and none bumpier than the part, each in a preset within 0.005 or a new color; on a bumpy one the surface may be bumpy.
 
-`node scripts/match-check.mjs --picture <file> [--words <w>] [--roughness <v>] [--metal <v>]` matches any picture and prints the answer, with no pass or fail.
+`node scripts/match-check.mjs --picture <file> [--normal <file>] [--used <file>] [--words <w>] [--roughness <v>] [--metal <v>]` matches any picture and prints the answer, with no pass or fail.
 
 | Run | Result |
 |---|---|
+| 2026-12-25, Claude, dev PC, with step 6 (#31) | **Passed**, all 22. On EDGEfab's neon vending box, each part with its own normal map: body, back and base read as flat (tilt 1.71, 1.61 and 0.2 degrees) and get flat, even surfaces in a new color. Found on the way and fixed: with new colors nearly free, a rusty steel won, its rust kept under the new color (a surface's own spread of hues now counts); a part's painted edges counted as its texture (its usual pixel counts now, not the mean); the base's small islands were all edge (measured on a larger copy) |
 | 2026-12-22, Claude, dev PC | **Passed**, all 18 checks; each surface first in its own list. Found on the way and fixed: a surface's threads and painted-in shading split it into regions (the picture is smoothed first, and regions closer than 0.06 stay one); detail was measured in absolute lightness, so a darker color looked smoother (now over the lightness); one scale only (now 256, 128 and 64 pixels a tile, the closest counts); the word `metal` also matched a fabric called "nylon metallic" (a category word now keeps to its category). Also tried on a Tripo texture (EDGEfab's neon vending box, its largest part, 2048 pixels): 28% black padding left out, two regions (dark navy 74%, lighter blue 26%); with `metal painted`, painted cast iron and painted metal floor in a cool dark grey first. Look is rough on such a texture: its islands' painted shading counts as detail, so words matter most there |
 
 ### Color check
@@ -1495,6 +1497,7 @@ Added 2026-12-22 (design, "Match a picture", T1). For EDGEweb's script. Start: C
 | MP9 | Choose a picture: the match check's `two.png`; **Laid out for this part**; words `metal painted`, Enter. In the list of the picture's colors, choose the second and type `rust`, Enter; then **Build it** | The list titled "Match a Picture on ...: 2 colors": **Build it**, then each color with a square of it, its share and the surface it would get. After `rust`, the second names a rust surface and "from your words: rust". After Build it, a progress notice, then "EDGEmat: ml_medium_dumpsters_masksset_all now wears ... · ..., close to the picture" (or "very close"), with **Show the Comparison** and **Open Setup**. On the Desk the dumpster reads "edited on the Desk" |
 | MP10 | **Show the Comparison** | A picture: `two.png` on the left, the built material's bake on the right, its two halves in the picture's two colors, the second a rust |
 | MP11 | **View in 3D** on `appearance_4` | The body in one painted metal all over, the color of the picture's left half: all of this body's UVs lie in the left half of its texture. (A picture made for the body is MO5 and MO6, passed by the owner 2026-12-23) |
+| MP12 | Added 2026-12-25 (#31), after `edgemat-main` with it. With a mesh in the open project that has a textured part with its own normal map (an EDGEfab prop before its game materials): right-click that part › **Match a Picture...** › **Its own texture**, no words, then **Build it** if a list of colors comes. Then **Open Setup** | The part wears its new surface with no error. In the setup, on a part whose normal map is flat, the layer's **Bumps** is the lowest or near it, not the surface's own |
 
 | Run | Result |
 |---|---|
@@ -1566,7 +1569,7 @@ Added 2026-12-23. `npm run build`, then `npm run cube-check` in `extensions\edge
 
 ### Build check
 
-Added 2026-12-22 (design, "Match a picture", T2 Build). `npm run build`, then `node scripts/build-check.mjs` in `extensions\edgemat` (`--keep` leaves the scratch project; `--picture <file> [--words <w>]` builds any picture onto the dumpster's body and prints the answer). The known answer: the game dumpster's own body material (`ml_medium_dumpsters_appearance_1.mlsetup`, 11 layers) baked as View in 3D draws it, in the mesh's UV space as a Tripo texture is, then built back from that picture onto a copy of the dumpster.
+Added 2026-12-22 (design, "Match a picture", T2 Build). `npm run build`, then `node scripts/build-check.mjs` in `extensions\edgemat` (`--keep` leaves the scratch project; `--picture <file> [--normal <file>] [--used <file>] [--words <w>]` builds any picture onto the dumpster's body and prints the answer). The known answer: the game dumpster's own body material (`ml_medium_dumpsters_appearance_1.mlsetup`, 11 layers) baked as View in 3D draws it, in the mesh's UV space as a Tripo texture is, then built back from that picture onto a copy of the dumpster.
 
 1. Written: the mask set, the setup, its .mi and the mesh; one layer per region.
 2. The result's bake against the picture: under 0.1 mean OKLab distance.
@@ -1577,9 +1580,11 @@ Added 2026-12-22 (design, "Match a picture", T2 Build). `npm run build`, then `n
 7. Added 2026-12-22 (`layout: "tile"`, a picture that repeats): one layer per region, each above the base scattered by a microblend (not the default), as Compose writes it; the setup opens with them; no comparison with the picture.
 8. Added 2026-12-22 (relief and size): with `metal painted`, no layer takes a surface with raised shapes (studs, corrugation), and the part's size is read though only a later look wears the part.
 9. Added 2026-12-22 (words for one color): with `metal painted` and `rust` for the brown region, that layer takes a rust surface and the others stay painted.
+10. Added 2026-12-25 (#31), a flat part of one color, `#31363b`, with a flat normal map: compared with the picture though it has no layers, its color within 0.006 and under 0.6 degrees of bumps added; the same when its choice is built again from `choices`; the same for a surface the match did not list.
 
 | Run | Result |
 |---|---|
+| 2026-12-25, Claude, dev PC, with step 10 (#31) | **Passed**, all 10; the dumpster 0.026 from its picture without words. EDGEfab's neon vending box (`--picture`, `--normal`, `--used`, `metal paint plastic`): body 0.003 from its color with 0.32 degrees of bumps added (0.014 and 1.15 before), base 0.002 and 0.32, back 0.013 and 0.46. Unit tests, match check and smoke test pass too. Not looked at in the game |
 | 2026-12-22, Claude, dev PC, with step 9 | **Passed**, all 9: `rust_thick_rough_01_300` for the brown, painted iron for the rest |
 | 2026-12-22, Claude, dev PC, after the fine wear fix | **Passed**, all 8. Four regions and layers, 0.029 from the picture without words, 0.024 with `metal painted` |
 | 2026-12-22, Claude, dev PC, with step 8 | **Passed**, all 8. Plain painted cast iron on all three layers (relief 0.026; its studs 0.115), 0.033 from the picture, tiling 7.1 from the part's 7.11 m. The match, compose, parts, layer and desk parts checks and the smoke test pass too |

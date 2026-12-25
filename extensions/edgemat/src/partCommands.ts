@@ -325,12 +325,21 @@ export function registerPartCommands(host: PartHost): vscode.Disposable[] {
     const lib = host.library();
     if (!lib) return void vscode.window.showInformationMessage("EDGEmat: Game Materials is still being built from your game. Try again in a moment.");
     const { part, bridge } = got;
-    const wears = FindView.wearsOf(node)?.wears;
+    const { wears, normal: wearsNormal } = FindView.wearsOf(node) ?? {};
     type Source = vscode.QuickPickItem & { go: "own" | "file" };
     const sources: Source[] = [
       ...(wears ? [{ label: "$(file-media) Its own texture", detail: file(wears), go: "own" as const }] : []),
       { label: "$(folder-opened) Choose a picture...", detail: "A PNG, JPG, TGA or DDS laid out for this part's UVs (or a texture that tiles)", go: "file" },
     ];
+    /** One of the part's textures as a PNG: its project copy when there is one, else the game's. */
+    const asPng = async (texture: string): Promise<string> => {
+      const png = path.join(host.cacheDir(), "match", `own-${path.win32.basename(texture, ".xbm")}.png`);
+      fs.mkdirSync(path.dirname(png), { recursive: true });
+      const own = onDisk(part.archive, texture);
+      if (fs.existsSync(own)) await bridge.fileToPng(own, png);
+      else await bridge.toPng(texture, png);
+      return png;
+    };
     const source = sources.length === 1 ? sources[0] : await vscode.window.showQuickPick(sources, { title: `Match a Picture on ${part.material}: the picture` });
     if (!source) return;
     let picture: string | undefined;
@@ -347,24 +356,21 @@ export function registerPartCommands(host: PartHost): vscode.Disposable[] {
       if (!how) return;
       layout = how.layout;
     } else if (wears) {
-      // The part's texture as a PNG: its project copy when there is one, else the game's.
-      picture = path.join(host.cacheDir(), "match", `own-${path.win32.basename(wears, ".xbm")}.png`);
-      fs.mkdirSync(path.dirname(picture), { recursive: true });
-      const own = onDisk(part.archive, wears);
-      if (fs.existsSync(own)) await bridge.fileToPng(own, picture);
-      else await bridge.toPng(wears, picture);
+      picture = await asPng(wears);
     }
     if (!picture) return;
+    // The part's own normal map says how flat or bumpy it is; without one, or when it cannot be read, the surfaces keep their own bumps.
+    const normal = layout === "mesh" && wearsNormal ? await asPng(wearsNormal).catch(() => undefined) : undefined;
     const words = await vscode.window.showInputBox({
       title: "Match a Picture: what is it made of? (optional)",
       prompt: "Words for the material help the most, such as metal painted, leather or concrete. A category word (metal, fabric, plastic...) keeps to that category.",
     });
     if (words === undefined) return;
     try {
-      const regionWords = await nameRegions(bridge, lib, part.material, picture, words.trim() || undefined);
+      const regionWords = await nameRegions(bridge, lib, part.material, picture, words.trim() || undefined, normal);
       if (!regionWords) return;
       const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `EDGEmat: Match a Picture on ${part.material}` }, (progress) =>
-        buildFromPicture(bridge, lib, host.cacheDir(), part.archive, { file: picture!, words: words.trim() || undefined, regionWords, mesh: part.mesh, part: part.material, onPart: true, tries: 3, layout }, part.onDesk ? deskPartFolder(part.mesh) : undefined, (message, done, total) => progress.report({ message: total ? `${message} (${done} of ${total}; the first time only)` : message })),
+        buildFromPicture(bridge, lib, host.cacheDir(), part.archive, { file: picture!, normal, words: words.trim() || undefined, regionWords, mesh: part.mesh, part: part.material, onPart: true, tries: 3, layout }, part.onDesk ? deskPartFolder(part.mesh) : undefined, (message, done, total) => progress.report({ message: total ? `${message} (${done} of ${total}; the first time only)` : message })),
       );
       for (const n of r.notes) host.log(`  ${n}`);
       for (const l of r.layerList) host.log(`  layer ${l.index}: region ${l.region} (${Math.round(l.share * 100)}%), ${path.win32.basename(l.surface, ".mltemplate")} ${l.color ?? ""}${l.newColor ? " (a new color)" : ""}`);
@@ -386,13 +392,13 @@ export function registerPartCommands(host: PartHost): vscode.Disposable[] {
    * The picture's colors, each with the surface it would get, to say what single ones are made of: rust for the
    * brown in painted metal. Each answer matches again. Undefined when the modder leaves; a picture of one color skips it.
    */
-  async function nameRegions(bridge: BridgeClient, lib: Library, material: string, picture: string, words: string | undefined): Promise<{ region: number; words: string }[] | undefined> {
+  async function nameRegions(bridge: BridgeClient, lib: Library, material: string, picture: string, words: string | undefined, normal?: string): Promise<{ region: number; words: string }[] | undefined> {
     const named = new Map<number, string>();
     type Item = vscode.QuickPickItem & { region?: number; iconPath?: vscode.Uri };
     for (;;) {
       const regionWords = [...named].map(([region, w]) => ({ region, words: w }));
       const match = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `EDGEmat: Match a Picture on ${material}` }, (progress) =>
-        matchPicture(bridge, lib, host.cacheDir(), { file: picture, words, regionWords, candidates: 1 }, (message, done, total) => progress.report({ message: total ? `${message} (${done} of ${total}; the first time only)` : message })),
+        matchPicture(bridge, lib, host.cacheDir(), { file: picture, normal, words, regionWords, candidates: 1 }, (message, done, total) => progress.report({ message: total ? `${message} (${done} of ${total}; the first time only)` : message })),
       );
       if (match.regions.length < 2) return regionWords;
       const items: Item[] = [

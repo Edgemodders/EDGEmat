@@ -7,7 +7,8 @@
 // showing. 4. The comparison picture (the picture beside the bake) is written. 5. A choice for region 1 is
 // kept. 6. With three tries, no region comes out farther than with the best alone, and the files are the kept build's.
 // 7. A picture that repeats is scattered by microblends. 8. No raised shapes the picture lacks; the part's size is read.
-// 9. Words for one region name its surface, the others keep theirs. Run `npm run build` first. Steps: docs/testing.md, "Build check".
+// 9. Words for one region name its surface, the others keep theirs. 10. A flat part of one color, with its own normal map:
+// compared, its color almost exact and no bumps added, and the same when its choice is built again (EDGEmat #31). Run `npm run build` first. Steps: docs/testing.md, "Build check".
 //
 //   node scripts/build-check.mjs [--keep]
 //   node scripts/build-check.mjs --picture <file> [--words <w>]   builds that picture onto the dumpster's body and prints the answer
@@ -78,10 +79,10 @@ try {
     console.log(`     the picture: ${use.setup} baked (${opened.info.layers.length} layers), ${picture}`);
   }
 
-  const r = await core.buildFromPicture(bridge, lib, dir, archive, { file: picture, words: argOf("--words"), mesh, part: body, onPart: true }, undefined, progress);
+  const r = await core.buildFromPicture(bridge, lib, dir, archive, { file: picture, words: argOf("--words"), normal: argOf("--normal"), used: argOf("--used"), tries: argOf("--picture") ? 2 : 1, mesh, part: body, onPart: true }, undefined, progress);
   for (const l of r.layerList) console.log(`     layer ${l.index}: region ${l.region} (${Math.round(l.share * 100)}%), ${l.surface} in ${l.color}${l.newColor ? " (a new color)" : ""}`);
   for (const n of r.notes) console.log(`     note: ${n}`);
-  if (r.difference) console.log(`     difference: ${r.difference.overall} overall; ${r.difference.regions.map((x) => `region ${x.region} ${x.distance}`).join(", ")}`);
+  if (r.difference) console.log(`     difference: ${r.difference.overall} overall; ${r.difference.regions.map((x) => `region ${x.region} ${x.distance}, color ${x.color}${x.bumps ? `, bumps ${JSON.stringify(x.bumps)}` : ""}`).join("; ")}`);
   console.log(`     compare: ${r.compare}`);
   if (argOf("--picture")) process.exit(0);
 
@@ -134,6 +135,28 @@ try {
   const r6 = brown && await core.buildFromPicture(bridge, lib, dir, archive, { file: picture, words: "metal painted", regionWords: [{ region: brown.index + 1, words: "rust" }], mesh, part: body, onPart: true, tries: 3 }, undefined, () => undefined);
   check(!!r6 && r6.layerList.every((l) => (l.region === brown.index + 1 ? /rust/i : /painted/i).test(l.surface)),
     `9. rust for region ${brown ? brown.index + 1 : "?"} (${brown?.color.plain}): ${r6?.layerList.map((l) => path.win32.basename(l.surface, ".mltemplate")).join(", ")}; ${r6?.difference?.overall} from the picture`);
+  // 10. A flat part in a color no preset is (a cool dark grey), with its own flat normal map.
+  {
+    const { PNG } = require("pngjs");
+    const plain = (name, rgb) => {
+      const img = new PNG({ width: 512, height: 512 });
+      for (let i = 0; i < 512 * 512; i++) img.data.set([...rgb, 255], i * 4);
+      const f = path.join(scratch, name);
+      fs.writeFileSync(f, PNG.sync.write(img));
+      return f;
+    };
+    const flat = { file: plain("grey.png", [0x31, 0x36, 0x3b]), normal: plain("flat.png", [128, 128, 255]), words: "metal paint plastic", mesh, part: body, onPart: true };
+    const a = await core.buildFromPicture(bridge, lib, dir, archive, { ...flat, tries: 2 }, undefined, () => undefined);
+    const good = (d) => !!d && d.regions[0].color <= 0.006 && d.regions[0].bumps.added < 0.6;
+    const l = a.layerList[0], c = a.match.regions[0].candidates.find((x) => x.surface.toLowerCase() === l.surface.replace(/\\edgemat\\([^\\]+)$/i, "\\$1").toLowerCase());
+    check(a.layerList.length === 1 && good(a.difference), `10. a flat part of one color: ${path.win32.basename(l.surface, ".mltemplate")} in ${l.color}, ${JSON.stringify(a.difference?.regions[0])}`);
+    const b = await core.buildFromPicture(bridge, lib, dir, archive, { ...flat, choices: [{ region: 1, surface: c.surface, color: "#31363b", ...(c.bumps ? { bumps: c.bumps.name } : {}) }] }, undefined, () => undefined);
+    check(good(b.difference) && b.layerList[0].surface === l.surface && b.layerList[0].color === l.color, `10. its choice built again: ${b.layerList[0].color}, ${JSON.stringify(b.difference?.regions[0])}`);
+    // A surface the match did not list, with no bumps named: its bumps go to the part's all the same.
+    const other = lib.templates.find((t) => t.name === "enameled_hq_01_30");
+    const e = await core.buildFromPicture(bridge, lib, dir, archive, { ...flat, choices: [{ region: 1, surface: other.path }] }, undefined, () => undefined);
+    check(good(e.difference), `10. enameled hq chosen instead: ${e.layerList[0].color}, ${JSON.stringify(e.difference?.regions[0])}`);
+  }
 } catch (e) {
   check(false, e instanceof Error ? e.stack ?? e.message : String(e));
 } finally {

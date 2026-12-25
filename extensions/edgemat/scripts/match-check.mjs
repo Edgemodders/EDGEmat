@@ -51,7 +51,7 @@ const progress = (m, d, t) => {
 
 const show = (res) => {
   for (const r of res.regions) {
-    console.log(`     region ${r.index + 1}: ${Math.round(r.share * 100)}%, ${r.color.plain} ${r.color.hex}, look ${JSON.stringify(r.look)}`);
+    console.log(`     region ${r.index + 1}: ${Math.round(r.share * 100)}%, ${r.color.plain} ${r.color.hex}, look ${JSON.stringify(r.look)}${r.bumps ? `, bumps ${JSON.stringify(r.bumps)}` : ""}`);
     for (const c of r.candidates) console.log(`       ${c.score.toFixed(2)}  ${c.title} (${c.category}/${c.group}) ${c.color.name} ${c.color.hex} d ${c.color.distance}${c.newColor ? " NEW" : ""}, look ${c.lookDistance}: ${c.why}`);
   }
   for (const n of res.notes) console.log(`     note: ${n}`);
@@ -61,7 +61,7 @@ try {
   const picture = argOf("--picture");
   if (picture) {
     const res = await core.matchPicture(bridge, lib, dir, {
-      file: path.resolve(picture), words: argOf("--words"), pictures: true,
+      file: path.resolve(picture), words: argOf("--words"), normal: argOf("--normal"), used: argOf("--used"), pictures: true,
       roughness: argOf("--roughness") !== undefined ? Number(argOf("--roughness")) : undefined,
       metal: argOf("--metal") !== undefined ? Number(argOf("--metal")) : undefined,
     }, progress);
@@ -190,6 +190,29 @@ try {
       check(res.regions.every((r) => r.candidates.every((c) => c.picture && fs.existsSync(c.picture))), "5. a picture per surface kept");
       console.log(`     strips: ${res.regions.map((r) => r.strip).join(", ")}`);
     }
+  }
+  // 6. The part's own normal map (EDGEmat #31): a flat part gets a flat surface in its exact color, a bumpy one some bumps.
+  {
+    const S = 512, picture = new PNG({ width: S, height: S });
+    for (let i = 0; i < S * S; i++) picture.data.set([0x31, 0x36, 0x3b, 255], i * 4);
+    const normalMap = (slope) => {
+      const img = new PNG({ width: S, height: S });
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+        // One step of noise, and `slope` of 8-pixel waves.
+        const n = (x * 7 + y * 13) % 3 - 1, w = Math.sin((x * Math.PI) / 4) * slope * 127.5;
+        img.data.set([Math.round(127.5 + n + w), Math.round(127.5 - n), 255, 255], (y * S + x) * 4);
+      }
+      return img;
+    };
+    const file = save(picture, "cool-grey.png");
+    const flat = await core.matchPicture(bridge, lib, dir, { file, normal: save(normalMap(0), "flat-normal.png"), words: "metal paint plastic" }, progress);
+    show(flat);
+    const r = flat.regions[0];
+    check(r.bumps?.add === 0 && r.candidates.every((c) => (c.bumps?.value ?? 1) < 0.35 || !c.bumps), `6. a flat part: nothing to add (${JSON.stringify(r.bumps)}), its surfaces' bumps turned down (${r.candidates.map((c) => c.bumps?.value ?? "none").join(", ")})`);
+    check(r.candidates.every((c) => !/bumpier/.test(c.why)), "6. a flat part: no surface kept is bumpier than it");
+    check(r.candidates.every((c) => c.newColor || c.color.distance <= core.SameColor), `6. #31363b: the same color, or a new one (${r.candidates.map((c) => c.newColor ? "new" : c.color.distance).join(", ")})`);
+    const bumpy = await core.matchPicture(bridge, lib, dir, { file, normal: save(normalMap(0.25), "bumpy-normal.png"), words: "metal paint plastic" }, progress);
+    check(bumpy.regions[0].bumps.add > 2, `6. a bumpy part: its surface may be bumpy (${JSON.stringify(bumpy.regions[0].bumps)})`);
   }
   console.log(`     pictures made for the checks: ${scratch}`);
 } catch (e) {

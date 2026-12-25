@@ -15,6 +15,10 @@
 //   color picture cannot say they are there and they show at once in the game (testing, "Match a picture in
 //   the game", 2026-12-22: a studded iron chosen for a plain dumpster). Judged by size: bumps that are left
 //   when the normal map is averaged over ReliefCell (1 cm, 3 on cloth), so a weave or a grain is not relief.
+// - Bumps, with the part's own normal map (`normal`; EDGEmat #31): how bumpy each region is, against how bumpy each
+//   surface is at each of its bumps presets. The owner's rule: the texture comes first (a flat part stays flat), the
+//   color is easy to make. So bumps the part lacks cost more than any color miss, a surface a preset can flatten is
+//   not bumpy, and a new color costs next to nothing. The part's own map is taken as kept under the surface.
 // - Shine: each roughness and metal Out preset as a number, from its texture's mean through the default In
 //   preset, then the Out preset (bake.ts's order), against the roughness and metal asked for.
 //
@@ -30,10 +34,10 @@ import { isFlatNormal, levelPreset, loadSurfaceTextures, normalStrength, surface
 import { plainColorName, swatchHex, toLab, type Lab, type Rgb } from "./colors";
 import { searchTemplates, type LevelPreset, type Library, type Progress, type Template } from "./library";
 import { imageAsPng } from "./material";
-import { CloseColor, presetFor } from "./newColor";
+import { presetFor, SameColor } from "./newColor";
 import { flatTextureValue, presetOnScreen, setSurfaceMean, shownColor } from "./surface";
 
-export const LookVersion = 4;
+export const LookVersion = 5;
 
 /** A picture's or a surface's detail: strength (over its lightness: 0 flat, about 0.1 busy), fineness (0 coarse, 1 fine), direction (0 any way, 1 one way). */
 export interface DetailLook { strength: number; fineness: number; direction: number }
@@ -43,6 +47,11 @@ export interface MatchRequest {
   file: string;
   /** Optional: a PNG the size of the picture (or any size; it is scaled), white where the picture is used (a part's UVs). */
   used?: string;
+  /**
+   * Optional: the part's own normal map (an image as `file`), laid out as the picture is; green up or down, both read
+   * the same. Says how flat or bumpy each region is, so each candidate gets a bumps preset and a flat part a flat surface.
+   */
+  normal?: string;
   /** Most regions to split the picture into: 1 to 6, default 6. */
   regions?: number;
   /** Surfaces kept per region: 1 to 12, default 5. */
@@ -72,12 +81,14 @@ export interface MatchCandidate {
   group: string;
   /** The surface's closest preset, as the bake draws it on this surface. */
   color: MatchColor;
-  /** True when no preset is close (over CloseColor): T2 would add the region's color to a copy (New colors). */
+  /** True when no preset looks the same (over SameColor) and a new color comes closer: T2 would add the region's color to a copy (New colors). */
   newColor: boolean;
   /** How the new color would show, when newColor; false when the surface is too dark to reach it. */
   newColorReached?: boolean;
   roughness?: { name: string; value: number };
   metal?: { name: string; value: number };
+  /** With `normal`: the bumps preset (normalStrength) that adds about what the part should show; missing when the surface has no bumps. */
+  bumps?: { name: string; value: number };
   /** The surface's look, and how far it is from the region's (0 the same; above 1 clearly different). */
   look: DetailLook;
   lookDistance: number;
@@ -90,12 +101,16 @@ export interface MatchCandidate {
   picture?: string;
 }
 
+export interface RegionBumps { tilt: number; add: number }
+
 export interface MatchRegion {
   index: number;
   /** Its share of the picture's used pixels, 0 to 1. */
   share: number;
   color: { hex: string; plain: string; rgb: Rgb };
   look: DetailLook;
+  /** With `normal`: how bumpy the part's own map is here (degrees of tilt, its seams and bolts aside), and what a surface over it should add. */
+  bumps?: RegionBumps;
   candidates: MatchCandidate[];
   /** With pictures: the region's own sample, then each candidate, in one strip. */
   strip?: string;
@@ -164,8 +179,13 @@ function blur(v: Float32Array, w: number, h: number, r: number, wrap: boolean): 
   return out;
 }
 
-/** The look of a lightness image, over the pixels `inside` marks (all when undefined). */
-export function lookOf(L: Float32Array, w: number, h: number, inside: Uint8Array | undefined, wrap: boolean): DetailLook {
+/**
+ * The look of a lightness image, over the pixels `inside` marks (all when undefined). `usual`: the strength is the
+ * usual pixel's (from the median), not the mean's: a part's own picture has painted edges, seams and highlights
+ * that are not what its material looks like, where a surface's few scratches repeat all over it.
+ */
+export function lookOf(L: Float32Array, w: number, h: number, inside: Uint8Array | undefined, wrap: boolean, usual = false): DetailLook {
+  const each: number[] = [];
   const b1 = blur(L, w, h, 1, wrap), b4 = blur(L, w, h, 4, wrap);
   let sf = 0, sm = 0, jxx = 0, jyy = 0, jxy = 0, n = 0, sl = 0;
   const at = (x: number, y: number) => b1[(wrap ? (y + h) % h : Math.max(0, Math.min(h - 1, y))) * w + (wrap ? (x + w) % w : Math.max(0, Math.min(w - 1, x)))];
@@ -174,16 +194,19 @@ export function lookOf(L: Float32Array, w: number, h: number, inside: Uint8Array
     if (inside && !inside[i]) continue;
     const f = L[i] - b1[i], m = b1[i] - b4[i];
     sf += f * f; sm += m * m; sl += L[i];
+    if (usual) each.push(Math.hypot(f, m));
     const gx = (at(x + 1, y) - at(x - 1, y)) / 2, gy = (at(x, y + 1) - at(x, y - 1)) / 2;
     jxx += gx * gx; jyy += gy * gy; jxy += gx * gy;
     n++;
   }
   if (!n) return { strength: 0, fineness: 0.5, direction: 0 };
   const rf = Math.sqrt(sf / n), rm = Math.sqrt(sm / n);
+  // A spread's median length to its root mean square (1.2 when it is even), never above it.
+  const strength = usual ? Math.min(Math.hypot(rf, rm), 1.2 * each.sort((a, b) => a - b)[Math.floor(each.length / 2)]) : Math.hypot(rf, rm);
   // Relative to the lightness: a color preset scales a surface's lightness (L is a cube root of light,
   // and the bake multiplies light), so its detail's strength over its lightness stays the same in any color.
   return {
-    strength: r3(Math.hypot(rf, rm) / Math.max(0.05, sl / n)),
+    strength: r3(strength / Math.max(0.05, sl / n)),
     fineness: r3(rf / (rf + rm + 1e-6)),
     direction: r3(Math.sqrt((jxx - jyy) ** 2 + 4 * jxy * jxy) / (jxx + jyy + 1e-12)),
   };
@@ -197,8 +220,10 @@ export function lookDistance(a: DetailLook, b: DetailLook): number {
 
 // ---- surfaces ------------------------------------------------------------------------------------
 
-/** looks: one tile measured at 256, 128 and 64 pixels, since a picture's detail can be at any scale; the closest counts. */
-interface TextureMeasure { looks: DetailLook[]; mean: Rgb }
+/** tint: how far its colors spread around its mean, hue and chroma (rust on steel): a new color multiplies them, so they stay. looks: one tile measured at 256, 128 and 64 pixels, since a picture's detail can be at any scale; the closest counts. */
+interface TextureMeasure { looks: DetailLook[]; mean: Rgb; tint: number }
+/** Colors of its own this far over the region's (OKLab, with the mean taken to a middle grey) clearly show (**unverified**; rusty steel 0.011, an even paint 0.001). */
+const TintFull = 0.02;
 /** A normal map: its look as shading (looks, as above), and its slopes' strength averaged over a tile's 256, 128, ... 2 cells. */
 interface BumpMeasure { looks: DetailLook[]; cells: Record<string, number> }
 /** By texture path in lower case. A color texture and a normal map are measured apart: surfaces share either without the other. */
@@ -209,6 +234,49 @@ const ReliefCell = { cloth: 0.03, hard: 0.01 };
 /** Relief shows from here, and counts in full at ReliefFull (**unverified**; plain painted iron 0.02, its studs over 0.1). */
 export const ReliefSeen = 0.04;
 const ReliefFull = 0.1;
+
+/** Slopes this small are a flat map's noise (1.5 degrees; a Tripo part's flat sheet reads 0.7 to 1.7). */
+const FlatSlope = 0.026;
+/** A surface may add this much slope more than the part calls for before it counts as bumpier (**unverified**). */
+const BumpSlack = 0.01;
+/** This much over that, it is clearly bumpier (**unverified**). */
+const BumpFull = 0.03;
+
+const degrees = (slope: number) => Math.round((Math.asin(Math.min(1, slope)) * 180) / Math.PI * 100) / 100;
+const slopeOf = (deg: number) => Math.sin((deg * Math.PI) / 180);
+
+/** How much bumpier a surface's added tilt is than a region calls for (degrees both): 0 no more, 1 clearly, up to 3. */
+export const extraBumps = (added: number, wanted: number) => Math.max(0, Math.min(3, (slopeOf(added) - slopeOf(wanted) - BumpSlack) / BumpFull));
+
+/**
+ * How bumpy a region is in a normal map (`xy`, the X and Y slopes): its fine bumps' usual slope. The median, over
+ * the map less its own blur, so seams, bolts and panel edges, which stay in the part's own map, do not count.
+ * A surface over it adds nothing on a flat part, and half as much on a bumpy one: the grain shows, and the part
+ * stays about as bumpy as it was (**unverified** share).
+ */
+function regionBumps(x: Float32Array, y: Float32Array, xb: Float32Array, yb: Float32Array, inside: Uint8Array): RegionBumps {
+  const s: number[] = [];
+  for (let i = 0; i < inside.length; i++) if (inside[i]) s.push(Math.hypot(x[i] - xb[i], y[i] - yb[i]));
+  s.sort((a, b) => a - b);
+  // A spread's median length to its root mean square, as the surfaces are measured.
+  const slope = s.length ? s[Math.floor(s.length / 2)] * 1.2 : 0;
+  return { tilt: degrees(slope), add: degrees(0.5 * Math.max(0, slope - FlatSlope)) };
+}
+
+/** The bumps preset of a surface whose tilt comes closest to `add` (degrees), and that tilt; the surface's own on a tie. Its smallest cells stand for its bumps. */
+function closestBumps(t: Template, b: BumpMeasure, add: number): { name: string; value: number; tilt: number } {
+  const slope = b.cells[MeasureSide] ?? 0, want = slopeOf(add);
+  let best = { name: t.defaults.normalStrength ?? "", value: normalStrength(t, "") };
+  const off = (v: number) => Math.abs(slope * Math.abs(v) - want);
+  for (const p of t.normalStrength) if (off(p.value) < off(best.value) - 1e-6) best = { name: p.name, value: p.value };
+  return { ...best, tilt: degrees(slope * Math.abs(best.value)) };
+}
+
+/** The bumps preset for a surface a match did not list (the caller's own choice), or undefined when it has no bumps, or none measured yet. */
+export function bumpsFor(dir: string, t: Template, wanted: RegionBumps): string | undefined {
+  const key = bumpsOf(t), b = key ? readLooks(dir).bumps[key] : undefined;
+  return b && t.normalStrength.length ? closestBumps(t, b, wanted.add).name || undefined : undefined;
+}
 
 const LooksName = "looks.json";
 const MeasureSide = 256;
@@ -240,6 +308,23 @@ const atScales = (img: Rgba, value: (img: Rgba) => Float32Array, scale = 1) =>
     return { ...look, strength: r3(look.strength * scale) };
   });
 
+/** How far an image's colors spread around their mean in hue and chroma, over the pixels `inside` marks; `usual`: the usual pixel's, as lookOf's. */
+function tintOf(img: Rgba, inside: Uint8Array, usual: boolean): number {
+  const mean = [0, 0, 0];
+  let n = 0;
+  const lin = (i: number, k: number) => toLinear(img.data[i * 4 + k] / 255);
+  for (let i = 0; i < inside.length; i++) if (inside[i]) { n++; for (let k = 0; k < 3; k++) mean[k] += lin(i, k); }
+  if (!n) return 0;
+  const each: number[] = [];
+  let sum = 0;
+  for (let i = 0; i < inside.length; i++) if (inside[i]) {
+    const lab = toLab([0, 1, 2].map((k) => clamp01(toScreen((lin(i, k) / Math.max(1e-4, mean[k] / n)) * 0.18))) as Rgb), d = Math.hypot(lab[1], lab[2]);
+    each.push(d); sum += d * d;
+  }
+  const rms = Math.sqrt(sum / n);
+  return r3(usual ? Math.min(rms, 1.2 * each.sort((a, b) => a - b)[Math.floor(n / 2)]) : rms);
+}
+
 /** A surface's color texture measured: its look and its mean in linear light. */
 function measureColor(dir: string, texture: string): TextureMeasure | undefined {
   const color = readCached(dir, texture);
@@ -251,7 +336,8 @@ function measureColor(dir: string, texture: string): TextureMeasure | undefined 
     for (let i = 0; i < L.length; i++) L[i] = lightness(toLinear(img.data[i * 4] / 255), toLinear(img.data[i * 4 + 1] / 255), toLinear(img.data[i * 4 + 2] / 255));
     return L;
   });
-  return { looks, mean: mean.map((v) => v / n) as Rgb };
+  const avg = mean.map((v) => v / n) as Rgb, s = shrink(color, 64), all = new Uint8Array(s.width * s.height).fill(1);
+  return { looks, mean: avg, tint: tintOf(s, all, false) };
 }
 
 /**
@@ -353,6 +439,8 @@ const SplitSide = 192;
 /** The share of the picture, its flattest parts, that regions are found from (**unverified**). */
 const FlatShare = 0.7;
 const LookSide = 512;
+/** A region with less of itself away from its edges than this is small islands: measured on a larger copy (**unverified**). */
+const SmallIslands = 0.25;
 /** The region map's side for masks: the game's mask format keeps every pixel of it (measured 2026-12-22), and rust and scratches are a pixel or two wide. */
 const LabelSide = 1024;
 
@@ -676,17 +764,53 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
     sums[j].rgb[0] += toLinear(big.data[o] / 255); sums[j].rgb[1] += toLinear(big.data[o + 1] / 255); sums[j].rgb[2] += toLinear(big.data[o + 2] / 255);
     sums[j].n++;
   }
+  // What a region's detail is measured on: its lightness and, with the part's own normal map, its X and Y slopes with
+  // their blur (its larger shapes). At `side`, or finer for a region of small islands, whose edges would be all of it.
+  const normalMap = req.normal ? await readPicture(bridge, req.normal) : undefined;
+  interface Detail { img: Rgba; w: number; h: number; L: Float32Array; label: Int32Array; slopes?: { x: Float32Array; y: Float32Array; xb: Float32Array; yb: Float32Array } }
+  const detailAt = (img: Rgba, L: Float32Array, label: Int32Array, side: number): Detail => {
+    const w = img.width, h = img.height;
+    if (!normalMap) return { img, w, h, L, label };
+    const nm = shrink(normalMap, side), x = new Float32Array(w * h), y = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) {
+      const o = (Math.min(nm.height - 1, Math.floor(((Math.floor(i / w) + 0.5) * nm.height) / h)) * nm.width + Math.min(nm.width - 1, Math.floor((((i % w) + 0.5) * nm.width) / w))) * 4;
+      x[i] = nm.data[o] / 127.5 - 1; y[i] = nm.data[o + 1] / 127.5 - 1;
+    }
+    return { img, w, h, L, label, slopes: { x, y, xb: blur(x, w, h, 8, false), yb: blur(y, w, h, 8, false) } };
+  };
+  const coarse = detailAt(big, L, label, LookSide);
+  let finer: Detail | undefined;
+  const fineDetail = (): Detail => {
+    if (finer) return finer;
+    const img = shrink(full, LabelSide), w = img.width, h = img.height, fl = new Float32Array(w * h), lab = new Int32Array(w * h).fill(-1);
+    for (let i = 0; i < w * h; i++) {
+      const x = i % w, y = Math.floor(i / w), o = i * 4;
+      fl[i] = lightness(toLinear(img.data[o] / 255), toLinear(img.data[o + 1] / 255), toLinear(img.data[o + 2] / 255));
+      if (isUsed(img, x, y)) lab[i] = label[Math.min(bh - 1, Math.floor((y * bh) / h)) * bw + Math.min(bw - 1, Math.floor((x * bw) / w))];
+    }
+    return (finer = detailAt(img, fl, lab, LabelSide));
+  };
+  /** The region's pixels whose 9×9 neighbourhood is all the region, so its edges do not count as detail. */
+  const insideOf = (d: Detail, j: number): { inside: Uint8Array; count: number } => {
+    const core = blur(Float32Array.from(d.label, (l) => (l === j ? 1 : 0)), d.w, d.h, 4, false), inside = new Uint8Array(core.length);
+    let count = 0;
+    for (let i = 0; i < core.length; i++) if (core[i] > 0.999) { inside[i] = 1; count++; }
+    return { inside, count };
+  };
   const regions = split.centers.map((_, j) => {
-    // Inside: the region's pixels whose 9×9 neighbourhood is all the region, so its edges do not count as detail.
-    const mine = new Float32Array(bn);
-    for (let i = 0; i < bn; i++) mine[i] = label[i] === j ? 1 : 0;
-    const core = blur(mine, bw, bh, 4, false);
-    let inside = new Uint8Array(bn), count = 0;
-    for (let i = 0; i < bn; i++) if (core[i] > 0.999) { inside[i] = 1; count++; }
-    if (count < 200) { inside = new Uint8Array(bn); for (let i = 0; i < bn; i++) inside[i] = label[i] === j ? 1 : 0; }
+    let d = coarse, { inside, count } = insideOf(coarse, j);
+    // Of the larger picture's own pixels only: a picture this size already has no more to show.
+    if (count < sums[j].Ls.length * SmallIslands && Math.max(full.width, full.height) > LookSide) {
+      const f = insideOf(fineDetail(), j);
+      if (f.count > count) { d = finer!; ({ inside, count } = f); }
+    }
+    if (count < 200) inside = Uint8Array.from(d.label, (l) => (l === j ? 1 : 0));
     const s = sums[j];
     const rgb = (s.n ? s.rgb.map((v) => clamp01(toScreen(v / s.n))) : [0.5, 0.5, 0.5]) as Rgb;
-    return { j, share: s.Ls.length / Math.max(1, sums.reduce((n, q) => n + q.Ls.length, 0)), rgb, look: lookOf(L, bw, bh, inside, false), inside };
+    const n = d.slopes, bumps = n && regionBumps(n.x, n.y, n.xb, n.yb, inside);
+    // For the pictures: the same at the smaller size.
+    const shown = d === coarse ? inside : Uint8Array.from(label, (l) => (l === j ? 1 : 0));
+    return { j, bumps, share: s.Ls.length / Math.max(1, sums.reduce((n, q) => n + q.Ls.length, 0)), rgb, look: lookOf(d.L, d.w, d.h, inside, false, true), tint: tintOf(d.img, inside, true), inside: shown };
   });
   regions.sort((a, b) => b.share - a.share);
 
@@ -713,6 +837,8 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
 
   // Their textures and measures (once; kept in the cache).
   const looks = readLooks(dir);
+  // So a color looked up later on a surface (colorOrNew) is judged as it is here, whoever calls the core.
+  for (const [texture, m] of Object.entries(looks.textures)) if (m) setSurfaceMean(texture, m.mean);
   const todo = templates.filter((t) => !(t.textures.color!.toLowerCase() in looks.textures) || (bumpsOf(t) && !(bumpsOf(t)! in looks.bumps)));
   if (todo.length) {
     progress(`Reading ${todo.length} surfaces' textures (once)`);
@@ -739,8 +865,9 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
     const color = looks.textures[t.textures.color!.toLowerCase()] ?? undefined;
     const bumps = bumpsOf(t) ? looks.bumps[bumpsOf(t)!] : undefined;
     // A flat color texture: the detail is all in the bumps, so their look stands for the surface's.
-    const inBumps = !!color && !!bumps && color.looks[0].strength < 0.01;
-    const m = color ? { mean: color.mean, looks: inBumps ? bumps.looks : color.looks, inBumps } : undefined;
+    // Not with the part's own normal map: then the bumps are matched as bumps.
+    const inBumps = !normalMap && !!color && !!bumps && color.looks[0].strength < 0.01;
+    const m = color ? { mean: color.mean, tint: color.tint, looks: inBumps ? bumps.looks : color.looks, inBumps } : undefined;
     const relief = reliefOf(t, bumps);
     const colors = t.colors.map((c) => {
       const shown = shownPreset(c.name, c.rgb, m?.mean);
@@ -748,13 +875,13 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
     });
     const rough = req.roughness !== undefined ? shineValues(dir, t, "rough", dataCache) : [];
     const metal = req.metal !== undefined ? shineValues(dir, t, "metal", dataCache) : [];
-    return { t, m, relief, colors, rough, metal };
+    return { t, m, relief, bumps, colors, rough, metal };
   });
 
   const result: MatchRegion[] = regions.map((r, index) => {
     const target = toLab(r.rgb);
     const pool = pools[index] ?? inCommon;
-    const scored = surfaces.filter(({ t }) => pool.has(t)).map(({ t, m, relief, colors, rough, metal }) => {
+    const scored = surfaces.filter(({ t }) => pool.has(t)).map(({ t, m, relief: ownRelief, bumps, colors, rough, metal }) => {
       let best = colors[0], bd = Infinity;
       for (const c of colors) {
         const d = Math.hypot(c.lab[0] - target[0], c.lab[1] - target[1], c.lab[2] - target[2]);
@@ -766,13 +893,25 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
       const nearest = <T extends { value: number }>(list: T[], v?: number) => (v === undefined || !list.length ? undefined : list.reduce((a, b) => (Math.abs(b.value - v) < Math.abs(a.value - v) ? b : a)));
       const ro = nearest(rough, req.roughness), me = nearest(metal, req.metal);
       // Scaled so 1 is "clearly off" in each: color 0.1 in OKLab, look 1, shine 0.4. A new color costs a little, as it is a change.
-      const newColor = bd > CloseColor;
-      const colorTerm = newColor ? 0.3 + Math.min(bd, 0.3) / 0.3 : bd / 0.1;
+      // How close a new color comes: exact, unless the surface is too dark for it; then the nearer of that and the preset.
+      const made = bd > SameColor ? presetFor(r.rgb, m?.mean) : undefined;
+      const madeLab = made && !made.reached ? toLab(presetOnScreen(made.preset, m?.mean)) : undefined;
+      const md = madeLab ? Math.hypot(madeLab[0] - target[0], madeLab[1] - target[1], madeLab[2] - target[2]) : 0;
+      const newColor = !!made && md < bd - SameColor;
+      // A new color costs next to nothing, a little more the farther it is from any the surface comes in (dark grey gold).
+      const colorTerm = newColor ? 0.05 + 0.5 * Math.min(0.3, bd) + Math.min(1.1, md / 0.1) : Math.min(1.3, bd / 0.1);
+      // The bumps preset that adds what the part calls for, and what is still too much (or too little) of it.
+      const bu = r.bumps && bumps ? closestBumps(t, bumps, r.bumps.add) : undefined;
+      const extra = bu && r.bumps ? extraBumps(bu.tilt, r.bumps.add) : 0;
+      const bumpTerm = r.bumps ? 1.5 * extra + 0.3 * clamp01((slopeOf(r.bumps.add) - slopeOf(bu?.tilt ?? 0)) / 0.1) : 0;
+      const own = normalStrength(t, ""), relief = bu && own ? r3((ownRelief * Math.abs(bu.value)) / Math.abs(own)) : ownRelief;
       const shineTerm = (ro ? Math.abs(ro.value - req.roughness!) / 0.4 : 0) + (me ? Math.abs(me.value - req.metal!) / 0.4 : 0);
       // A look read from bumps is a guess at how they shade (scale unverified), so it counts half, and no more than "clearly off".
       const reliefTerm = 0.6 * clamp01((relief - ReliefSeen) / (ReliefFull - ReliefSeen));
-      const score = r3(colorTerm + (m?.inBumps ? 0.4 * Math.min(1, ld) : 0.8 * ld) + reliefTerm + shineTerm);
-      return { t, m, relief, best, bd, look, ld, ro, me, newColor, score };
+      // Colors of its own the region lacks (rust, heat tints) stay under a new color.
+      const tintExtra = m ? Math.max(0, m.tint - r.tint - 0.002) / TintFull : 0;
+      const score = r3(colorTerm + (m?.inBumps ? 0.4 * Math.min(1, ld) : 0.8 * ld) + reliefTerm + bumpTerm + Math.min(1.5, tintExtra) + shineTerm);
+      return { t, m, relief, best, bd, look, ld, ro, me, bu, extra, tintExtra, newColor, score };
     });
     scored.sort((a, b) => a.score - b.score);
     // One per surface group first, so the list is not five versions of one leather; then the rest.
@@ -789,10 +928,12 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
     const candidates = picked.map((s): MatchCandidate => {
       const reach = s.newColor ? presetFor(r.rgb, s.m?.mean ?? [0.5, 0.5, 0.5]) : undefined;
       const why = [
-        s.newColor ? `no color close (nearest ${r3(s.bd)}); a new one would be added` : s.bd < 0.02 ? "color the same to the eye" : `color close (${r3(s.bd)})`,
+        s.newColor ? `no color the same (nearest ${r3(s.bd)}); a new one would be added` : s.bd < 0.02 ? "color the same to the eye" : `color close (${r3(s.bd)})`,
         !s.m ? "look unknown" : s.ld < 0.3 ? "look alike" : s.ld < 0.7 ? "look somewhat alike" : "look differs",
         s.m?.inBumps ? "its detail is in its bumps" : "",
         s.relief > ReliefSeen ? "it has raised shapes of its own" : "",
+        s.tintExtra > 0.3 ? "it has other colors of its own" : "",
+        s.extra > 0 ? "bumpier than the part" : s.bu ? (s.bu.value ? `bumps at ${r3(s.bu.value)}` : "its bumps turned off") : "",
         s.ro ? `roughness ${s.ro.value} (${s.ro.name})` : "",
         s.me ? `metal ${s.me.value} (${s.me.name})` : "",
         reach && !reach.reached ? "too dark to reach the color in full" : "",
@@ -803,10 +944,11 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
         newColor: s.newColor,
         ...(reach ? { newColorReached: reach.reached } : {}),
         ...(s.ro ? { roughness: s.ro } : {}), ...(s.me ? { metal: s.me } : {}),
+        ...(s.bu?.name ? { bumps: { name: s.bu.name, value: s.bu.value } } : {}),
         look: s.look, lookDistance: s.ld, relief: s.relief, score: s.score, why,
       };
     });
-    return { index, share: r3(r.share), color: { hex: swatchHex(r.rgb), plain: plainColorName(r.rgb), rgb: r.rgb.map(r3) as Rgb }, look: r.look, candidates };
+    return { index, share: r3(r.share), color: { hex: swatchHex(r.rgb), plain: plainColorName(r.rgb), rgb: r.rgb.map(r3) as Rgb }, look: r.look, ...(r.bumps ? { bumps: r.bumps } : {}), candidates };
   });
 
   const out: MatchResult = { picture: { file: req.file, width: full.width, height: full.height }, regions: result, surfaces: templates.length, notes };

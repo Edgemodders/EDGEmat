@@ -9,18 +9,19 @@ import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { PNG } from "pngjs";
-import { bakeColor, loadSurfaceTextures } from "./bake";
+import { bakeColor, bakeNormal, loadSurfaceTextures } from "./bake";
 import type { BridgeClient } from "./bridgeClient";
 import { toLab, type Rgb } from "./colors";
 import { importMaskSet } from "./importImage";
-import type { Library, Progress } from "./library";
+import { findTemplate, type Library, type Progress } from "./library";
 import { composeMaterial } from "./compose";
 import { DefaultMicroblend } from "./edit";
-import { lookDistance, lookOf, matchPicture, ReliefSeen, type DetailLook, type MatchRegion, type MatchRequest, type MatchResult } from "./match";
+import { bumpsFor, extraBumps, lookDistance, lookOf, matchPicture, ReliefSeen, type DetailLook, type MatchRegion, type MatchRequest, type MatchResult } from "./match";
 import { loadMicroblends, readMicroblend } from "./microblend";
 import { imageAsPng } from "./material";
-import { colorOrNew } from "./newColor";
-import { openSetup } from "./openSetup";
+import { colorOrNew, SameColor } from "./newColor";
+import { MaskSize } from "./masks";
+import { openSetup, withSetup } from "./openSetup";
 import { layeredFileName, layerPart, partFolder, useSurface, type LayerPartResult, type PartLayer } from "./parts";
 import { onDisk } from "./project";
 
@@ -81,12 +82,18 @@ export interface BuildResult extends LayerPartResult {
   match: MatchResult;
   mask: string;
   layerList: BuiltLayer[];
-  /** How far the bake is from the picture, as mean OKLab distance (under 0.02 looks the same, over 0.1 clearly differs): overall and per region. */
-  difference?: { overall: number; regions: { region: number; distance: number }[] };
+  /**
+   * How far the bake is from the picture, as mean OKLab distance (under 0.02 looks the same, over 0.1 clearly differs):
+   * overall and per region. `color`: how far apart the two mean colors are, the grain aside. With `normal`, `bumps`: the
+   * tilt the surface adds, and the tilt the part calls for (degrees; 0 on a flat part).
+   */
+  difference?: { overall: number; regions: RegionDifference[] };
   /** The bake (View in 3D's color map) and a picture of the original beside it, in the cache. */
   bake?: string;
   compare?: string;
 }
+
+export interface RegionDifference { region: number; distance: number; color: number; bumps?: { added: number; wanted: number } }
 
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 
@@ -172,17 +179,19 @@ export async function buildFromPicture(bridge: BridgeClient, lib: Library, dir: 
   const surfaceOf = (region: number) => chosen.get(region)?.surface ?? match.regions[region - 1].candidates[0].surface;
   const tried: string[] = [];
   let last = best;
-  const far = best.difference.regions.filter((r) => r.distance > FarRegion && !fixed.has(r.region)).sort((a, b) => b.distance - a.distance);
+  // Bumps the part lacks count as color does: clearly bumpier is as far as a color clearly off.
+  const offOf = (d: RegionDifference) => d.distance + (d.bumps ? 0.1 * extraBumps(d.bumps.added, d.bumps.wanted) : 0);
+  const far = best.difference.regions.filter((r) => offOf(r) > FarRegion && !fixed.has(r.region)).sort((a, b) => offOf(b) - offOf(a));
   for (const { region } of far) {
     const r = match.regions[region - 1];
-    let bestDistance = best.difference!.regions[region - 1].distance;
-    // The bake compared is color only, so it cannot tell that a candidate brings raised shapes: none that has more than the first's.
+    let bestDistance = offOf(best.difference!.regions[region - 1]);
+    // Without the part's normal map the comparison is color only, so it cannot tell that a candidate brings raised shapes: none that has more than the first's.
     const reliefNow = r.candidates.find((c) => c.surface === surfaceOf(region))?.relief ?? 0;
     for (const alt of r.candidates.filter((c) => c.surface !== surfaceOf(region) && c.relief <= Math.max(ReliefSeen, reliefNow)).slice(0, tries - 1)) {
       progress(`Region ${region}: trying ${alt.title}`);
       const attempt = await buildOnce(bridge, lib, dir, archive, { ...req, choices: [...[...chosen.values()].filter((c) => c.region !== region), { region, surface: alt.surface }] }, folder, () => undefined, match, map);
       last = attempt;
-      const d = attempt.difference?.regions[region - 1]?.distance;
+      const at = attempt.difference?.regions[region - 1], d = at && r3(offOf(at));
       tried.push(`region ${region}: ${alt.title} ${d ?? "?"}`);
       if (d !== undefined && d < bestDistance) {
         bestDistance = d;
@@ -209,6 +218,11 @@ async function buildOnce(bridge: BridgeClient, lib: Library, dir: string, archiv
   // Each region's surface: the caller's choice, else the best candidate.
   progress("Choosing a surface per region");
   const layers: (PartLayer & { region: number; share: number; newColor?: boolean })[] = [];
+  // A surface of the caller's that the match did not list: its bumps to the part's too.
+  const ownBumps = (r: MatchRegion, surface: string) => {
+    const t = r.bumps && findTemplate(lib, surface);
+    return t && bumpsFor(dir, t, r.bumps!);
+  };
   for (const r of regions) {
     const pick = req.choices?.find((c) => c.region === r.index + 1);
     const best = r.candidates[0];
@@ -217,10 +231,10 @@ async function buildOnce(bridge: BridgeClient, lib: Library, dir: string, archiv
     // The color: the caller's; else the match's preset for that surface when one is close; else the region's own color.
     const preset = fromMatch && !fromMatch.newColor ? fromMatch.color.name : undefined;
     const color = pick?.color ?? preset ?? r.color.hex;
-    const shine = { roughness: pick?.roughness ?? fromMatch?.roughness?.name, metal: pick?.metal ?? fromMatch?.metal?.name, bumps: pick?.bumps, tile: req.tile };
+    const shine = { roughness: pick?.roughness ?? fromMatch?.roughness?.name, metal: pick?.metal ?? fromMatch?.metal?.name, bumps: pick?.bumps ?? fromMatch?.bumps?.name ?? ownBumps(r, surface), tile: req.tile };
     if (color !== preset && req.newColors !== false) {
       // A color in words or hex: the surface's own when one is close, else made on a copy (New colors).
-      const c = await colorOrNew(bridge, lib, dir, archive, surface, color);
+      const c = await colorOrNew(bridge, lib, dir, archive, surface, color, SameColor);
       notes.push(...c.notes.map((n) => `Region ${r.index + 1}: ${n}`));
       layers.push({ region: r.index + 1, share: r.share, surface: c.surface, color: c.color, ...(c.added ? { newColor: true } : {}), ...shine });
     } else {
@@ -331,17 +345,36 @@ async function microblendsFor(bridge: BridgeClient, lib: Library, dir: string, m
   return out;
 }
 
+const toLinear = (v: number) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+const toScreen = (v: number) => (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055);
+
+/** A white mask in the cache, for baking a one-surface setup. */
+function allOver(dir: string): string {
+  const file = path.join(dir, "match", "all-over.png");
+  if (!fs.existsSync(file)) {
+    const png = new PNG({ width: MaskSize, height: MaskSize });
+    png.data.fill(255);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, PNG.sync.write(png));
+  }
+  return file;
+}
+
 /** The bake against the picture: View in 3D's color map in the mesh's UV space, as the picture is. Fills result.difference, bake and compare. */
 async function compare(bridge: BridgeClient, lib: Library, dir: string, archive: string, req: BuildRequest, result: BuildResult, map: { width: number; height: number; labels: Int16Array }, regionCount: number, surfaces: string[]): Promise<void> {
   try {
     await loadSurfaceTextures(bridge, lib, dir, surfaces);
-    const opened = await openSetup(bridge, lib, dir, { file: onDisk(archive, result.setup) }, result.mask || undefined);
+    let opened = await openSetup(bridge, lib, dir, { file: onDisk(archive, result.setup) }, result.mask || undefined);
+    // One surface on the part has no mask set: it covers everything.
+    if (!result.mask) opened = withSetup({ ...opened, masks: { source: { file: allOver(dir) }, name: "all over", count: 1, files: [allOver(dir)] } }, opened.setup, lib, dir);
     const bakedFile = bakeColor(opened, lib, dir);
     if (bakedFile) {
       const baked = PNG.sync.read(fs.readFileSync(bakedFile));
       const w = map.width, h = map.height;
       const pic = await scaled(bridge, req.file, w, h);
-      const sums = Array.from({ length: regionCount }, () => ({ d: 0, n: 0 }));
+      const sums = Array.from({ length: regionCount }, () => ({ d: 0, n: 0, p: [0, 0, 0], b: [0, 0, 0], s: 0 }));
+      const bumpsFile = req.normal ? bakeNormal(opened, lib, dir) : undefined;
+      const bumps = bumpsFile ? PNG.sync.read(fs.readFileSync(bumpsFile)) : undefined;
       let all = 0, count = 0;
       const side = new PNG({ width: w * 2 + 8, height: h });
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -361,9 +394,18 @@ async function compare(bridge: BridgeClient, lib: Library, dir: string, archive:
         const pl = toLab(p), bl = toLab(b);
         const d = Math.hypot(pl[0] - bl[0], pl[1] - bl[1], pl[2] - bl[2]);
         sums[j].d += d; sums[j].n++;
+        for (let k = 0; k < 3; k++) { sums[j].p[k] += toLinear(p[k]); sums[j].b[k] += toLinear(b[k]); }
+        if (bumps) sums[j].s += (bumps.data[bo] / 127.5 - 1) ** 2 + (bumps.data[bo + 1] / 127.5 - 1) ** 2;
         all += d; count++;
       }
-      result.difference = { overall: r3(count ? all / count : 0), regions: sums.map((s, i) => ({ region: i + 1, distance: r3(s.n ? s.d / s.n : 0) })) };
+      result.difference = { overall: r3(count ? all / count : 0), regions: sums.map((s, i): RegionDifference => {
+        const mean = (v: number[]) => toLab(v.map((x) => toScreen(x / Math.max(1, s.n))) as Rgb), p = mean(s.p), b = mean(s.b);
+        const wanted = result.match.regions[i]?.bumps?.add;
+        return {
+          region: i + 1, distance: r3(s.n ? s.d / s.n : 0), color: r3(Math.hypot(p[0] - b[0], p[1] - b[1], p[2] - b[2])),
+          ...(wanted !== undefined ? { bumps: { added: Math.round((Math.asin(Math.min(1, Math.sqrt(s.s / Math.max(1, s.n)))) * 18000) / Math.PI) / 100, wanted } } : {}),
+        };
+      }) };
       const out = path.join(dir, "match");
       fs.mkdirSync(out, { recursive: true });
       const id = crypto.createHash("sha1").update(`${req.file}:${result.setup}:${Date.now()}`).digest("hex").slice(0, 12);
