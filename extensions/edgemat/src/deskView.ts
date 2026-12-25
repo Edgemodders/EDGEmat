@@ -38,6 +38,8 @@ export class DeskView extends FindView {
   put(kind: DeskEntry["kind"], p: string, appearance?: string): { node?: Node; entry: DeskEntry; created: boolean } {
     const { entry, created } = this.desk!.open(kind, p);
     this.opened.set(entry.id, { open: ++this.serial, appearance });
+    const id = entry.id.toLowerCase();
+    this.folding.forget((k) => k.startsWith(`meshfile:${id}:`) || k.startsWith(`mesh:${id}:`));
     this.load();
     return { node: this.nodeOf(entry.id), entry, created };
   }

@@ -324,9 +324,9 @@ export class FindView implements vscode.TreeDataProvider<Node> {
   }
 
   getTreeItem(node: Node): vscode.TreeItem {
-    const item = this.lineOf(node);
-    // A line just put on the Desk opens as asked (`open`); any other keeps what the modder did with it.
-    return "open" in node && node.open ? item : this.folding.apply(node, item);
+    // What the modder last did with a line wins, also over a line put on the Desk open (`open`): DeskView.put
+    // forgets the entry's lines, so they open as asked and keep what is done with them after that.
+    return this.folding.apply(node, this.lineOf(node));
   }
 
   private lineOf(node: Node): vscode.TreeItem {

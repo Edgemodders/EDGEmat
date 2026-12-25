@@ -1,4 +1,5 @@
-// Copied from REDcode (MIT), extensions/redcode/src/bridgeClient.ts at commit 9f54c80, unchanged below this header.
+// Copied from REDcode (MIT), extensions/redcode/src/bridgeClient.ts at commit 9f54c80, unchanged below this header
+// but for `modkit`: exports and imports run one after another (2026-12-24).
 // EDGEmat keeps a copy until the EDGE tools share it as a package (design, "Open questions").
 
 // A client for REDbridge that depends on Node only, so it can be used from tools and tests
@@ -36,6 +37,8 @@ export class BridgeClient extends EventEmitter<BridgeEvents> {
   private process: ChildProcess | undefined;
   private connection: MessageConnection | undefined;
   private stopping = false;
+  /** The last export or import asked for: the next waits for it. */
+  private lastModkit: Promise<unknown> = Promise.resolve();
 
   constructor(readonly options: BridgeOptions) {
     super();
@@ -55,6 +58,7 @@ export class BridgeClient extends EventEmitter<BridgeEvents> {
       env.DOTNET_ROOT = this.options.dotnetRoot;
     }
     this.stopping = false;
+    this.lastModkit = Promise.resolve();
     const child = spawn(this.options.exe, args, { env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
     this.process = child;
 
@@ -106,6 +110,16 @@ export class BridgeClient extends EventEmitter<BridgeEvents> {
       return Promise.reject(new Error("The bridge is not running."));
     }
     return this.connection.sendRequest<T>(method, params ?? {});
+  }
+
+  /**
+   * An export or import, once the one before it is done: several at once on a bridge can come back with
+   * nothing written and no error (REDbridge 0.25.0, seen with three exports of one mask set).
+   */
+  private modkit(method: string, params: Record<string, unknown>): Promise<ModkitResult> {
+    const run = this.lastModkit.then(() => this.call<ModkitResult>(method, params));
+    this.lastModkit = run.catch(() => undefined);
+    return run;
   }
 
   // ---- the bridge's methods, one wrapper each ---------------------------------------------
@@ -187,12 +201,12 @@ export class BridgeClient extends EventEmitter<BridgeEvents> {
 
   /** Exports a file under archiveDir into rawDir at the same relative path, through WolvenKit's exporter. Bridge 0.7.0. */
   exportFile(file: string, archiveDir: string, rawDir: string, options?: ExportOptions): Promise<ModkitResult> {
-    return this.call("project.export", { file, archiveDir, rawDir, options: options ?? null });
+    return this.modkit("project.export", { file, archiveDir, rawDir, options: options ?? null });
   }
 
   /** Imports a raw file under rawDir back into archiveDir, through WolvenKit's importer. keep: an existing file keeps its settings. Bridge 0.7.0. */
   importFile(file: string, rawDir: string, archiveDir: string, keep = true): Promise<ModkitResult> {
-    return this.call("project.import", { file, rawDir, archiveDir, keep });
+    return this.modkit("project.import", { file, rawDir, archiveDir, keep });
   }
 
   /** The sound event names WolvenKit knows, with their Wwise hashes, which name the groups in an .opusinfo. Bridge 0.7.2. */

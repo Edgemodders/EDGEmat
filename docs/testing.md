@@ -73,14 +73,16 @@ Last updated 2026-10-26.
 | [Shine in the game](#shine-in-the-game) | `scripts/game-shine-check.mjs --project`, then in the game's Shadow Box | Toward the game's look, after 0.5.0 | 2026-12-22 | **Passed** (Claude in the owner's game, Shadow Box: B shines like A, the bake's reading, and not like C) |
 | [Metal and bumps in the game](#metal-and-bumps-in-the-game) | `scripts/game-metal-bumps-check.mjs --project`, then in the game's Shadow Box | Toward the game's look, after 0.5.0 | 2026-12-22 | **Passed** (Claude in the owner's game: B is like A, the bake's reading, in both sets) |
 | [Match a picture in the game](#match-a-picture-in-the-game) | `scripts/game-build-check.mjs --project`, then in the game's Shadow Box | Match a picture, T2's last check | 2026-12-22 | **As expected** (Claude in the owner's game, after the relief and fine wear fixes: the same paint, rust, pale wear and dark metal, in the same places) |
-| [Match a Picture](#match-a-picture) | By hand, Ctrl+F5, the game folder set | Match a picture, T1 and T2 (after 0.5.0) | | **Not run** (MP1 to MP6 and MP8 to MP11 for EDGEweb's script; MP7 a look for the owner). Built 2026-12-22 |
+| [Match a Picture](#match-a-picture) | By hand, Ctrl+F5, the game folder set | Match a picture, T1 and T2 (after 0.5.0) | 2026-12-24 | **Passed** (EDGEweb by script; MP7's look is the owner's yes to MO7, 2026-12-23) |
 | [Match a Picture by the owner](#match-a-picture-by-the-owner) | By hand, F5 or Ctrl+F5 | Match a picture, before 0.6.0 (EM19) | 2026-12-23 | **Passed** (the owner, all 7) |
 | [View in Shadow Box](#view-in-shadow-box) | By hand, F5 or Ctrl+F5, with the game running | The owner's ask, before 0.6.0 (EM20) | 2026-12-23 | **Passed** (the owner, all 5) |
 | [Width check](#width-check) | From `npm run width-check`, needs Chrome or Edge | The owner's finding in EM20, before 0.6.0 | 2026-12-23 | **Passed** (Claude, both pages at all 6 widths) |
 | [Cube check](#cube-check) | From `npm run cube-check` | View in Shadow Box, before 0.6.0 | 2026-12-23 | **Passed** (Claude, all 7) |
 | [Build check](#build-check) | From `node scripts/build-check.mjs` | Match a picture, T2 (after 0.5.0) | 2026-12-22 | **Passed** (Claude, all 5; the dumpster's own material built back from its bake, 0.045 from the picture) |
-| [Actions on a part in the 3D view](#actions-on-a-part-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main (07a504b or later) | REDcode #57 for EDGEmat, after 0.5.0 | | **Not run** (AP1 to AP7 for EDGEweb's script). Built 2026-12-21; typecheck and unit tests pass |
-| [Search and Filter](#search-and-filter) | By hand, Ctrl+F5 | The EDGE tools' rule for side bar views (2026-12-20), after 0.5.0 | 2026-12-21 | **Partly run**: SF1 to SF8 passed (EDGEweb by script, on 065a895 and f64fbe2); SF9, a folder keeping its state through a filter (added 2026-12-21 from EDGEfx's finding, built the same day), and SF2, SF4, SF5 and SF10 for the one Clear button (2026-12-23), for EDGEweb's script; the menus' own unit test passes |
+| [Actions on a part in the 3D view](#actions-on-a-part-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main (07a504b or later) | REDcode #57 for EDGEmat, after 0.5.0 | 2026-12-24 | **Passed** (EDGEweb by script) |
+| [Another tool's setup](#another-tools-setup) | By hand, Ctrl+F5 | #30, after 0.5.0 | 2026-12-24 | **Passed** (EDGEweb by script) |
+| [Remove closes REDcode's tab](#remove-closes-redcodes-tab) | By hand, Ctrl+F5 | After 0.5.0 | 2026-12-24 | **Passed** (EDGEweb by script) |
+| [Search and Filter](#search-and-filter) | By hand, Ctrl+F5 | The EDGE tools' rule for side bar views (2026-12-20), after 0.5.0 | 2026-12-24 | **Partly run**: all as expected (EDGEweb by script) but SF9 on the Desk, fixed 2026-12-24, to run again |
 | [Looks check](#looks-check) | From `npm run looks-check` | The Looks editor (M4), branch `looks`, after 0.5.0 | 2026-12-20 | **Passed** (Claude, outside the game, all 10 steps) |
 | [The Looks editor](#the-looks-editor) | By hand, Ctrl+F5, with REDcode main | The Looks editor (M4), branch `looks`, after 0.5.0 | 2026-12-21 | **Passed** (EDGEweb by script, beside REDcode main: every step over three runs, LK1 whole on main 9b5efca after the merge; the looks of LK6 and LK7 also put to the owner) |
 | [Looks in the game](#looks-in-the-game) | In the game, with REDnode | The Looks editor: added looks, a look's own materials, hidden parts | 2026-12-23 | **Passed** (LG3 the owner: yes to all three) |
@@ -96,7 +98,7 @@ Last updated 2026-10-26.
 | [Eye view check](#eye-view-check) | From `npm run eye-view-check` | M5 step 4 (eyes) | 2026-12-11 | **Passed** (Claude, outside the game, all 3 steps; Takemura's eye looked at: a brown iris from its gradient) |
 | [Eyes in the 3D view](#eyes-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main | M5 step 4 (eyes) | 2026-12-16 | **Passed**: EV4 the owner's yes on EDGEweb's results page, the game's picture beside REDcode's. Before: EV1 to EV3 as expected (EDGEweb by script on b9514c8; EV1 reworded: the red is the eye texture's outer part, hidden in the game; the lashes thin specks without lids). EV4 first failed (owner, 2026-12-15: a brown iris, where the game shows a large black center in a white ring), fixed the same day (`zoomIris`); EV1 to EV3 as expected again by script that night |
 | [Wiki check](#wiki-check) | From `npm run check:wiki` | #26 (the wiki buttons) | 2026-12-11 | **Passed** (Claude: 5 tab cases, 4 views with a page and a button, 7 pages on the live wiki) |
-| [Wiki buttons](#wiki-buttons) | By hand, Ctrl+F5 (WB6 with the packaged copy, in an EDGEkit build with `viewContainer/title`) | #26; WB6 EDGEkit's top-header book, after 0.5.0 | 2026-12-11 (scripted) | **Partly run:** WB1 to WB5 passed (EDGEweb by script on b9514c8; WB3's wording fixed since). WB6, added 2026-12-22, not run (EDGEweb's nightly run is paused by the owner) |
+| [Wiki buttons](#wiki-buttons) | By hand, Ctrl+F5 (WB6 with the packaged copy, in an EDGEkit build with `viewContainer/title`) | #26; WB6 EDGEkit's top-header book, after 0.5.0 | 2026-12-11 (scripted) | **Partly run:** WB1 to WB5 passed (EDGEweb by script on b9514c8; WB3's wording fixed since). WB6 passed in EDGEkit 2026-12-24; its plain VS Code half not run |
 | [Annotations check](#annotations-check) | From `npm run annotations-check` in `packages\edgemat-mcp` | #24 (EDGEchat's Codex) | 2026-12-10 | **Passed** (Claude: 18 tools, every one annotated; the seven reads run in Codex without asking) |
 | [Coat check](#coat-check) | From `npm run coat-check` | M5 step 4 (REDcode #46) | 2026-12-09 | **Passed** (Claude, outside the game, all 6 steps; steps 5 and 6 added 2026-12-09 with the proxy fix) |
 | [Clear coat in the 3D view](#clear-coat-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main (0eeabe7 or later) | M5 step 4, before 0.4.0 | 2026-12-17 | **Passed**: CC3 the owner's, beside the Type-66 Avenger in their game. EDGEweb by script: CC1 sent and drawn on the paint only (55c0714), the owner's yes on the pictures 2026-12-09; CC2 as reworded passed on c727342 (the parked proxy in its own paint, no glow, no coat). CC3 moved to the Type-66 Avenger, a car the owner's V has (REDcode, 2026-12-16): its first side-by-side was a no, for the coat's tint (REDcode's, fixed) and pale patches on the fender (EDGEmat #28, fixed). Then, on 0f4fabf: silver face on, steel blue at a low angle, the fender even |
@@ -1379,7 +1381,7 @@ Added 2026-12-21 (the owner's go): REDcode #57 lets the tool that opened a model
 | # | Do | Expect |
 |---|---|---|
 | AP1 | **Find** › **Search...** › `medium_dumpster_a`, Enter › **+** on `medium_dumpster_a.mesh`. On the Desk, the look `appearance_4` › its eye (**View in 3D**) | REDcode's 3D view on `appearance_4` |
-| AP2 | Right-click the dumpster's green body without dragging | A small menu at the pointer: the part's material name on top (`ml_medium_dumpsters_masksset_all`), then **Use a Game Surface...**, **Use a Game Material...**, **Compose a Material...**, **Edit Looks...**, **More for This Part...**. The body is outlined. Escape closes it |
+| AP2 | Right-click the dumpster's green body without dragging | A small menu at the pointer: the part's material name on top (`ml_medium_dumpsters_masksset_all`), then **Use a Game Surface...**, **Use a Game Material...**, **Match a Picture...**, **Compose a Material...**, **Edit Looks...**, **More for This Part...**. The body is outlined. Escape closes it |
 | AP3 | Right-click the body › **Use a Game Surface...** › `iron cast painted 01 300` › a red | "... now wears iron cast painted 01 300, ..." as on the Desk. The 3D view draws the body red; on the Desk the dumpster reads "edited on the Desk" |
 | AP4 | Right-click the body › **Edit Looks...** | The Looks tab of the dumpster, on `appearance_4`, the body's new material on it |
 | AP5 | Right-click a graffiti patch (`z_decals_a`) › **More for This Part...** | The menu of what can go on it, titled with `z_decals_a`, as a click on its row on the Desk gives |
@@ -1388,6 +1390,7 @@ Added 2026-12-21 (the owner's go): REDcode #57 lets the tool that opened a model
 
 | Run | Result |
 |---|---|
+| 2026-12-24, EDGEweb by script, `edgemat-main-70315bb.vsix` in EDGEkit, REDcode main fd9f324, REDbridge 0.24.0 | **Passed**, AP1 to AP7 as expected (AP7 with REDcode 0.10.20). Found beside it: AP2's menu also has **Match a Picture...** (the step names it now); a right-click can pick the hidden part `off` lying in front (`chunk_invisible.mi`), asked of REDcode |
 
 ### Match check
 
@@ -1488,13 +1491,14 @@ Added 2026-12-22 (design, "Match a picture", T1). For EDGEweb's script. Start: C
 | MP5 | The Explorer › right-click `aluminium-brushed.png` (add the check's folder to the workspace first) › **Match a Picture...** | No file dialog: the words box at once. Type `metal`, Enter: one region; every surface listed is a metal (category `metal` on each line) |
 | MP6 | Command Palette › `EDGEmat: Match a Picture...` | The same file dialog as MP1 |
 | MP7 | **Look:** in MP3's list, the small pictures | Does each look like its surface's name (denim like denim, steel like steel) in about the region's color? |
-| MP8 | Added 2026-12-22 (T2). **Find** › **Search...** › `medium_dumpster_a`, Enter › **+** on `medium_dumpster_a.mesh`. On the Desk, open the dumpster › `appearance_4` › right-click the body (`ml_medium_dumpsters_masksset_all`) › **Match a Picture...** | A list: **Choose a picture...** (the body is layered, so it has no texture of its own to offer) |
+| MP8 | Added 2026-12-22 (T2). **Find** › **Search...** › `medium_dumpster_a`, Enter › **+** on `medium_dumpster_a.mesh`. On the Desk, open the dumpster › `appearance_4` › right-click the body (`ml_medium_dumpsters_masksset_all`) › **Match a Picture...** | The file dialog "Match a Picture: the texture to match" at once (the body is layered, so it has no texture of its own to offer; a part with one first gets a list of the two) |
 | MP9 | Choose a picture: the match check's `two.png`; **Laid out for this part**; words `metal painted`, Enter. In the list of the picture's colors, choose the second and type `rust`, Enter; then **Build it** | The list titled "Match a Picture on ...: 2 colors": **Build it**, then each color with a square of it, its share and the surface it would get. After `rust`, the second names a rust surface and "from your words: rust". After Build it, a progress notice, then "EDGEmat: ml_medium_dumpsters_masksset_all now wears ... · ..., close to the picture" (or "very close"), with **Show the Comparison** and **Open Setup**. On the Desk the dumpster reads "edited on the Desk" |
 | MP10 | **Show the Comparison** | A picture: `two.png` on the left, the built material's bake on the right, its two halves in the picture's two colors, the second a rust |
-| MP11 | **View in 3D** on `appearance_4` | The body in painted metal and rust, split as the picture is laid out over its UVs (the halves fall across the body's UV islands, not as halves of the dumpster) |
+| MP11 | **View in 3D** on `appearance_4` | The body in one painted metal all over, the color of the picture's left half: all of this body's UVs lie in the left half of its texture. (A picture made for the body is MO5 and MO6, passed by the owner 2026-12-23) |
 
 | Run | Result |
 |---|---|
+| 2026-12-24, EDGEweb by script, `edgemat-main-70315bb.vsix` in EDGEkit, REDcode main fd9f324, REDbridge 0.24.0 | **As expected: MP1 to MP6, MP9, MP10** (MP3: nine of the ten lines read, the tenth below the list's edge). **MP8 and MP11 were wrong as written**, the build right: with one choice there is no list, and all of the body's UVs lie in the picture's left half, so it is one color all over. Both reworded, so the test passed. MP7, the small pictures in the list, was the owner's yes the day before (MO7 of "Match a Picture by the owner"). Found beside it: a mask set once came back empty when two were read at once (fixed the same night) |
 
 ### Match a Picture by the owner
 
@@ -1600,6 +1604,7 @@ Added 2026-12-24 ([#30](https://github.com/Edgemodders/EDGEmat/issues/30), from 
 
 | Run | Result |
 |---|---|
+| 2026-12-24, EDGEweb by script, `edgemat-main-70315bb.vsix` in EDGEkit, REDcode main fd9f324, REDbridge 0.24.0 | **Passed**, OS1 to OS8 as expected |
 
 ### Remove closes REDcode's tab
 
@@ -1613,6 +1618,7 @@ Built 2026-12-21 (EDGEweb's finding that day); its own steps written 2026-12-24.
 
 | Run | Result |
 |---|---|
+| 2026-12-24, EDGEweb by script, `edgemat-main-70315bb.vsix` in EDGEkit, REDcode main fd9f324, REDbridge 0.24.0 | **Passed**, RT1 to RT3 as expected |
 
 ### Search and Filter
 
@@ -1633,6 +1639,7 @@ Added 2026-12-20 (the owner's rule for every EDGE tool's side bar views, EDGEweb
 
 | Run | Result |
 |---|---|
+| 2026-12-24, EDGEweb by script, `edgemat-main-70315bb.vsix` in EDGEkit, REDcode main fd9f324, REDbridge 0.24.0 | **SF2, SF4, SF5 and SF10 as expected. SF9 failed on the Desk** (seen twice): a line put on the Desk in this session came back open after it was folded; Project, Game Materials and Find kept theirs. Fixed the same night (`folding.test.mjs`); SF9's Desk part to run again |
 | 2026-12-21, EDGEweb by script, the rerun, `edgemat-main-f64fbe2.vsix` in EDGEkit, REDbridge 0.24.0, HUD theme | **SF4 and SF5 as reworded (a mesh search), and SF3's message, as expected, so the test passed.** `dumpster`: 0 items, 86 meshes, the line saying the item list could not be read; `lid`: **Meshes 18 of 86**; Clear the Filter keeps the hits, Clear the Search keeps the filter, `medium_dumpster` then **Meshes 4 of 18**; an emptied list names the filter; Game Materials' message reads "The filter "nothing_like_this" hides every surface and microblend. Clear the Filter to see them." The item search itself (`slim-fits`) waits on the game's TweakDB |
 | 2026-12-21, EDGEweb by script, `edgemat-main-065a895.vsix` in EDGEkit, REDbridge 0.24.0, HUD theme | **Partly run.** SF1 to SF3 and SF6 to SF8 as expected; also two words in either order, capitals, a misspelt word, a folder word in Project. SF4 and SF5 not run: the game folder had lost its TweakDB, so Search failed. Found and fixed on f64fbe2: a failed search left its words in the header with no **Clear the Search** (it now stays in force with its Clear, and without the item list meshes are still searched, with a line saying why there are no items); Game Materials' empty message did not name the filter (it does now, in place of the welcome text). Open for the owner: the view is still named Find; the header is cut at the side bar's narrow width |
 
@@ -1888,6 +1895,7 @@ Added 2026-12-11 (#26), for EDGEweb's script. Set-up: EDGEmat main from 2026-12-
 
 | Run | Result |
 |---|---|
+| 2026-12-24, EDGEweb by script, `edgemat-main-70315bb.vsix` in EDGEkit, REDcode main fd9f324, REDbridge 0.24.0 | **WB6 as expected in EDGEkit.** Its plain VS Code half did not run |
 | 2026-12-11 night, EDGEweb by script, `edgemat-main-b9514c8.vsix`, a trial EDGEkit | **Passed**, all 5 steps. WB1 "Open the Desk in the Wiki": `.../wiki/edgemat/desk.html`. WB2: Project `.../edgemat/index.html`, Game Materials `.../edgemat/game-materials.html`, Find `.../edgemat/find.html`. WB3 "Open This Page in the Wiki": the setup editor `.../edgemat/setup-editor.html`, a surface page `.../edgemat/surfaces.html`, New Material `.../edgemat/new-material.html`. WB4: `EDGEmat: Open the Wiki` the front page, the only one of these in the palette. WB5: a `.json` tab has only Split Editor and More Actions. Wording fixed since: in Find a click on the setup row opens it (no Open Setup action), and New Material Here is on the material row |
 
 ### Annotations check

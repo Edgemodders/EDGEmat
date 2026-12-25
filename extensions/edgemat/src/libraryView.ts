@@ -4,6 +4,12 @@
 import * as vscode from "vscode";
 import { byCategory, searchMicroblends, searchTemplates, thumbnailFile, type Library, type Microblend, type Template } from "./core";
 import { Folding } from "./folding";
+
+/** A moment's date on this PC's clock, as 2026-12-24: the stored one is UTC, a day ahead on an American evening. */
+const localDay = (iso: string) => {
+  const d = new Date(iso), two = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+};
 import { appendPaths } from "./tips";
 
 type Node =
@@ -57,7 +63,7 @@ export class LibraryView implements vscode.TreeDataProvider<Node> {
       if (!t && !m) return `The filter "${this.filter}" hides every surface and microblend. Clear the Filter to see them.`;
       return `"${this.filter}": ${plural(t, "surface")}, ${plural(m, "microblend")}`;
     }
-    return `${plural(lib.counts.templates, "surface")} · ${plural(lib.counts.microblends, "microblend")} · built ${lib.builtAt.slice(0, 10)}`;
+    return `${plural(lib.counts.templates, "surface")} · ${plural(lib.counts.microblends, "microblend")} · built ${localDay(lib.builtAt)}`;
   }
 
   getChildren(node?: Node): Node[] {

@@ -31,6 +31,9 @@ How to keep it (the same way as [REDnode's](https://edgemodders.github.io/REDnod
 - **Narrow tabs.** On a surface's page the colors no longer slide over the preview, and on a setup's tab a layer's settings no longer run past the edge.
 - **Color swatches show a game color as the game draws it.** Before, a surface's swatches (and their plain names, and "closest to" a color) were much darker than the color in the game, often by half: checked in the game on 2026-12-22. The 3D view was right all along. Colors chosen by words or "closest to" now land where you expect in the game.
 - A game surface put on a part is the right size when only some of the mesh's looks wear that part. Before, it could be stretched over the whole part (seven times too large on a dumpster).
+- A line put on the Desk stays folded once you fold it, also after a filter hid it.
+- Opening two setups at once no longer sometimes says "No mask images came back".
+- Game Materials shows the day it was built by your clock.
 - Game Materials' filter finds a path as you type it, such as `car_paint_metallic` or `s1_055`; before, a word with an underscore found nothing.
 
 ## 0.5.0 (2026-12-20)

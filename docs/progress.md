@@ -74,6 +74,7 @@ Last updated 2026-11-03.
 
 | What | Detail |
 |---|---|
+| **2026-12-24: EDGEweb's nightly run** | Every click-through test queued for 0.6.0 ran by script. All as expected but one: a line put on the Desk forgot it was folded after a filter. Fixed the same night, with the mask set that sometimes came back empty (REDbridge can lose exports asked for at once); that one step runs again in the next nightly run. Nothing for you |
 | **2026-12-24: a part opened from EDGEfab says whose it is** (#30) | EDGEfab's **Edit** on a prop's part opens the part's material in EDGEmat's setup editor. The page can now say "Neon Vending Box2: body" and "Ctrl+S puts it on the prop", with **Save** in place of **Save to Project** and no path, once EDGEfab writes a small file beside the setup. The click-through test (OS1 to OS8) is EDGEweb's |
 | **2026-12-24: EDGEkit's header book out of VS Code's copy** | Your word, through EDGEweb. Only EDGEkit has that menu; VS Code showed an error for it at every F5. EDGEmat's source and the Marketplace, GitHub and Nexus copies no longer have it; the copy for EDGEkit (Open VSX and its local builds) gets it when packaged. No release had the error. To check at 0.6.0: the release workflow's first run with two copies |
 | **2026-12-23: one Clear button** | Your rule for every EDGE tool, through EDGEweb: a view shows one Clear, with one icon; with a search and a filter both on it takes the filter off first, then the search. **Clear the Desk...** had that same icon, so it is a trash can now |

@@ -19,6 +19,11 @@ export class Folding<T> {
     return [view.onDidExpandElement((e) => set(e.element, true)), view.onDidCollapseElement((e) => set(e.element, false))];
   }
 
+  /** Forgets the lines whose key `gone` holds for: they show as the view asks again, until next opened or closed. */
+  forget(gone: (key: string) => boolean): void {
+    for (const k of [...this.open.keys()]) if (gone(k)) this.open.delete(k);
+  }
+
   /** A folder line's item with the state it last had, when the modder opened or closed it; else as it is. */
   apply(node: T, item: vscode.TreeItem): vscode.TreeItem {
     if (item.collapsibleState === undefined || item.collapsibleState === vscode.TreeItemCollapsibleState.None) return item;
