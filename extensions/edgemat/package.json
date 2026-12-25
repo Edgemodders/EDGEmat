@@ -173,6 +173,12 @@
         "icon": "$(filter)"
       },
       {
+        "command": "edgemat.searchLibraryChange",
+        "title": "Filter...",
+        "category": "EDGEmat",
+        "icon": "$(filter-filled)"
+      },
+      {
         "command": "edgemat.matchPicture",
         "title": "Match a Picture...",
         "category": "EDGEmat",
@@ -191,6 +197,12 @@
         "icon": "$(filter)"
       },
       {
+        "command": "edgemat.filterFindChange",
+        "title": "Filter...",
+        "category": "EDGEmat",
+        "icon": "$(filter-filled)"
+      },
+      {
         "command": "edgemat.clearFindFilter",
         "title": "Clear the Filter",
         "category": "EDGEmat",
@@ -203,6 +215,12 @@
         "icon": "$(filter)"
       },
       {
+        "command": "edgemat.filterDeskChange",
+        "title": "Filter...",
+        "category": "EDGEmat",
+        "icon": "$(filter-filled)"
+      },
+      {
         "command": "edgemat.clearDeskFilter",
         "title": "Clear the Filter",
         "category": "EDGEmat",
@@ -213,6 +231,12 @@
         "title": "Filter...",
         "category": "EDGEmat",
         "icon": "$(filter)"
+      },
+      {
+        "command": "edgemat.filterProjectChange",
+        "title": "Filter...",
+        "category": "EDGEmat",
+        "icon": "$(filter-filled)"
       },
       {
         "command": "edgemat.clearProjectFilter",
@@ -471,7 +495,12 @@
         },
         {
           "command": "edgemat.filterProject",
-          "when": "view == edgemat.project",
+          "when": "view == edgemat.project && !edgemat.projectFiltered",
+          "group": "navigation@2"
+        },
+        {
+          "command": "edgemat.filterProjectChange",
+          "when": "view == edgemat.project && edgemat.projectFiltered",
           "group": "navigation@2"
         },
         {
@@ -491,7 +520,12 @@
         },
         {
           "command": "edgemat.filterDesk",
-          "when": "view == edgemat.desk",
+          "when": "view == edgemat.desk && !edgemat.deskFiltered",
+          "group": "navigation@3"
+        },
+        {
+          "command": "edgemat.filterDeskChange",
+          "when": "view == edgemat.desk && edgemat.deskFiltered",
           "group": "navigation@3"
         },
         {
@@ -521,7 +555,12 @@
         },
         {
           "command": "edgemat.filterFind",
-          "when": "view == edgemat.find",
+          "when": "view == edgemat.find && !edgemat.findFiltered",
+          "group": "navigation@3"
+        },
+        {
+          "command": "edgemat.filterFindChange",
+          "when": "view == edgemat.find && edgemat.findFiltered",
           "group": "navigation@3"
         },
         {
@@ -536,7 +575,12 @@
         },
         {
           "command": "edgemat.searchLibrary",
-          "when": "view == edgemat.library",
+          "when": "view == edgemat.library && !edgemat.filtered",
+          "group": "navigation@1"
+        },
+        {
+          "command": "edgemat.searchLibraryChange",
+          "when": "view == edgemat.library && edgemat.filtered",
           "group": "navigation@1"
         },
         {
@@ -905,7 +949,15 @@
           "when": "false"
         },
         {
+          "command": "edgemat.searchLibraryChange",
+          "when": "false"
+        },
+        {
           "command": "edgemat.filterFind",
+          "when": "false"
+        },
+        {
+          "command": "edgemat.filterFindChange",
           "when": "false"
         },
         {
@@ -917,11 +969,19 @@
           "when": "false"
         },
         {
+          "command": "edgemat.filterDeskChange",
+          "when": "false"
+        },
+        {
           "command": "edgemat.clearDeskFilter",
           "when": "edgemat.deskFiltered"
         },
         {
           "command": "edgemat.filterProject",
+          "when": "false"
+        },
+        {
+          "command": "edgemat.filterProjectChange",
           "when": "false"
         },
         {

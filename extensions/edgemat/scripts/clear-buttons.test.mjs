@@ -21,6 +21,20 @@ test("Find shows the filter's Clear first, then the search's, in one slot", () =
   assert.match(search.when, /edgemat\.findActive && !edgemat\.findFiltered$/);
 });
 
+test("a filter that is on fills its funnel, in the same place", () => {
+  const plain = commands.filter((c) => c.icon === "$(filter)");
+  assert.equal(plain.length, 4);
+  for (const c of plain) {
+    const filled = commands.find((x) => x.command === `${c.command}Change`);
+    assert.deepEqual([filled.icon, filled.title], ["$(filter-filled)", c.title]);
+    const [off, on] = [c, filled].map((x) => menus["view/title"].find((m) => m.command === x.command));
+    assert.equal(on.group, off.group);
+    assert.equal(on.when, off.when.replace("!", ""));
+    assert.match(off.when, /&& !edgemat\.\w*[fF]iltered$/);
+    assert.equal(menus.commandPalette.find((m) => m.command === filled.command).when, "false");
+  }
+});
+
 test("each Clear is in the command palette while there is something to clear", () => {
   for (const c of clears) assert.match(menus.commandPalette.find((m) => m.command === c.command).when, /^edgemat\.\w+$/, c.command);
 });

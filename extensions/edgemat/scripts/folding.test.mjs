@@ -21,7 +21,7 @@ const Vscode = `
   export const commands = { executeCommand: async () => undefined };
 `;
 const built = await esbuild.build({
-  stdin: { contents: 'export { DeskView } from "./deskView"; export { FindView } from "./findView";', resolveDir: src, loader: "ts" },
+  stdin: { contents: 'export { DeskView } from "./deskView"; export { LibraryView } from "./libraryView";', resolveDir: src, loader: "ts" },
   bundle: true, platform: "node", format: "cjs", write: false, logLevel: "error", loader: { ".css": "text" },
   plugins: [{ name: "vscode", setup(b) {
     b.onResolve({ filter: /^vscode$/ }, () => ({ path: "vscode", namespace: "stub" }));
@@ -30,7 +30,7 @@ const built = await esbuild.build({
 });
 const mod = { exports: {} };
 new Function("module", "exports", "require", built.outputFiles[0].text)(mod, mod.exports, createRequire(import.meta.url));
-const { DeskView } = mod.exports;
+const { DeskView, LibraryView } = mod.exports;
 
 const Folded = 1, Open = 2;
 function desk() {
@@ -81,4 +81,24 @@ test("put on the Desk again, a folded line opens; other lines keep theirs", () =
   d.collapse(c.node);
   assert.equal(d.state(d.view.put("mesh", "base\\a.mesh").node), Open);
   assert.equal(d.state(d.view.nodeOf(c.entry.id)), Folded);
+});
+
+test("Game Materials: a filter opens its groups, and one folded under it stays folded through other filters and after", () => {
+  const view = new LibraryView(".");
+  let expand, collapse;
+  view.folding.watch({ onDidExpandElement: (f) => (expand = f), onDidCollapseElement: (f) => (collapse = f) });
+  const metal = { kind: "category", name: "metal", templates: [] }, fabric = { kind: "category", name: "fabric", templates: [] };
+  const state = (n) => view.getTreeItem(n).collapsibleState;
+  expand({ element: metal });
+  collapse({ element: fabric }); // folded before any filter: a filter still opens it on what it found
+  view.setFilter("a");
+  assert.deepEqual([state(metal), state(fabric)], [Open, Open]);
+  collapse({ element: metal });
+  view.setFilter("b");
+  assert.deepEqual([state(metal), state(fabric)], [Folded, Open]);
+  view.setFilter("");
+  assert.deepEqual([state(metal), state(fabric)], [Folded, Folded]);
+  expand({ element: metal });
+  view.setFilter("a");
+  assert.equal(state(metal), Open);
 });

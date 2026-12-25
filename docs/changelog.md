@@ -24,7 +24,7 @@ How to keep it (the same way as [REDnode's](https://edgemodders.github.io/REDnod
 **Changed**
 
 - The wiki's book buttons open in the editor's own browser tab, which has a button to open the page outside; an older editor uses its Simple Browser tab as before.
-- **Search and Filter**, as in every EDGE tool: the magnifier searches (**Search...** in Find, which was **Find...**), and the funnel filters what a view shows, in place. Every view has **Filter...** now: the Desk, Project, Game Materials and Find, where it narrows the search's hits. A filter matches what you typed in a line's name or path, every word, in any order, and stays on until **Clear the Filter**. The view's header names the search and the filter in force, one Clear button takes them off (the filter first, then the search), and a list a filter empties says so. **Clear the Desk...** now wears a trash can.
+- **Search and Filter**, as in every EDGE tool: the magnifier searches (**Search...** in Find, which was **Find...**), and the funnel filters what a view shows, in place. Every view has **Filter...** now: the Desk, Project, Game Materials and Find, where it narrows the search's hits. A filter matches what you typed in a line's name or path, every word, in any order, and stays on until **Clear the Filter**. The funnel is filled while a filter is on, and a line you fold under one stays folded. The view's header names the search and the filter in force, one Clear button takes them off (the filter first, then the search), and a list a filter empties says so. **Clear the Desk...** now wears a trash can.
 
 **Fixed**
 

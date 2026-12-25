@@ -89,8 +89,8 @@ export class LibraryView implements vscode.TreeDataProvider<Node> {
     }
   }
 
-  /** Which groups the modder opened or closed without a filter, given back after one (folding.ts). */
-  readonly folding = new Folding<Node>((n) => (this.filter ? undefined : n.kind === "surfaces" ? "surfaces" : n.kind === "category" ? `category:${n.name}` : n.kind === "microblends" ? "microblends" : undefined));
+  /** Which groups the modder opened or closed (folding.ts): a filter opens them on what it found, but for those folded under one. */
+  readonly folding = new Folding<Node>((n) => n.kind === "surfaces" ? "surfaces" : n.kind === "category" ? `category:${n.name}` : n.kind === "microblends" ? "microblends" : undefined, () => !!this.filter);
 
   getTreeItem(node: Node): vscode.TreeItem {
     return this.folding.apply(node, this.lineOf(node));

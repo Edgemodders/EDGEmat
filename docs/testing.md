@@ -82,7 +82,7 @@ Last updated 2026-10-26.
 | [Actions on a part in the 3D view](#actions-on-a-part-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main (07a504b or later) | REDcode #57 for EDGEmat, after 0.5.0 | 2026-12-24 | **Passed** (EDGEweb by script) |
 | [Another tool's setup](#another-tools-setup) | By hand, Ctrl+F5 | #30, after 0.5.0 | 2026-12-24 | **Passed** (EDGEweb by script) |
 | [Remove closes REDcode's tab](#remove-closes-redcodes-tab) | By hand, Ctrl+F5 | After 0.5.0 | 2026-12-24 | **Passed** (EDGEweb by script) |
-| [Search and Filter](#search-and-filter) | By hand, Ctrl+F5 | The EDGE tools' rule for side bar views (2026-12-20), after 0.5.0 | 2026-12-24 | **Partly run**: all as expected (EDGEweb by script) but SF9 on the Desk, fixed 2026-12-24, to run again |
+| [Search and Filter](#search-and-filter) | By hand, Ctrl+F5 | The EDGE tools' rule for side bar views (2026-12-20), after 0.5.0 | 2026-12-24 | **Partly run**: all as expected (EDGEweb by script) but SF9 on the Desk, fixed 2026-12-24, to run again; SF11 and SF12, added 2026-12-25, not run |
 | [Looks check](#looks-check) | From `npm run looks-check` | The Looks editor (M4), branch `looks`, after 0.5.0 | 2026-12-20 | **Passed** (Claude, outside the game, all 10 steps) |
 | [The Looks editor](#the-looks-editor) | By hand, Ctrl+F5, with REDcode main | The Looks editor (M4), branch `looks`, after 0.5.0 | 2026-12-21 | **Passed** (EDGEweb by script, beside REDcode main: every step over three runs, LK1 whole on main 9b5efca after the merge; the looks of LK6 and LK7 also put to the owner) |
 | [Looks in the game](#looks-in-the-game) | In the game, with REDnode | The Looks editor: added looks, a look's own materials, hidden parts | 2026-12-23 | **Passed** (LG3 the owner: yes to all three) |
@@ -1636,6 +1636,8 @@ Added 2026-12-20 (the owner's rule for every EDGE tool's side bar views, EDGEweb
 | SF8 | With a filter on the Desk that hides it, put another mesh on the Desk from Find | A message: it is on the Desk, hidden by the filter, with **Clear the Filter**. Pressing it shows the line |
 | SF9 | Added 2026-12-21 (EDGEfx's finding). On the Desk, open one mesh line and one of its looks, and fold another mesh line. Filter with a word that hides them, then **Clear the Filter**. The same in **Project** with a group folded, in **Game Materials** with a category open, and in **Find** after a search, with an item open | Each line comes back as it was: the open ones open, the folded ones folded. Before, a line a filter had hid came back with VS Code's default (folded, or open for Project's groups) |
 | SF10 | Added 2026-12-23. The **Desk** with a filter on: point at its header | **Clear the Filter** wears the clear-all icon and **Clear the Desk...** a trash can, so the two do not look alike |
+| SF11 | Added 2026-12-25 (the owner's rule for every tool). In each of the four views: the funnel › a word that finds something, Enter; then **Clear the Filter** | The funnel is filled while the filter is on, in the same place, and pressing it offers the filter to change. Cleared, it is an outline again |
+| SF12 | Added 2026-12-25 (the owner's rule). **Game Materials** › filter `metal` › fold the group **metal**. Filter `metal painted`, then **Clear the Filter**. The same, with words of your own, with a mesh line on the **Desk**, a group in **Project**, and **Meshes** in **Find** | The line stays folded under the second filter and after the Clear. In Game Materials the groups not folded by hand under a filter open on what it finds |
 
 | Run | Result |
 |---|---|

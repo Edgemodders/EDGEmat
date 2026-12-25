@@ -391,7 +391,8 @@ function askFilter(where: string, line: string, example: string, value: string):
 
 /**
  * Filter... and Clear the Filter for a side bar view (`edgemat.filter<View>`, `edgemat.clear<View>Filter`), with the
- * view's header naming the filter in force and the context key `edgemat.<view>Filtered` for its Clear button.
+ * view's header naming the filter in force and the context key `edgemat.<view>Filtered` for its Clear button and
+ * for the filled funnel (`edgemat.filter<View>Change`, the same command with $(filter-filled)) shown while it is on.
  */
 function filterCommands(
   key: string, where: string, line: string, example: string,
@@ -404,11 +405,13 @@ function filterCommands(
     view.description = provider.header();
     void vscode.commands.executeCommand("setContext", `edgemat.${key}Filtered`, provider.filter !== "");
   };
+  const ask = async () => {
+    const q = await askFilter(where, line, example, provider.filter);
+    if (q !== undefined) set(q);
+  };
   return [
-    vscode.commands.registerCommand(`edgemat.filter${name}`, async () => {
-      const q = await askFilter(where, line, example, provider.filter);
-      if (q !== undefined) set(q);
-    }),
+    vscode.commands.registerCommand(`edgemat.filter${name}`, ask),
+    vscode.commands.registerCommand(`edgemat.filter${name}Change`, ask),
     vscode.commands.registerCommand(`edgemat.clear${name}Filter`, () => set("")),
   ];
 }
@@ -708,13 +711,14 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
     vscode.commands.registerCommand("edgemat.setGameFolder", setGameFolder),
     vscode.commands.registerCommand("edgemat.showLog", () => output.show()),
     // A filter, not a search: it narrows the Game Materials list in place (ids kept from when it was called Search).
-    vscode.commands.registerCommand("edgemat.searchLibrary", async () => {
+    // Two commands for its two funnels: filled while the filter is on.
+    ...["edgemat.searchLibrary", "edgemat.searchLibraryChange"].map((id) => vscode.commands.registerCommand(id, async () => {
       const q = await askFilter("Game Materials", "surface or microblend", "leather, chrome or car_paint", view.query);
       if (q === undefined) return;
       view.setFilter(q);
       tree.message = view.summary() || undefined;
       tree.description = view.header();
-    }),
+    })),
     vscode.commands.registerCommand("edgemat.matchPicture", (file?: vscode.Uri) =>
       matchPictureCommand({ bridge: bridgeNow, library, cacheDir: () => cacheDir, showSurface: (template) => void pages.show({ kind: "surface", template }), log }, file instanceof vscode.Uri ? file : undefined),
     ),

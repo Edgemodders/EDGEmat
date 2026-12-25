@@ -7,14 +7,24 @@ import * as vscode from "vscode";
 
 export class Folding<T> {
   private readonly open = new Map<string, boolean>();
+  /** The folders folded by hand while a filter had opened them. */
+  private readonly foundFolded = new Set<string>();
 
-  constructor(private readonly keyOf: (node: T) => string | undefined) {}
+  /**
+   * `opensFound`: true while a filter is on in a view that opens its folders on what the filter found. Those
+   * folders open whatever they were before it, until folded by hand under a filter: that fold stays, through
+   * other filters and after them (the owner's word for every EDGE tool, 2026-12-25), until the folder is opened.
+   */
+  constructor(private readonly keyOf: (node: T) => string | undefined, private readonly opensFound: () => boolean = () => false) {}
 
   /** Follows a tree's opens and closes. */
   watch(view: vscode.TreeView<T>): vscode.Disposable[] {
     const set = (node: T, open: boolean) => {
       const k = this.keyOf(node);
-      if (k) this.open.set(k, open);
+      if (!k) return;
+      this.open.set(k, open);
+      if (open) this.foundFolded.delete(k);
+      else if (this.opensFound()) this.foundFolded.add(k);
     };
     return [view.onDidExpandElement((e) => set(e.element, true)), view.onDidCollapseElement((e) => set(e.element, false))];
   }
@@ -28,7 +38,7 @@ export class Folding<T> {
   apply(node: T, item: vscode.TreeItem): vscode.TreeItem {
     if (item.collapsibleState === undefined || item.collapsibleState === vscode.TreeItemCollapsibleState.None) return item;
     const k = this.keyOf(node);
-    const open = k ? this.open.get(k) : undefined;
+    const open = !k ? undefined : this.opensFound() ? !this.foundFolded.has(k) : this.open.get(k);
     if (open !== undefined) item.collapsibleState = open ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed;
     return item;
   }
