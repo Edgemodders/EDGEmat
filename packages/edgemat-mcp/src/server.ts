@@ -988,6 +988,12 @@ server.registerTool(
   },
 );
 
+const GivenSchema = z.array(z.object({
+  mask: z.string().describe("A PNG laid out as the picture, white where this region is painted, grey where it fades"),
+  words: z.string().optional().describe("What it is made of, such as rust"),
+  kind: z.enum(["paint", "wear"]).optional().describe("wear: rust, grime, mold, chipped paint; its surface keeps its own hues, bumps and shine. Default paint"),
+})).min(1).max(6).optional().describe("Regions you found yourself, in place of the picture's own split: the first is the base (matched from its mask's pixels, it covers the whole part), each next a layer over it cut by its mask. Used pixels no mask covers (a drawing that becomes a decal, mat_mesh_decal) take the base and are not counted");
+
 server.registerTool(
   "mat_match",
   {
@@ -1002,6 +1008,7 @@ server.registerTool(
       "The first call reads every surface's textures through REDbridge (a minute or two, kept after).",
     inputSchema: {
       file: z.string().describe("The picture: a PNG, JPG, TGA or DDS file"),
+      given: GivenSchema,
       normal: z.string().optional().describe("The part's own normal map (PNG or JPG, laid out as the picture is), when it has one: a flat part then gets a flat surface, each surface with a bumps preset, and bumps the part lacks cost more than a color miss"),
       words: z.string().optional().describe("Words for the material, such as 'metal painted', 'leather', 'concrete'; a category word keeps to that category"),
       region_words: z.array(z.object({ region: z.number().int().min(1), words: z.string() })).optional().describe("Words for single regions in place of words there, such as rust for the brown in painted metal"),
@@ -1013,15 +1020,15 @@ server.registerTool(
       pictures: z.boolean().optional().describe("Return the region map and a strip per region; default true"),
     },
   },
-  async ({ file, normal, words, region_words, roughness, metal, regions, candidates, used, pictures }) => {
+  async ({ file, given, normal, words, region_words, roughness, metal, regions, candidates, used, pictures }) => {
     try {
       const withPictures = pictures !== false;
-      const r = await matchPicture(await getBridge(), await library(), cacheDir, { file, normal, words, regionWords: region_words, roughness, metal, regions, candidates, used, pictures: withPictures }, (m, d, t) => t && d && d % 100 === 0 && log(`${m} ${d}/${t}`));
+      const r = await matchPicture(await getBridge(), await library(), cacheDir, { file, given, normal, words, regionWords: region_words, roughness, metal, regions, candidates, used, pictures: withPictures }, (m, d, t) => t && d && d % 100 === 0 && log(`${m} ${d}/${t}`));
       const answer = text({
         picture: r.picture,
         surfacesScored: r.surfaces,
         regions: r.regions.map((g) => ({
-          region: g.index + 1, share: `${Math.round(g.share * 100)}%`, color: g.color.plain, hex: g.color.hex, look: g.look, ...(g.bumps ? { bumps: g.bumps } : {}),
+          region: g.index + 1, share: `${Math.round(g.share * 100)}%`, color: g.color.plain, hex: g.color.hex, look: g.look, ...(g.kind ? { kind: g.kind } : {}), ...(g.bumps ? { bumps: g.bumps } : {}),
           surfaces: g.candidates.map((c) => ({
             surface: c.surface, title: c.title, category: c.category, color: { name: c.color.name, plain: c.color.plain, hex: c.color.hex, distance: c.color.distance },
             newColor: c.newColor || undefined, ...(c.newColorReached === false ? { newColorReached: false } : {}),
@@ -1066,6 +1073,7 @@ server.registerTool(
       mesh: z.string().describe("The mesh's game path"),
       part: z.string().describe("The material entry the part uses now (mat_parts)"),
       file: z.string().describe("The picture: a PNG, JPG, TGA or DDS laid out for the part's UVs"),
+      given: GivenSchema,
       normal: z.string().optional().describe("The part's own normal map (PNG or JPG, laid out as the picture is), when it has one: a flat part then gets a flat surface, each surface with a bumps preset, and bumps the part lacks cost more than a color miss"),
       onPart: z.boolean().optional().describe("On the part itself, in every appearance that uses it; else give appearance"),
       appearance: z.string().optional().describe("A new appearance's name, copied from `from`"),
@@ -1083,12 +1091,12 @@ server.registerTool(
       layout: z.enum(["mesh", "tile"]).optional().describe("mesh (default): the picture is laid out for the part's UVs, its regions become masks. tile: a picture that repeats (a photo of a surface): the layers above the base are scattered by the microblends whose patterns look most like the regions, at their shares, as mat_compose does; not compared with the picture"),
     },
   },
-  async ({ project, desk_id, mesh, part, file, normal, onPart, appearance, from, choices, words, region_words, roughness, metal, regions, used, newColors, tile, tries, layout }) => {
+  async ({ project, desk_id, mesh, part, file, given, normal, onPart, appearance, from, choices, words, region_words, roughness, metal, regions, used, newColors, tile, tries, layout }) => {
     try {
       const b = await getBridge();
       const p = await partPlace(project, desk_id, b);
       if (p.entry && p.entry.path.toLowerCase() !== mesh.toLowerCase()) throw new Error(`Desk entry ${p.entry.id} is ${p.entry.path}, not ${mesh}.`);
-      const r = await buildFromPicture(b, await library(), cacheDir, p.archive, { file, normal, mesh, part, onPart, appearance, from, choices, words, regionWords: region_words, roughness, metal, regions, used, newColors, tile, tries: tries ?? 3, layout }, p.entry ? deskPartFolder(mesh) : undefined, (m, d, t) => t && d && d % 100 === 0 && log(`${m} ${d}/${t}`));
+      const r = await buildFromPicture(b, await library(), cacheDir, p.archive, { file, given, normal, mesh, part, onPart, appearance, from, choices, words, regionWords: region_words, roughness, metal, regions, used, newColors, tile, tries: tries ?? 3, layout }, p.entry ? deskPartFolder(mesh) : undefined, (m, d, t) => t && d && d % 100 === 0 && log(`${m} ${d}/${t}`));
       if (p.entry) desk.markPart(p.entry.id, r.materialEntry, true);
       const answer = text({
         saved: { ...(p.entry ? { desk: p.entry.id } : {}), where: p.where, ...(r.appearance ? { appearance: r.appearance } : {}), materialEntry: r.materialEntry, setup: r.setup, mi: r.mi, mask: r.mask || undefined, files: r.written },

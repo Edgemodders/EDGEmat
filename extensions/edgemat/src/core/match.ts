@@ -42,6 +42,19 @@ export const LookVersion = 5;
 /** A picture's or a surface's detail: strength (over its lightness: 0 flat, about 0.1 busy), fineness (0 coarse, 1 fine), direction (0 any way, 1 one way). */
 export interface DetailLook { strength: number; fineness: number; direction: number }
 
+/** A region the caller found (EDGEmat #32), in place of the picture's own split. */
+export interface GivenRegion {
+  /** An image in the picture's UV space, white where this region is painted, grey where it fades; scaled to fit. */
+  mask: string;
+  /** As regionWords: words its surfaces must fit (all of them, else any of them). */
+  words?: string;
+  /**
+   * paint (default): the clean material. wear: rust, grime, mold, chipped paint: its surface should look like that, so
+   * it keeps its own mix of hues, bumps and shine, and a color near the painted one is enough.
+   */
+  kind?: "paint" | "wear";
+}
+
 export interface MatchRequest {
   /** The picture: a PNG, or another image REDbridge reads (JPG, TGA, DDS...). */
   file: string;
@@ -54,6 +67,12 @@ export interface MatchRequest {
   normal?: string;
   /** Most regions to split the picture into: 1 to 6, default 6. */
   regions?: number;
+  /**
+   * Optional: the regions, 1 to 6, found by the caller, in this order. The first is the base: matched from its own
+   * mask's pixels, it covers the whole part. Each next one is a layer over it, cut by its mask. Used pixels no mask
+   * covers (a drawing that becomes a decal) take the base and count for nothing. `regions` is not used then.
+   */
+  given?: GivenRegion[];
   /** Surfaces kept per region: 1 to 12, default 5. */
   candidates?: number;
   /** Optional words that every surface must match, such as "metal" or "leather" (mat_templates' search). */
@@ -70,7 +89,15 @@ export interface MatchRequest {
 }
 
 /** Each pixel's region (the index in MatchResult.regions), -1 where the picture is not used; at most 1024 a side. */
-export interface LabelMap { width: number; height: number; labels: Int16Array }
+export interface LabelMap {
+  width: number;
+  height: number;
+  labels: Int16Array;
+  /** With given regions: each one's mask at this size (0 to 255), and labels has UncoveredLabel where the picture is used but no mask covers it. */
+  masks?: Uint8Array[];
+}
+/** In a LabelMap: used, but in none of the caller's regions. */
+export const UncoveredLabel = -2;
 
 export interface MatchColor { name: string; plain: string; hex: string; distance: number; rgb: Rgb }
 
@@ -109,7 +136,9 @@ export interface MatchRegion {
   share: number;
   color: { hex: string; plain: string; rgb: Rgb };
   look: DetailLook;
-  /** With `normal`: how bumpy the part's own map is here (degrees of tilt, its seams and bolts aside), and what a surface over it should add. */
+  /** With given regions: what the caller says it is. */
+  kind?: "paint" | "wear";
+  /** With `normal`, not on wear: how bumpy the part's own map is here (degrees of tilt, its seams and bolts aside), and what a surface over it should add. */
   bumps?: RegionBumps;
   candidates: MatchCandidate[];
   /** With pictures: the region's own sample, then each candidate, in one strip. */
@@ -631,6 +660,21 @@ export function surfacesFor(lib: Library, words: string): Template[] {
   return rest ? searchTemplates({ ...lib, templates: pool }, rest) : pool;
 }
 
+/** A color this near is enough for wear: rust's own hues say more than its mean (**unverified**). */
+export const WearColor = 0.06;
+
+/** The surfaces for a region of the caller's: those its words name, all of them or else any; wear with no surface named takes the game's rust, dirt and grime. */
+function surfacesForGiven(lib: Library, g: GivenRegion): Template[] {
+  const words = g.words?.trim() ?? "";
+  if (words) {
+    const all = surfacesFor(lib, words);
+    if (all.length) return all;
+    const any = new Set(words.split(/\s+/).flatMap((w) => surfacesFor(lib, w)));
+    if (any.size) return [...any];
+  }
+  return g.kind === "wear" ? matchable(lib).filter((t) => /rust|dirt_|dust|grime|stains/i.test(t.name)) : [];
+}
+
 async function readPicture(bridge: BridgeClient, file: string): Promise<Rgba> {
   if (!fs.existsSync(file)) throw new Error(`EDGEmat: no picture at ${file}.`);
   const bytes = await imageAsPng(bridge, fs.readFileSync(file), path.extname(file) || ".png");
@@ -734,12 +778,37 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
     const o = (y * full.width + x) * 4, lab = full.data[o + 3] < 128 ? undefined : toLab([full.data[o] / 255, full.data[o + 1] / 255, full.data[o + 2] / 255]);
     for (let c = 0; c < 3; c++) raw[q * 3 + c] = lab ? lab[c] * (c ? 1 : LightnessWeight) : pts[q * 3 + c];
   });
+  // The caller's regions: each mask's strength at a size, and which region a pixel is (the topmost mask over half white).
+  const given = req.given?.length ? req.given : undefined;
+  if (given && given.length > 6) throw new Error(`EDGEmat: at most 6 regions can be given; this gives ${given.length}.`);
+  const givenFull = given && await Promise.all(given.map((g) => readPicture(bridge, g.mask)));
+  const givenAt = (img: Rgba, side: number) => {
+    const masks = givenFull!.map((m) => {
+      const s = shrink(m, side), v = new Uint8Array(img.width * img.height);
+      for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++) {
+        const o = (Math.min(s.height - 1, Math.floor(((y + 0.5) * s.height) / img.height)) * s.width + Math.min(s.width - 1, Math.floor(((x + 0.5) * s.width) / img.width))) * 4;
+        v[y * img.width + x] = Math.round((s.data[o] * s.data[o + 3]) / 255);
+      }
+      return v;
+    });
+    const labels = new Int32Array(img.width * img.height).fill(-1), pure = new Uint8Array(labels.length);
+    for (let i = 0; i < labels.length; i++) {
+      if (!isUsed(img, i % img.width, Math.floor(i / img.width))) continue;
+      labels[i] = UncoveredLabel;
+      for (let j = masks.length - 1; j >= 0; j--) if (masks[j][i] >= 128) { labels[i] = j; break; }
+      const j = labels[i];
+      // Pure: all this region, nothing of another over it, so the others' colors do not tint it.
+      if (j >= 0 && masks[j][i] >= 242 && masks.every((m, k) => k <= j || m[i] <= 13)) pure[i] = 1;
+    }
+    return { masks, labels, pure };
+  };
   if (n < 16) throw new Error("EDGEmat: the picture has almost nothing to match: it is see-through, or the used mask leaves too little.");
-  const split = splitRegions(Float32Array.from(pts), raw, n, most);
+  const split: Split = given ? { k: given.length, centers: given.map((): Lab => [0, 0, 0]), labels: new Int32Array(0), shares: [] } : splitRegions(Float32Array.from(pts), raw, n, most);
 
   // Each region's color and look, on a larger copy, so fine detail survives.
   const big = shrink(full, LookSide);
   const bw = big.width, bh = big.height, bn = bw * bh;
+  const mine = given && givenAt(big, LookSide);
   const L = new Float32Array(bn), label = new Int32Array(bn).fill(-1);
   const sums = split.centers.map(() => ({ rgb: [0, 0, 0], n: 0, Ls: [] as number[] }));
   // Labels from the smoothed picture (the same smoothing at this size), so a thread takes its region's label.
@@ -747,11 +816,26 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
   for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
     const i = y * bw + x, o = i * 4;
     L[i] = lightness(toLinear(big.data[o] / 255), toLinear(big.data[o + 1] / 255), toLinear(big.data[o + 2] / 255));
+    if (mine) {
+      if (mine.labels[i] >= 0) sums[label[i] = mine.labels[i]].Ls.push(L[i]);
+      continue;
+    }
     if (Number.isNaN(bigLab[i * 3])) continue;
     const j = nearestCenter([bigLab[i * 3], bigLab[i * 3 + 1], bigLab[i * 3 + 2]], split.centers);
     label[i] = j;
     sums[j].Ls.push(L[i]);
   }
+  // A given region's color comes from its pure pixels, where there are enough of them.
+  let skip: Uint8Array | undefined;
+  if (mine) {
+    const empty = sums.flatMap((s, j) => (s.Ls.length ? [] : [j + 1]));
+    if (empty.length) throw new Error(`EDGEmat: the mask of region ${empty.join(", ")} covers nothing of the picture's used part (or is too fine to see at ${LookSide} pixels, or lies wholly under a later one).`);
+    const enough = sums.map((s, j) => { let c = 0; for (let i = 0; i < bn; i++) if (mine.pure[i] && label[i] === j) c++; return c >= Math.max(20, s.Ls.length * 0.05); });
+    skip = Uint8Array.from(label, (j, i) => (j >= 0 && enough[j] && !mine.pure[i] ? 1 : 0));
+    sums.forEach((s, j) => { if (enough[j]) s.Ls = Array.from(L).filter((_, i) => label[i] === j && !skip![i]); });
+  }
+  const counts = split.centers.map((_, j) => { let c = 0; for (let i = 0; i < bn; i++) if (label[i] === j) c++; return c; });
+  const counted = Math.max(1, counts.reduce((a, b) => a + b, 0));
   // A region's color: the linear mean of its pixels between its 10th and 90th lightness, so shadows and highlights painted in count less.
   const bounds = sums.map((s) => {
     const sorted = s.Ls.slice().sort((a, b) => a - b);
@@ -759,7 +843,7 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
   });
   for (let i = 0; i < bn; i++) {
     const j = label[i];
-    if (j < 0 || L[i] < bounds[j][0] || L[i] > bounds[j][1]) continue;
+    if (j < 0 || skip?.[i] || L[i] < bounds[j][0] || L[i] > bounds[j][1]) continue;
     const o = i * 4;
     sums[j].rgb[0] += toLinear(big.data[o] / 255); sums[j].rgb[1] += toLinear(big.data[o + 1] / 255); sums[j].rgb[2] += toLinear(big.data[o + 2] / 255);
     sums[j].n++;
@@ -788,6 +872,7 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
       fl[i] = lightness(toLinear(img.data[o] / 255), toLinear(img.data[o + 1] / 255), toLinear(img.data[o + 2] / 255));
       if (isUsed(img, x, y)) lab[i] = label[Math.min(bh - 1, Math.floor((y * bh) / h)) * bw + Math.min(bw - 1, Math.floor((x * bw) / w))];
     }
+    if (given) lab.set(givenAt(img, LabelSide).labels);
     return (finer = detailAt(img, fl, lab, LabelSide));
   };
   /** The region's pixels whose 9×9 neighbourhood is all the region, so its edges do not count as detail. */
@@ -800,19 +885,19 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
   const regions = split.centers.map((_, j) => {
     let d = coarse, { inside, count } = insideOf(coarse, j);
     // Of the larger picture's own pixels only: a picture this size already has no more to show.
-    if (count < sums[j].Ls.length * SmallIslands && Math.max(full.width, full.height) > LookSide) {
+    if (count < counts[j] * SmallIslands && Math.max(full.width, full.height) > LookSide) {
       const f = insideOf(fineDetail(), j);
       if (f.count > count) { d = finer!; ({ inside, count } = f); }
     }
     if (count < 200) inside = Uint8Array.from(d.label, (l) => (l === j ? 1 : 0));
     const s = sums[j];
     const rgb = (s.n ? s.rgb.map((v) => clamp01(toScreen(v / s.n))) : [0.5, 0.5, 0.5]) as Rgb;
-    const n = d.slopes, bumps = n && regionBumps(n.x, n.y, n.xb, n.yb, inside);
+    const n = d.slopes, bumps = n && given?.[j].kind !== "wear" ? regionBumps(n.x, n.y, n.xb, n.yb, inside) : undefined;
     // For the pictures: the same at the smaller size.
     const shown = d === coarse ? inside : Uint8Array.from(label, (l) => (l === j ? 1 : 0));
-    return { j, bumps, share: s.Ls.length / Math.max(1, sums.reduce((n, q) => n + q.Ls.length, 0)), rgb, look: lookOf(d.L, d.w, d.h, inside, false, true), tint: tintOf(d.img, inside, true), inside: shown };
+    return { j, bumps, share: counts[j] / counted, rgb, look: lookOf(d.L, d.w, d.h, inside, false, true), tint: tintOf(d.img, inside, true), inside: shown };
   });
-  regions.sort((a, b) => b.share - a.share);
+  if (!given) regions.sort((a, b) => b.share - a.share);
 
   // The surfaces to score.
   const every = matchable(lib);
@@ -825,6 +910,11 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
   // A region with words of its own is scored on the surfaces those name.
   const pools = regions.map((_, i) => {
     const words = req.regionWords?.find((w) => w.region === i + 1)?.words.trim();
+    if (!words && given && (given[i].words?.trim() || given[i].kind === "wear")) {
+      const found = surfacesForGiven(lib, given[i]);
+      if (given[i].words?.trim() && !surfacesFor(lib, given[i].words!).length) notes.push(`Region ${i + 1}: no surface matches all of "${given[i].words}"${found.length ? ": the nearest kinds were scored" : ""}.`);
+      return found.length ? new Set(found) : undefined;
+    }
     if (!words) return undefined;
     const found = surfacesFor(lib, words);
     if (!found.length) notes.push(`Region ${i + 1}: no surface matches "${words}".`);
@@ -881,6 +971,7 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
   const result: MatchRegion[] = regions.map((r, index) => {
     const target = toLab(r.rgb);
     const pool = pools[index] ?? inCommon;
+    const wear = given?.[index].kind === "wear";
     const scored = surfaces.filter(({ t }) => pool.has(t)).map(({ t, m, relief: ownRelief, bumps, colors, rough, metal }) => {
       let best = colors[0], bd = Infinity;
       for (const c of colors) {
@@ -891,15 +982,16 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
       const look = near?.look ?? { strength: 0, fineness: 0.5, direction: 0 };
       const ld = near ? near.distance : 1;
       const nearest = <T extends { value: number }>(list: T[], v?: number) => (v === undefined || !list.length ? undefined : list.reduce((a, b) => (Math.abs(b.value - v) < Math.abs(a.value - v) ? b : a)));
-      const ro = nearest(rough, req.roughness), me = nearest(metal, req.metal);
+      // The part's shine is its paint's: wear keeps its surface's own.
+      const ro = wear ? undefined : nearest(rough, req.roughness), me = wear ? undefined : nearest(metal, req.metal);
       // Scaled so 1 is "clearly off" in each: color 0.1 in OKLab, look 1, shine 0.4. A new color costs a little, as it is a change.
       // How close a new color comes: exact, unless the surface is too dark for it; then the nearer of that and the preset.
-      const made = bd > SameColor ? presetFor(r.rgb, m?.mean) : undefined;
+      const made = bd > (wear ? WearColor : SameColor) ? presetFor(r.rgb, m?.mean) : undefined;
       const madeLab = made && !made.reached ? toLab(presetOnScreen(made.preset, m?.mean)) : undefined;
       const md = madeLab ? Math.hypot(madeLab[0] - target[0], madeLab[1] - target[1], madeLab[2] - target[2]) : 0;
       const newColor = !!made && md < bd - SameColor;
       // A new color costs next to nothing, a little more the farther it is from any the surface comes in (dark grey gold).
-      const colorTerm = newColor ? 0.05 + 0.5 * Math.min(0.3, bd) + Math.min(1.1, md / 0.1) : Math.min(1.3, bd / 0.1);
+      const colorTerm = wear ? (newColor ? 0.4 + Math.min(0.6, bd) + Math.min(0.9, md / 0.1) : Math.min(1.3, bd / 0.2)) : newColor ? 0.05 + 0.5 * Math.min(0.3, bd) + Math.min(1.1, md / 0.1) : Math.min(1.3, bd / 0.1);
       // The bumps preset that adds what the part calls for, and what is still too much (or too little) of it.
       const bu = r.bumps && bumps ? closestBumps(t, bumps, r.bumps.add) : undefined;
       const extra = bu && r.bumps ? extraBumps(bu.tilt, r.bumps.add) : 0;
@@ -909,8 +1001,10 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
       // A look read from bumps is a guess at how they shade (scale unverified), so it counts half, and no more than "clearly off".
       const reliefTerm = 0.6 * clamp01((relief - ReliefSeen) / (ReliefFull - ReliefSeen));
       // Colors of its own the region lacks (rust, heat tints) stay under a new color.
-      const tintExtra = m ? Math.max(0, m.tint - r.tint - 0.002) / TintFull : 0;
-      const score = r3(colorTerm + (m?.inBumps ? 0.4 * Math.min(1, ld) : 0.8 * ld) + reliefTerm + bumpTerm + Math.min(1.5, tintExtra) + shineTerm);
+      const tintExtra = m && !wear ? Math.max(0, m.tint - r.tint - 0.002) / TintFull : 0;
+      // Wear the other way round: a surface plainer than the painted wear is less like it; and a painting's detail says little of a real rust's.
+      const tintShort = wear ? 0.5 * clamp01((Math.min(r.tint, TintFull) - (m?.tint ?? 0)) / TintFull) : 0;
+      const score = r3(colorTerm + (wear ? 0.4 * Math.min(1.5, ld) : m?.inBumps ? 0.4 * Math.min(1, ld) : 0.8 * ld) + reliefTerm + bumpTerm + Math.min(1.5, tintExtra) + tintShort + shineTerm);
       return { t, m, relief, best, bd, look, ld, ro, me, bu, extra, tintExtra, newColor, score };
     });
     scored.sort((a, b) => a.score - b.score);
@@ -948,11 +1042,14 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
         look: s.look, lookDistance: s.ld, relief: s.relief, score: s.score, why,
       };
     });
-    return { index, share: r3(r.share), color: { hex: swatchHex(r.rgb), plain: plainColorName(r.rgb), rgb: r.rgb.map(r3) as Rgb }, look: r.look, ...(r.bumps ? { bumps: r.bumps } : {}), candidates };
+    return { index, share: r3(r.share), color: { hex: swatchHex(r.rgb), plain: plainColorName(r.rgb), rgb: r.rgb.map(r3) as Rgb }, look: r.look, ...(given ? { kind: given[index].kind ?? "paint" } : {}), ...(r.bumps ? { bumps: r.bumps } : {}), candidates };
   });
 
   const out: MatchResult = { picture: { file: req.file, width: full.width, height: full.height }, regions: result, surfaces: templates.length, notes };
-  if (req.labels) {
+  if (req.labels && given) {
+    const sharp = shrink(full, LabelSide), at = givenAt(sharp, LabelSide);
+    out.labelMap = { width: sharp.width, height: sharp.height, labels: Int16Array.from(at.labels), masks: at.masks };
+  } else if (req.labels) {
     // For masks: each pixel's region from the picture as it is, not smoothed, so fine detail (rust speckled
     // over paint, scratches) stays in the masks; the regions themselves were found on the picture smoothed.
     const order = new Map(regions.map((r, i) => [r.j, i]));
@@ -962,7 +1059,7 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
     for (let i = 0; i < sn; i++) labels[i] = Number.isNaN(fine[i * 3]) ? -1 : order.get(nearestCenter([fine[i * 3], fine[i * 3 + 1], fine[i * 3 + 2]], split.centers)) ?? -1;
     out.labelMap = { width: sharp.width, height: sharp.height, labels };
   }
-  if (regions.length === 1 && most > 1) notes.push("The picture reads as one material: one region.");
+  if (!given && regions.length === 1 && most > 1) notes.push("The picture reads as one material: one region.");
 
   if (req.pictures) {
     progress("Drawing pictures");

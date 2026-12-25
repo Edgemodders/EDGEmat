@@ -16,7 +16,7 @@ import { importMaskSet } from "./importImage";
 import { findTemplate, type Library, type Progress } from "./library";
 import { composeMaterial } from "./compose";
 import { DefaultMicroblend } from "./edit";
-import { bumpsFor, extraBumps, lookDistance, lookOf, matchPicture, ReliefSeen, type DetailLook, type MatchRegion, type MatchRequest, type MatchResult } from "./match";
+import { bumpsFor, extraBumps, lookDistance, UncoveredLabel, WearColor, lookOf, matchPicture, ReliefSeen, type DetailLook, type LabelMap, type MatchRegion, type MatchRequest, type MatchResult } from "./match";
 import { loadMicroblends, readMicroblend } from "./microblend";
 import { imageAsPng } from "./material";
 import { colorOrNew, SameColor } from "./newColor";
@@ -99,7 +99,8 @@ const r3 = (v: number) => Math.round(v * 1000) / 1000;
 
 /** Unused pixels (-1) take the region of the nearest used pixel, so a mask has no holes along the islands' edges. */
 function fillLabels(labels: Int16Array, w: number, h: number): Int16Array {
-  const out = Int16Array.from(labels);
+  // Used, but in no region the caller gave: the base's.
+  const out = Int16Array.from(labels, (l) => (l === UncoveredLabel ? 0 : l));
   let frontier: number[] = [];
   for (let i = 0; i < out.length; i++) if (out[i] >= 0) frontier.push(i);
   if (!frontier.length) return out.fill(0);
@@ -117,6 +118,25 @@ function fillLabels(labels: Int16Array, w: number, h: number): Int16Array {
     frontier = next;
   }
   return out;
+}
+
+/** The label map for the caller's masks: where the picture is said not to be used but a mask covers it, that mask's region (a used mask is often coarser than they are). */
+function coveredLabels(masks: Uint8Array[], labels: Int16Array): Int16Array {
+  return Int16Array.from(labels, (l, i) => {
+    if (l !== -1) return l;
+    for (let j = masks.length - 1; j >= 0; j--) if (masks[j][i] >= 128) return j;
+    return -1;
+  });
+}
+
+/** A region's mask as the caller gave it, fades and all; where no mask covers the padding, reaching past the islands' edges as fillLabels does. */
+function givenMaskPng(given: Uint8Array, labels: Int16Array, filled: Int16Array, w: number, h: number, region: number): Buffer {
+  const png = new PNG({ width: w, height: h });
+  for (let i = 0; i < w * h; i++) {
+    const g = labels[i] === -1 ? (filled[i] === region ? 255 : 0) : given[i];
+    png.data.set([g, g, g, 255], i * 4);
+  }
+  return PNG.sync.write(png);
 }
 
 /** A layer's mask: white where `region` is, its edge softened by half a pixel or so, not stair-stepped, with single pixels still showing.
@@ -180,7 +200,8 @@ export async function buildFromPicture(bridge: BridgeClient, lib: Library, dir: 
   const tried: string[] = [];
   let last = best;
   // Bumps the part lacks count as color does: clearly bumpier is as far as a color clearly off.
-  const offOf = (d: RegionDifference) => d.distance + (d.bumps ? 0.1 * extraBumps(d.bumps.added, d.bumps.wanted) : 0);
+  // Wear by its mean color: a real rust's grain is never the painted one's, pixel by pixel.
+  const offOf = (d: RegionDifference) => (match.regions[d.region - 1]?.kind === "wear" ? d.color : d.distance) + (d.bumps ? 0.1 * extraBumps(d.bumps.added, d.bumps.wanted) : 0);
   const far = best.difference.regions.filter((r) => offOf(r) > FarRegion && !fixed.has(r.region)).sort((a, b) => offOf(b) - offOf(a));
   for (const { region } of far) {
     const r = match.regions[region - 1];
@@ -211,7 +232,7 @@ export async function buildFromPicture(bridge: BridgeClient, lib: Library, dir: 
 const FarRegion = 0.06;
 
 /** One build: each region's surface, the masks, the material, and its bake against the picture. */
-async function buildOnce(bridge: BridgeClient, lib: Library, dir: string, archive: string, req: BuildRequest, folder: string, progress: Progress, match: MatchResult, map: { width: number; height: number; labels: Int16Array }): Promise<BuildResult> {
+async function buildOnce(bridge: BridgeClient, lib: Library, dir: string, archive: string, req: BuildRequest, folder: string, progress: Progress, match: MatchResult, map: LabelMap): Promise<BuildResult> {
   const notes: string[] = [];
   const regions: MatchRegion[] = match.regions;
 
@@ -234,7 +255,7 @@ async function buildOnce(bridge: BridgeClient, lib: Library, dir: string, archiv
     const shine = { roughness: pick?.roughness ?? fromMatch?.roughness?.name, metal: pick?.metal ?? fromMatch?.metal?.name, bumps: pick?.bumps ?? fromMatch?.bumps?.name ?? ownBumps(r, surface), tile: req.tile };
     if (color !== preset && req.newColors !== false) {
       // A color in words or hex: the surface's own when one is close, else made on a copy (New colors).
-      const c = await colorOrNew(bridge, lib, dir, archive, surface, color, SameColor);
+      const c = await colorOrNew(bridge, lib, dir, archive, surface, color, r.kind === "wear" ? WearColor : SameColor);
       notes.push(...c.notes.map((n) => `Region ${r.index + 1}: ${n}`));
       layers.push({ region: r.index + 1, share: r.share, surface: c.surface, color: c.color, ...(c.added ? { newColor: true } : {}), ...shine });
     } else {
@@ -244,14 +265,14 @@ async function buildOnce(bridge: BridgeClient, lib: Library, dir: string, archiv
 
   // One region: one surface on the part (useSurface's one-layer setup), no mask set of our own.
   if (layers.length === 1) {
-    if (!req.onPart) throw new Error("EDGEmat: the picture reads as one material, so there is nothing to layer: put it on the part itself (onPart), or use mat_apply's surface.");
+    if (!req.onPart) throw new Error(`EDGEmat: ${req.given ? "one region was given" : "the picture reads as one material"}, so there is nothing to layer: put it on the part itself (onPart), or use mat_apply's surface.`);
     progress("Writing the material");
     const l = layers[0];
     const one = await useSurface(bridge, lib, archive, req.mesh, req.part, { surface: l.surface, color: l.color, roughness: l.roughness, metal: l.metal, bumps: l.bumps, tile: l.tile }, folder, dir);
     const single: BuildResult = {
       written: one.written, setup: one.setup ?? "", mi: one.mi, materialEntry: req.part, match, mask: "",
       layerList: [{ index: 0, region: 1, share: r3(l.share), surface: l.surface, ...(l.color ? { color: l.color } : {}), ...(l.newColor ? { newColor: true } : {}) }],
-      notes: [...match.notes, ...notes, ...one.notes, "The picture reads as one material: one surface on the part, no layers."],
+      notes: [...match.notes, ...notes, ...one.notes, `${req.given ? "One region given" : "The picture reads as one material"}: one surface on the part, no layers.`],
     };
     await compare(bridge, lib, dir, archive, req, single, map, regions.length, layers.map((x) => x.surface));
     progress("Done");
@@ -279,8 +300,9 @@ async function buildOnce(bridge: BridgeClient, lib: Library, dir: string, archiv
 
   // The masks: layer 0 (the largest region) everywhere, each layer above where its region is.
   progress("Writing the masks");
-  const filled = fillLabels(map.labels, map.width, map.height);
-  const pngs = [maskPng(filled, map.width, map.height, "all"), ...regions.slice(1).map((_, i) => maskPng(filled, map.width, map.height, i + 1))];
+  const labels = map.masks ? coveredLabels(map.masks, map.labels) : map.labels;
+  const filled = fillLabels(labels, map.width, map.height);
+  const pngs = [maskPng(filled, map.width, map.height, "all"), ...regions.slice(1).map((_, i) => (map.masks ? givenMaskPng(map.masks[i + 1], labels, filled, map.width, map.height, i + 1) : maskPng(filled, map.width, map.height, i + 1)))];
   const mask = `${folder}\\${layeredFileName(req.part, req.onPart ? undefined : req.appearance)}.mlmask`;
   await importMaskSet(bridge, pngs, onDisk(archive, mask));
 
@@ -311,7 +333,7 @@ const microblendLooks = new Map<string, DetailLook | null>();
  * the picture (its mask's detail: how strong, how fine, which way). **Unverified** that this picks what a
  * modder would.
  */
-async function microblendsFor(bridge: BridgeClient, lib: Library, dir: string, map: { width: number; height: number; labels: Int16Array }, regionCount: number): Promise<string[]> {
+async function microblendsFor(bridge: BridgeClient, lib: Library, dir: string, map: LabelMap, regionCount: number): Promise<string[]> {
   const paths = lib.microblends.map((m) => m.path).filter((p) => p.toLowerCase() !== DefaultMicroblend.toLowerCase());
   await loadMicroblends(bridge, dir, paths.filter((p) => !microblendLooks.has(p)));
   for (const p of paths) {
@@ -361,7 +383,7 @@ function allOver(dir: string): string {
 }
 
 /** The bake against the picture: View in 3D's color map in the mesh's UV space, as the picture is. Fills result.difference, bake and compare. */
-async function compare(bridge: BridgeClient, lib: Library, dir: string, archive: string, req: BuildRequest, result: BuildResult, map: { width: number; height: number; labels: Int16Array }, regionCount: number, surfaces: string[]): Promise<void> {
+async function compare(bridge: BridgeClient, lib: Library, dir: string, archive: string, req: BuildRequest, result: BuildResult, map: LabelMap, regionCount: number, surfaces: string[]): Promise<void> {
   try {
     await loadSurfaceTextures(bridge, lib, dir, surfaces);
     let opened = await openSetup(bridge, lib, dir, { file: onDisk(archive, result.setup) }, result.mask || undefined);

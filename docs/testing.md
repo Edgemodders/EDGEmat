@@ -78,7 +78,7 @@ Last updated 2026-10-26.
 | [View in Shadow Box](#view-in-shadow-box) | By hand, F5 or Ctrl+F5, with the game running | The owner's ask, before 0.6.0 (EM20) | 2026-12-23 | **Passed** (the owner, all 5) |
 | [Width check](#width-check) | From `npm run width-check`, needs Chrome or Edge | The owner's finding in EM20, before 0.6.0 | 2026-12-23 | **Passed** (Claude, both pages at all 6 widths) |
 | [Cube check](#cube-check) | From `npm run cube-check` | View in Shadow Box, before 0.6.0 | 2026-12-23 | **Passed** (Claude, all 7) |
-| [Build check](#build-check) | From `node scripts/build-check.mjs` | Match a picture, T2 (after 0.5.0) | 2026-12-25 | **Passed** (Claude, all 10; the dumpster's own material built back from its bake, 0.026 from the picture; a flat part flat, in its exact color) |
+| [Build check](#build-check) | From `node scripts/build-check.mjs` | Match a picture, T2 (after 0.5.0) | 2026-12-25 | **Passed** (Claude, all 11; the dumpster's own material built back from its bake, 0.026 from the picture; a flat part flat, in its exact color) |
 | [Actions on a part in the 3D view](#actions-on-a-part-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main (07a504b or later) | REDcode #57 for EDGEmat, after 0.5.0 | 2026-12-24 | **Passed** (EDGEweb by script) |
 | [Another tool's setup](#another-tools-setup) | By hand, Ctrl+F5 | #30, after 0.5.0 | 2026-12-24 | **Passed** (EDGEweb by script) |
 | [Remove closes REDcode's tab](#remove-closes-redcodes-tab) | By hand, Ctrl+F5 | After 0.5.0 | 2026-12-24 | **Passed** (EDGEweb by script) |
@@ -1581,9 +1581,11 @@ Added 2026-12-22 (design, "Match a picture", T2 Build). `npm run build`, then `n
 8. Added 2026-12-22 (relief and size): with `metal painted`, no layer takes a surface with raised shapes (studs, corrugation), and the part's size is read though only a later look wears the part.
 9. Added 2026-12-22 (words for one color): with `metal painted` and `rust` for the brown region, that layer takes a rust surface and the others stay painted.
 10. Added 2026-12-25 (#31), a flat part of one color, `#31363b`, with a flat normal map: compared with the picture though it has no layers, its color within 0.006 and under 0.6 degrees of bumps added; the same when its choice is built again from `choices`; the same for a surface the match did not list.
+11. Added 2026-12-25 (#32), regions given by the caller: that grey with rust painted over part of it, fading at its edge, and pink lettering in no mask. The base's color is the clean grey's within 0.006 and no bumps added; the rust layer is a rust surface, with its own bumps; its mask is full inside, half at the fading edge and empty on the lettering; built again from `choices` it is the same.
 
 | Run | Result |
 |---|---|
+| 2026-12-25, Claude, dev PC, with step 11 (#32) | **Passed**, all 11. EDGEfab's vending machine body with rust painted over 15% and a pink block, `--given`: the base `#31373b` (`#31363b` clean), 0.002 from its color, 0.34 degrees of bumps added; `rust_thick_rough_01_300` where the rust was painted. Found on the way and fixed: the rust's edges were cut by the coarser used mask. Match check, unit tests, smoke and the MCP annotations check pass too. Not looked at in the game |
 | 2026-12-25, Claude, dev PC, with step 10 (#31) | **Passed**, all 10; the dumpster 0.026 from its picture without words. EDGEfab's neon vending box (`--picture`, `--normal`, `--used`, `metal paint plastic`): body 0.003 from its color with 0.32 degrees of bumps added (0.014 and 1.15 before), base 0.002 and 0.32, back 0.013 and 0.46. Unit tests, match check and smoke test pass too. Not looked at in the game |
 | 2026-12-22, Claude, dev PC, with step 9 | **Passed**, all 9: `rust_thick_rough_01_300` for the brown, painted iron for the rest |
 | 2026-12-22, Claude, dev PC, after the fine wear fix | **Passed**, all 8. Four regions and layers, 0.029 from the picture without words, 0.024 with `metal painted` |

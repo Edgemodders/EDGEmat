@@ -8,10 +8,11 @@
 // kept. 6. With three tries, no region comes out farther than with the best alone, and the files are the kept build's.
 // 7. A picture that repeats is scattered by microblends. 8. No raised shapes the picture lacks; the part's size is read.
 // 9. Words for one region name its surface, the others keep theirs. 10. A flat part of one color, with its own normal map:
-// compared, its color almost exact and no bumps added, and the same when its choice is built again (EDGEmat #31). Run `npm run build` first. Steps: docs/testing.md, "Build check".
+// compared, its color almost exact and no bumps added, and the same when its choice is built again (EDGEmat #31).
+// 11. Regions given by the caller (EDGEmat #32): the clean paint, rust as wear over it, a drawing left out. Run `npm run build` first. Steps: docs/testing.md, "Build check".
 //
 //   node scripts/build-check.mjs [--keep]
-//   node scripts/build-check.mjs --picture <file> [--words <w>]   builds that picture onto the dumpster's body and prints the answer
+//   node scripts/build-check.mjs --picture <file> [--words <w>] [--given <json of regions>]   builds that picture onto the dumpster's body and prints the answer
 
 import * as fs from "node:fs";
 import { createRequire } from "node:module";
@@ -79,7 +80,7 @@ try {
     console.log(`     the picture: ${use.setup} baked (${opened.info.layers.length} layers), ${picture}`);
   }
 
-  const r = await core.buildFromPicture(bridge, lib, dir, archive, { file: picture, words: argOf("--words"), normal: argOf("--normal"), used: argOf("--used"), tries: argOf("--picture") ? 2 : 1, mesh, part: body, onPart: true }, undefined, progress);
+  const r = await core.buildFromPicture(bridge, lib, dir, archive, { file: picture, words: argOf("--words"), normal: argOf("--normal"), used: argOf("--used"), given: argOf("--given") && JSON.parse(fs.readFileSync(argOf("--given"), "utf8")), tries: argOf("--picture") ? 2 : 1, mesh, part: body, onPart: true }, undefined, progress);
   for (const l of r.layerList) console.log(`     layer ${l.index}: region ${l.region} (${Math.round(l.share * 100)}%), ${l.surface} in ${l.color}${l.newColor ? " (a new color)" : ""}`);
   for (const n of r.notes) console.log(`     note: ${n}`);
   if (r.difference) console.log(`     difference: ${r.difference.overall} overall; ${r.difference.regions.map((x) => `region ${x.region} ${x.distance}, color ${x.color}${x.bumps ? `, bumps ${JSON.stringify(x.bumps)}` : ""}`).join("; ")}`);
@@ -156,6 +157,36 @@ try {
     const other = lib.templates.find((t) => t.name === "enameled_hq_01_30");
     const e = await core.buildFromPicture(bridge, lib, dir, archive, { ...flat, choices: [{ region: 1, surface: other.path }] }, undefined, () => undefined);
     check(good(e.difference), `10. enameled hq chosen instead: ${e.layerList[0].color}, ${JSON.stringify(e.difference?.regions[0])}`);
+  }
+  // 11. The same grey with rust painted over a fifth of it, fading at its edge, and pink lettering that no mask covers.
+  {
+    const { PNG } = require("pngjs");
+    const S = 512, image = (name, at) => {
+      const img = new PNG({ width: S, height: S });
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) img.data.set([...at(x, y), 255], (y * S + x) * 4);
+      const f = path.join(scratch, name);
+      fs.writeFileSync(f, PNG.sync.write(img));
+      return f;
+    };
+    const grey = [0x31, 0x36, 0x3b], rusts = [[0x7a, 0x45, 0x26], [0x5c, 0x33, 0x20], [0x94, 0x5a, 0x2c]];
+    const share = (x, y) => Math.max(0, Math.min(1, (130 - Math.hypot(x - 180, y - 200)) / 16 + 0.5));
+    const pink = (x, y) => x > 380 && x < 470 && y > 60 && y < 460;
+    const rustAt = (x, y) => rusts[(Math.floor(x / 9) * 7 + Math.floor(y / 7) * 5) % 3];
+    const file = image("dirty.png", (x, y) => (pink(x, y) ? [0xff, 0x50, 0xa0] : grey.map((g, k) => Math.round(g + (rustAt(x, y)[k] - g) * share(x, y)))));
+    const rust = image("rust-mask.png", (x, y) => Array(3).fill(Math.round(share(x, y) * 255)));
+    const clean = image("paint-mask.png", (x, y) => Array(3).fill(pink(x, y) ? 0 : Math.round((1 - share(x, y)) * 255)));
+    const ask = { file, normal: image("flat-512.png", () => [128, 128, 255]), words: "metal paint plastic", mesh, part: body, onPart: true, given: [{ mask: clean }, { mask: rust, words: "rust", kind: "wear" }] };
+    const a = await core.buildFromPicture(bridge, lib, dir, archive, { ...ask, tries: 2 }, undefined, () => undefined);
+    const [base, wear] = a.match.regions, d = a.difference?.regions ?? [], name = (l) => path.win32.basename(l.surface, ".mltemplate");
+    console.log(`     given: ${a.layerList.map((l) => `${name(l)} in ${l.color}`).join(", ")}; ${JSON.stringify(d)}; ${a.compare}`);
+    check(a.layerList.length === 2 && base.color.hex === "#31363b" && d[0]?.color <= 0.006 && d[0].bumps.added < 0.6, `11. the base from its own mask: ${base.color.hex}, ${JSON.stringify(d[0])}`);
+    check(/rust/.test(name(a.layerList[1])) && wear.kind === "wear" && !wear.bumps && !wear.candidates[0].bumps && d[1]?.color < 0.1, `11. rust where it was painted: ${wear.candidates.map((c) => c.title).join(", ")}; ${JSON.stringify(d[1])}`);
+    const o = await core.openSetup(bridge, lib, dir, { file: core.onDisk(archive, a.setup) }, a.mask);
+    const m = PNG.sync.read(fs.readFileSync(o.masks.files[1])), at = (x, y) => m.data[(Math.floor((y * m.height) / S) * m.width + Math.floor((x * m.width) / S)) * 4];
+    check(at(180, 200) > 240 && at(425, 260) < 15 && at(310, 200) > 60 && at(310, 200) < 200, `11. the rust layer's mask: ${at(180, 200)} inside, ${at(310, 200)} at its fading edge, ${at(425, 260)} on the lettering`);
+    const surfaceOf = (l) => l.surface.replace(/\\edgemat\\([^\\]+)$/i, "\\$1");
+    const b = await core.buildFromPicture(bridge, lib, dir, archive, { ...ask, choices: a.layerList.map((l, i) => ({ region: i + 1, surface: surfaceOf(l), color: l.newColor ? a.match.regions[i].color.hex : l.color })) }, undefined, () => undefined);
+    check(JSON.stringify(b.layerList) === JSON.stringify(a.layerList), `11. its choices built again: ${b.layerList.map((l) => `${name(l)} in ${l.color}`).join(", ")}`);
   }
 } catch (e) {
   check(false, e instanceof Error ? e.stack ?? e.message : String(e));
