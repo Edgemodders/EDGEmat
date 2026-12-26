@@ -37,6 +37,10 @@ How to keep it (the same way as [REDnode's](https://edgemodders.github.io/REDnod
 - Game Materials shows the day it was built by your clock.
 - Game Materials' filter finds a path as you type it, such as `car_paint_metallic` or `s1_055`; before, a word with an underscore found nothing.
 
+**Other**
+
+- For other tools: `renderMaterials` takes a `size` (1024 as before, 2048 or 4096), for sharp pictures of a part as large as a building's wall (#34).
+
 ## 0.5.0 (2026-12-20)
 
 <!-- nexus
