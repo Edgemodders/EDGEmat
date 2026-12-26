@@ -23,7 +23,11 @@ import { microblendLive, readMicroblend } from "./microblend";
 import type { OpenedSetup } from "./openSetup";
 import { flatTextureValue } from "./surface";
 
-/** The contract's version (REDcode `LiveVersion`): a REDcode that draws another ignores this and shows the baked maps. */
+/**
+ * The contract's version (REDcode `LiveVersion`): a REDcode that draws another ignores this and shows the baked maps.
+ * Raise it when `edgematSurface`'s name or signature changes: EDGEfab renames that function in `glsl` and calls it
+ * from its own, to lay a part's drawings over the material (EDGEmat #34).
+ */
 export const LiveVersion = 1;
 
 /** REDcode's `LiveMaterial` (REDcode `src/edgemat.ts`, #43). */
