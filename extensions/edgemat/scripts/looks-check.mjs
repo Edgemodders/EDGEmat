@@ -15,6 +15,7 @@ import * as fs from "node:fs";
 import { createRequire } from "node:module";
 import * as os from "node:os";
 import * as path from "node:path";
+import { freshOwnFolder } from "./ownFolder.mjs";
 
 const require = createRequire(import.meta.url);
 const core = require("../dist/core.js");
@@ -58,7 +59,7 @@ try {
     const proj = path.join(root, `${name}.cpmodproj`);
     if (!fs.existsSync(proj)) fs.writeFileSync(proj, `<?xml version="1.0" encoding="utf-8"?>\r\n<CP77Mod xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">\r\n  <Name>${name}</Name>\r\n</CP77Mod>\r\n`);
     const mesh = "edgemat\\tests\\looks\\dumpster_looks.mesh";
-    fs.rmSync(file("edgemat"), { recursive: true, force: true });
+    freshOwnFolder(root, file("edgemat"));
     fs.mkdirSync(path.dirname(file(mesh)), { recursive: true });
     await bridge.extract(dumpster, file(mesh));
     // red_body: the body in dark red painted iron of its own. no_graffiti: the decals hidden.

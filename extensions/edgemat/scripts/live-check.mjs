@@ -16,6 +16,7 @@ import * as fs from "node:fs";
 import { createRequire } from "node:module";
 import * as os from "node:os";
 import * as path from "node:path";
+import { freshOwnFolder } from "./ownFolder.mjs";
 import { pathToFileURL } from "node:url";
 
 const require = createRequire(import.meta.url);
@@ -50,7 +51,7 @@ if (!lib) { console.error("FAIL: no library in the cache: run npm run smoke firs
 const bridge = new core.BridgeClient({ exe: choice.exe, gamePath: game.path, dotnetRoot: choice.dotnetRoot });
 bridge.on("error", (e) => console.error(`bridge error: ${e.message}`));
 bridge.start();
-fs.rmSync(out, { recursive: true, force: true });
+freshOwnFolder(out);
 fs.mkdirSync(out, { recursive: true });
 
 // Headless Chrome, driven over its DevTools port with Node's own WebSocket.
