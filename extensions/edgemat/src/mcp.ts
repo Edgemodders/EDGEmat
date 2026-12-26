@@ -3,8 +3,8 @@
 // folder, so a Claude Code registration survives updates and each update refreshes the file. It also
 // registers the server with VS Code's own MCP support where the editor has it (1.101 and later); without
 // that API, or where it fails (EDGEkit without Copilot), nothing is registered and the rest works as before.
-// "Connect an Assistant (MCP)..." registers it with Claude Code, or copies the command or a JSON entry for
-// other clients. The server reads its keys from its environment, else from REDcode's Keys through a REDbridge
+// "Connect an Assistant (MCP)..." registers it with Claude Code or Codex, or copies the command or a JSON entry
+// for other clients (connect.ts). The server reads its keys from its environment, else from REDcode's Keys through a REDbridge
 // of its own (EDGEmat #18), so no key goes in its environment; with a REDcode that has no Keys, the keys in
 // EDGEmat's secret storage go in there as before (keys.ts, serverEnv).
 
@@ -16,6 +16,7 @@ import * as path from "node:path";
 import { revealInFileExplorer } from "./reveal";
 import { defaultCacheDir, KeyEnv, Services, type KeyService } from "./core";
 import type { Keys } from "./keys";
+import { addLine, type Assistant, connect, findAssistants, masked, type Run, SERVER, stateOf } from "./connect";
 
 type Log = (line: string) => void;
 
@@ -74,8 +75,6 @@ export function registerWithEditor(context: vscode.ExtensionContext, keys: Keys,
   }
 }
 
-const quote = (s: string) => `"${s}"`;
-
 /** Node 20 or later on the PATH, for Claude Code to run the server with; else VS Code's own binary as Node. */
 function runner(): Promise<{ command: string; env: Record<string, string> }> {
   return new Promise((resolve) => {
@@ -86,28 +85,12 @@ function runner(): Promise<{ command: string; env: Record<string, string> }> {
   });
 }
 
-/** Where Claude Code's installers put `claude` when its folder may not be on the PATH the editor got. */
-function claudeSpots(): string[] {
-  const home = os.homedir();
-  if (process.platform === "win32") {
-    const appData = process.env.APPDATA ?? path.join(home, "AppData", "Roaming");
-    return [path.join(home, ".local", "bin", "claude.exe"), path.join(appData, "npm", "claude.cmd")];
-  }
-  return [path.join(home, ".local", "bin", "claude"), path.join(home, ".claude", "local", "claude")];
-}
-
-/** `claude` when the shell finds it; else the first installed copy, quoted; else `claude`, to fail as before. */
-function claudeCommand(): Promise<string> {
-  return new Promise((resolve) => {
-    exec("claude --version", { windowsHide: true, timeout: 20000 }, (err) => {
-      if (!err) return resolve("claude");
-      const found = claudeSpots().find((p) => fs.existsSync(p));
-      resolve(found ? quote(found) : "claude");
-    });
-  });
-}
-
-/** "Connect an Assistant (MCP)...". */
+/**
+ * "Connect an Assistant (MCP)...": a "Connect ..." row for each assistant found on the PC (Claude Code and Codex, each
+ * through its own command), a "Copy the ... command" row for each, then the rows for any MCP client, last (EDGEfx's
+ * pattern for every EDGE tool). A plugin that already carries the server is said, and nothing is added beside it. The
+ * detection and the commands are in connect.ts. EDGEMAT_CONNECT_HOME points it at a scratch home folder, for tests.
+ */
 export async function connectAssistant(context: vscode.ExtensionContext, keys: Keys, log: Log): Promise<void> {
   installServer(context.extensionPath, log);
   const file = serverFile();
@@ -115,35 +98,50 @@ export async function connectAssistant(context: vscode.ExtensionContext, keys: K
     void vscode.window.showErrorMessage("EDGEmat: the MCP server file is missing. Reinstall EDGEmat, then try again. The log says why.");
     return;
   }
-  const run = await runner();
-  const args = [file];
+  const scratch = process.env.EDGEMAT_CONNECT_HOME;
+  const folder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+  const shell: Run = (line, cwd) =>
+    new Promise((resolve) => exec(line, { windowsHide: true, timeout: 60000, ...(cwd ? { cwd } : {}) }, (err, stdout, stderr) => resolve({ ok: !err, out: `${stdout}${stderr}`.trim() })));
+  const [run, found] = await Promise.all([runner(), findAssistants(scratch || os.homedir(), shell, folder, scratch ? undefined : process.env.APPDATA)]);
   // Only VS Code's own chat reads the editor's MCP registration, and EDGEkit turns that chat off (chat.disableAIFeatures);
-  // Claude Code never reads it. So the line names VS Code's chat, and only when it is on (EDGEfx's pattern, 1cd8735).
+  // Claude Code never reads it. So the line names VS Code's chat, and only when it is on.
   const chatOn = !!editorMcp() && vscode.workspace.getConfiguration("chat").get<boolean>("disableAIFeatures") !== true;
   const inEditor = chatOn ? "VS Code's own chat already sees EDGEmat's tools. For any other assistant, pick one below." : "Pick how to connect an assistant to EDGEmat's tools.";
-  const picked = await vscode.window.showQuickPick(
-    [
-      { label: "$(plug) Connect Claude Code", description: "claude mcp add edgemat ...", detail: "Registers EDGEmat for every Claude Code session, replacing an older registration. Then start a new Claude Code session.", action: "claude" as const },
-      { label: "$(terminal) Copy the Claude Code command", description: "to run it yourself", detail: "The same registration, as one line to paste in a terminal.", action: "copy" as const },
-      { label: "$(json) Copy a JSON entry", description: "for other MCP clients", detail: "The server entry for a client's MCP settings file.", action: "json" as const },
-      { label: "$(file) Reveal the server file", description: file, detail: "Any MCP client can run it with Node 20 or later.", action: "reveal" as const },
-    ],
-    { title: "EDGEmat: Connect an Assistant (MCP)", placeHolder: inEditor },
-  );
+  type Row = vscode.QuickPickItem & { act: "connect" | "copy" | "json" | "reveal"; who?: Assistant };
+  const rows: Row[] = [
+    ...found.map((a): Row => ({
+      label: `$(plug) Connect ${a.name}`,
+      description: stateOf(a),
+      detail: a.connected.plugin && (a.connected.user || a.connected.here)
+        ? "Every tool runs twice. Pick it for the line that removes EDGEmat's own entry, leaving the plugin's."
+        : a.connected.plugin
+          ? `Nothing to do: the plugin brings EDGEmat's tools to ${a.name}. A second registration would run every tool twice.`
+          : `Registers EDGEmat for every ${a.name} session, replacing an older registration. Then start a new ${a.name} session.`,
+      act: "connect", who: a,
+    })),
+    ...found.filter((a) => !a.connected.plugin).map((a): Row => ({ label: `$(terminal) Copy the ${a.name} command`, description: "to run it yourself", detail: "The same registration, as one line to paste in a terminal.", act: "copy", who: a })),
+    { label: "$(json) Copy a JSON entry", description: "for other MCP clients", detail: "The server entry for a client's MCP settings file.", act: "json" },
+    { label: "$(file) Reveal the server file", description: file, detail: "Any MCP client can run it with Node 20 or later.", act: "reveal" },
+  ];
+  const picked = await vscode.window.showQuickPick(rows, { title: "EDGEmat: Connect an Assistant (MCP)", placeHolder: inEditor });
   if (!picked) return;
-  if (picked.action === "reveal") {
+  if (picked.act === "reveal") {
     await revealInFileExplorer(file);
     return;
   }
+  const a = picked.who;
+  const node = run.command === process.execPath ? " It runs with VS Code's own Node, since Node 20 or later isn't on the PATH: connect again if VS Code moves." : "";
 
   // With REDcode's Keys the server reads the keys itself and none go in the client's settings. Else the ones
-  // EDGEmat holds, only when asked: the client keeps them in its own settings file, in plain text.
+  // EDGEmat holds, only when asked: the client keeps them in its own settings file, in plain text. Nothing is
+  // asked where nothing would be registered (a plugin has the server, or the assistant's command was not found).
   let env = { ...run.env };
   const held = await keys.serverEnv();
   const names = (Object.keys(KeyEnv) as KeyService[]).filter((id) => held[KeyEnv[id]]).map((id) => (id === "tripo" ? "Tripo" : Services[id].name));
-  // The copied command names each key EDGEmat holds as <key> (masked below), never the key itself; the
-  // user puts theirs in or leaves that -e out.
-  if (picked.action === "copy") env = { ...env, ...held };
+  const registers = picked.act === "json" || (picked.act === "connect" && !!a && a.cli && !a.connected.plugin);
+  // A copied command names each key EDGEmat holds as <key>, never the key itself; the user puts theirs in or
+  // leaves that part out.
+  if (!registers) env = { ...env, ...held };
   else if (names.length) {
     const give = await vscode.window.showQuickPick(
       [
@@ -155,46 +153,40 @@ export async function connectAssistant(context: vscode.ExtensionContext, keys: K
     if (!give) return;
     if (give.give) env = { ...env, ...held };
   }
-  const envFlags = Object.entries(env).map(([k, v]) => `-e ${k}=${v}`);
-  const command = (flags: string[]) => ["claude mcp add --scope user edgemat", ...flags, "--", quote(run.command), ...args.map(quote)].join(" ");
-  const masked = command(Object.entries(env).map(([k, v]) => `-e ${k}=${k.endsWith("_API_KEY") ? "<key>" : v}`));
 
-  if (picked.action === "copy") {
-    await vscode.env.clipboard.writeText(masked);
-    void vscode.window.showInformationMessage(names.length ? "EDGEmat: Copied. Put your key in place of <key>, or leave out that -e, then paste it in a terminal." : "EDGEmat: Copied. Paste it in a terminal, then start a new Claude Code session.");
-    log(`MCP: ${masked}`);
+  if (picked.act === "json" || !a) {
+    await vscode.env.clipboard.writeText(JSON.stringify({ [SERVER]: { command: run.command, args: [file], ...(Object.keys(env).length ? { env } : {}) } }, null, 2));
+    void vscode.window.showInformationMessage(`EDGEmat: Copied the JSON entry for EDGEmat's server.${node}`);
     return;
   }
-  if (picked.action === "json") {
-    await vscode.env.clipboard.writeText(JSON.stringify({ edgemat: { command: run.command, args, ...(Object.keys(env).length ? { env } : {}) } }, null, 2));
-    void vscode.window.showInformationMessage("EDGEmat: Copied the JSON entry for EDGEmat's server.");
+  if (picked.act === "copy") {
+    const line = addLine(a.id, { ...run, env: masked(env) }, file);
+    await vscode.env.clipboard.writeText(line);
+    void vscode.window.showInformationMessage(`EDGEmat: Copied. ${names.length ? "Put your key in place of <key>, or leave out that part, then paste it in a terminal." : `Paste it in a terminal, then start a new ${a.name} session.`}${node}`);
+    log(`MCP: ${line}`);
     return;
   }
 
-  log(`MCP: ${masked}`);
-  const shell = (line: string) => new Promise<{ ok: boolean; out: string }>((resolve) =>
-    exec(line, { windowsHide: true, timeout: 60000 }, (err, stdout, stderr) => resolve({ ok: !err, out: `${stdout}${stderr}`.trim() })),
-  );
-  // The native installer's folder (~/.local/bin) is often on the PATH of the shell Claude Code runs in but
-  // not on the user's Windows PATH, which the editor's shell gets.
-  const claude = await claudeCommand();
-  if (claude !== "claude") log(`MCP: claude is not on the PATH; using ${claude}`);
-  const viaClaude = (line: string) => line.replace(/^claude /, `${claude} `);
-  await shell(viaClaude("claude mcp remove --scope user edgemat"));
-  const added = await shell(viaClaude(command(envFlags)));
-  if (added.ok) {
-    log(`MCP: ${added.out}`);
-    const shared = await keys.shared();
-    void vscode.window.showInformationMessage(`EDGEmat is connected to Claude Code${shared ? ", reading your image service and Tripo keys from REDcode's Keys" : ""}. Start a new Claude Code session and ask it about a garment's materials.`);
+  if (a.at) log(`MCP: ${a.id} is not on the PATH; using ${a.at}`);
+  const result = await connect(a, shell, { ...run, env }, file, folder);
+  log(`MCP: ${result.line}`);
+  if (result.removed.length) log(`MCP: removed EDGEmat's earlier registration with ${a.name} (${result.removed.join(", ")})`);
+  log(`MCP: ${result.said}`);
+  const said = result.said.startsWith("EDGEmat") ? result.said : `EDGEmat: ${result.said}`;
+  if (result.ok) {
+    void vscode.window.showInformationMessage(`${said}${(await keys.shared()) ? " It reads your image service and Tripo keys from REDcode's Keys." : ""}${node}`);
     return;
   }
-  log(`MCP: claude mcp add failed: ${added.out}`);
-  const notFound = /not recognized|not found|ENOENT/i.test(added.out);
-  const choice = await vscode.window.showWarningMessage(
-    notFound ? "EDGEmat: Claude Code's claude command isn't on the PATH. Copy the command and run it where Claude Code works?" : `EDGEmat: Claude Code didn't take the server: ${added.out.split(/\r?\n/)[0]}`,
-    "Copy the Command",
-    "Show Log",
-  );
-  if (choice === "Copy the Command") await vscode.env.clipboard.writeText(masked);
+  if (a.connected.plugin) {
+    if (!result.copy) {
+      void vscode.window.showInformationMessage(said);
+      return;
+    }
+    // Connected twice: the modder's own entry is theirs to remove, so the line is only copied.
+    if ((await vscode.window.showWarningMessage(said, "Copy the Remove Command")) === "Copy the Remove Command") await vscode.env.clipboard.writeText(result.copy);
+    return;
+  }
+  const choice = await vscode.window.showWarningMessage(said, "Copy the Command", "Show Log");
+  if (choice === "Copy the Command") await vscode.env.clipboard.writeText(result.line);
   if (choice === "Show Log") void vscode.commands.executeCommand("edgemat.showLog");
 }
