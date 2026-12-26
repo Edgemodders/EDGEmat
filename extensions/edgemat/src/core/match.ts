@@ -825,14 +825,9 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
     label[i] = j;
     sums[j].Ls.push(L[i]);
   }
-  // A given region's color comes from its pure pixels, where there are enough of them.
-  let skip: Uint8Array | undefined;
   if (mine) {
     const empty = sums.flatMap((s, j) => (s.Ls.length ? [] : [j + 1]));
     if (empty.length) throw new Error(`EDGEmat: the mask of region ${empty.join(", ")} covers nothing of the picture's used part (or is too fine to see at ${LookSide} pixels, or lies wholly under a later one).`);
-    const enough = sums.map((s, j) => { let c = 0; for (let i = 0; i < bn; i++) if (mine.pure[i] && label[i] === j) c++; return c >= Math.max(20, s.Ls.length * 0.05); });
-    skip = Uint8Array.from(label, (j, i) => (j >= 0 && enough[j] && !mine.pure[i] ? 1 : 0));
-    sums.forEach((s, j) => { if (enough[j]) s.Ls = Array.from(L).filter((_, i) => label[i] === j && !skip![i]); });
   }
   const counts = split.centers.map((_, j) => { let c = 0; for (let i = 0; i < bn; i++) if (label[i] === j) c++; return c; });
   const counted = Math.max(1, counts.reduce((a, b) => a + b, 0));
@@ -843,10 +838,36 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
   });
   for (let i = 0; i < bn; i++) {
     const j = label[i];
-    if (j < 0 || skip?.[i] || L[i] < bounds[j][0] || L[i] > bounds[j][1]) continue;
+    if (j < 0 || L[i] < bounds[j][0] || L[i] > bounds[j][1]) continue;
     const o = i * 4;
     sums[j].rgb[0] += toLinear(big.data[o] / 255); sums[j].rgb[1] += toLinear(big.data[o + 1] / 255); sums[j].rgb[2] += toLinear(big.data[o + 2] / 255);
     sums[j].n++;
+  }
+  if (given) {
+    // A given region's color: from its pure pixels on the larger copy, between their 10th and 90th lightness as above.
+    // On a thin region (under half of it two pixels in from its edge) only from those two in, or one, whichever still
+    // leaves enough, and the middle half by lightness, so what blend is left counts little. A painted edge is blended with its neighbour, and thin lettering is mostly edge (black letters
+    // on a yellow sign came out brown, EDGEmat #32).
+    const img = shrink(full, LabelSide), w = img.width, h = img.height, at = givenAt(img, LabelSide);
+    split.centers.forEach((_, j) => {
+      const pure = Float32Array.from(at.labels, (l, i) => (l === j && at.pure[i] ? 1 : 0));
+      let area = 0;
+      for (const l of at.labels) if (l === j) area++;
+      const inner = blur(pure, w, h, 2, false), thin = inner.reduce((a, v) => a + (v > 0.999 ? 1 : 0), 0) < area * 0.5, trim = thin ? 0.25 : 0.1;
+      for (const step of thin ? [2, 1, 0] : [0]) {
+        const core = step === 2 ? inner : step ? blur(pure, w, h, step, false) : pure, px: { l: number; rgb: Rgb }[] = [];
+        for (let i = 0; i < core.length; i++) if (core[i] > 0.999) {
+          const rgb = [0, 1, 2].map((k) => toLinear(img.data[i * 4 + k] / 255)) as Rgb;
+          px.push({ l: lightness(...rgb), rgb });
+        }
+        if (px.length < Math.max(20, area * 0.05)) continue;
+        px.sort((a, b) => a.l - b.l);
+        const middle = px.slice(Math.floor(px.length * trim), Math.max(1, Math.ceil(px.length * (1 - trim))));
+        sums[j].rgb = [0, 1, 2].map((k) => middle.reduce((a, p) => a + p.rgb[k], 0));
+        sums[j].n = middle.length;
+        break;
+      }
+    });
   }
   // What a region's detail is measured on: its lightness and, with the part's own normal map, its X and Y slopes with
   // their blur (its larger shapes). At `side`, or finer for a region of small islands, whose edges would be all of it.

@@ -214,6 +214,22 @@ try {
     const bumpy = await core.matchPicture(bridge, lib, dir, { file, normal: save(normalMap(0.25), "bumpy-normal.png"), words: "metal paint plastic" }, progress);
     check(bumpy.regions[0].bumps.add > 2, `6. a bumpy part: its surface may be bumpy (${JSON.stringify(bumpy.regions[0].bumps)})`);
   }
+  // 7. Thin black lettering on yellow, its edges blended, given as regions (EDGEmat #32): each comes out in its own color.
+  {
+    const S = 1024, sign = new PNG({ width: S, height: S }), black = new PNG({ width: S, height: S }), yellow = new PNG({ width: S, height: S });
+    const Y = [0xe0, 0xb0, 0x20], K = [0x13, 0x1b, 0x24];
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      // Strokes about 6 pixels wide every 32, fading over 2 pixels either side.
+      const d = Math.abs((x % 32) - 16), k = Math.max(0, Math.min(1, (5 - d) / 4)), i = (y * S + x) * 4, on = k >= 0.5 ? 255 : 0;
+      sign.data.set([...Y.map((v, c) => Math.round(v + (K[c] - v) * k)), 255], i);
+      black.data.set([on, on, on, 255], i);
+      yellow.data.set([255 - on, 255 - on, 255 - on, 255], i);
+    }
+    const r = await core.matchPicture(bridge, lib, dir, { file: save(sign, "sign.png"), words: "metal paint plastic", given: [{ mask: save(yellow, "sign-yellow.png") }, { mask: save(black, "sign-black.png") }] }, progress);
+    const off = (hex, rgb) => { const a = core.toLab([1, 3, 5].map((o) => parseInt(hex.slice(o, o + 2), 16) / 255)), b = core.toLab(rgb.map((v) => v / 255)); return Math.hypot(...a.map((v, k) => v - b[k])); };
+    const [a, b] = [off(r.regions[0].color.hex, Y), off(r.regions[1].color.hex, K)];
+    check(a < 0.01 && b < 0.03, `7. thin black letters on yellow: ${r.regions.map((x) => x.color.hex).join(", ")} for #e0b020, #131b24 (${a.toFixed(3)}, ${b.toFixed(3)} off)`);
+  }
   console.log(`     pictures made for the checks: ${scratch}`);
 } catch (e) {
   check(false, e instanceof Error ? e.stack ?? e.message : String(e));
