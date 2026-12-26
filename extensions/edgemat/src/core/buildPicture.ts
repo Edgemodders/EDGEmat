@@ -13,13 +13,13 @@ import { bakeColor, bakeNormal, loadSurfaceTextures } from "./bake";
 import type { BridgeClient } from "./bridgeClient";
 import { toLab, type Rgb } from "./colors";
 import { importMaskSet } from "./importImage";
-import { findTemplate, type Library, type Progress } from "./library";
+import { dropOwnTemplate, findTemplate, type Library, type Progress } from "./library";
 import { composeMaterial } from "./compose";
 import { DefaultMicroblend } from "./edit";
 import { bumpsFor, extraBumps, lookDistance, UncoveredLabel, WearColor, lookOf, matchPicture, ReliefSeen, type DetailLook, type LabelMap, type MatchRegion, type MatchRequest, type MatchResult } from "./match";
 import { loadMicroblends, readMicroblend } from "./microblend";
 import { imageAsPng } from "./material";
-import { colorOrNew, SameColor } from "./newColor";
+import { colorOrNew, ownSurfacePath, SameColor } from "./newColor";
 import { MaskSize } from "./masks";
 import { openSetup, withSetup } from "./openSetup";
 import { layeredFileName, layerPart, partFolder, useSurface, type LayerPartResult, type PartLayer } from "./parts";
@@ -188,7 +188,9 @@ export async function buildFromPicture(bridge: BridgeClient, lib: Library, dir: 
   const match = await matchPicture(bridge, lib, dir, { ...req, labels: true, pictures: false }, progress);
   const map = match.labelMap!;
   delete match.labelMap;
-  let best = await buildOnce(bridge, lib, dir, archive, req, folder, progress, match, map);
+  // The surface copies this build adds to the project, so those of a try that is not kept can go again.
+  const made = new Set<string>();
+  let best = await buildOnce(bridge, lib, dir, archive, req, folder, progress, match, map, made);
   const tries = Math.max(1, Math.min(4, Math.round(req.tries ?? 1)));
   if (tries === 1 || !best.difference || match.regions.length < 1) return best;
 
@@ -210,7 +212,7 @@ export async function buildFromPicture(bridge: BridgeClient, lib: Library, dir: 
     const reliefNow = r.candidates.find((c) => c.surface === surfaceOf(region))?.relief ?? 0;
     for (const alt of r.candidates.filter((c) => c.surface !== surfaceOf(region) && c.relief <= Math.max(ReliefSeen, reliefNow)).slice(0, tries - 1)) {
       progress(`Region ${region}: trying ${alt.title}`);
-      const attempt = await buildOnce(bridge, lib, dir, archive, { ...req, choices: [...[...chosen.values()].filter((c) => c.region !== region), { region, surface: alt.surface }] }, folder, () => undefined, match, map);
+      const attempt = await buildOnce(bridge, lib, dir, archive, { ...req, choices: [...[...chosen.values()].filter((c) => c.region !== region), { region, surface: alt.surface }] }, folder, () => undefined, match, map, made);
       last = attempt;
       const at = attempt.difference?.regions[region - 1], d = at && r3(offOf(at));
       tried.push(`region ${region}: ${alt.title} ${d ?? "?"}`);
@@ -222,17 +224,31 @@ export async function buildFromPicture(bridge: BridgeClient, lib: Library, dir: 
     }
   }
   // The files on disk are the last attempt's: write the best again when it was not the last.
-  if (last !== best) best = await buildOnce(bridge, lib, dir, archive, { ...req, choices: [...chosen.values()] }, folder, () => undefined, match, map);
+  if (last !== best) best = await buildOnce(bridge, lib, dir, archive, { ...req, choices: [...chosen.values()] }, folder, () => undefined, match, map, made);
+  dropUnused(archive, made, best);
   if (tried.length) best.notes.push(`Tried other surfaces where a region came out far from the picture (over ${FarRegion}): ${tried.join("; ")}.`);
   progress("Done");
   return best;
+}
+
+/** Deletes the surface copies made for tries that were not kept. Only files this build made: a copy the project had before is never in `made`. */
+function dropUnused(archive: string, made: Set<string>, kept: BuildResult): void {
+  const used = new Set(kept.layerList.map((l) => l.surface.toLowerCase()));
+  for (const surface of made) {
+    if (used.has(surface.toLowerCase())) continue;
+    const file = onDisk(archive, surface);
+    fs.rmSync(file, { force: true });
+    dropOwnTemplate(surface);
+    // The folders made for it, up to the project's own, while they are empty.
+    for (let d = path.dirname(file); d.length > archive.length && !fs.readdirSync(d).length; d = path.dirname(d)) fs.rmdirSync(d);
+  }
 }
 
 /** A region this far from the picture (mean OKLab distance) tries other candidates when `tries` allows (**unverified** threshold). */
 const FarRegion = 0.06;
 
 /** One build: each region's surface, the masks, the material, and its bake against the picture. */
-async function buildOnce(bridge: BridgeClient, lib: Library, dir: string, archive: string, req: BuildRequest, folder: string, progress: Progress, match: MatchResult, map: LabelMap): Promise<BuildResult> {
+async function buildOnce(bridge: BridgeClient, lib: Library, dir: string, archive: string, req: BuildRequest, folder: string, progress: Progress, match: MatchResult, map: LabelMap, made: Set<string>): Promise<BuildResult> {
   const notes: string[] = [];
   const regions: MatchRegion[] = match.regions;
 
@@ -255,7 +271,9 @@ async function buildOnce(bridge: BridgeClient, lib: Library, dir: string, archiv
     const shine = { roughness: pick?.roughness ?? fromMatch?.roughness?.name, metal: pick?.metal ?? fromMatch?.metal?.name, bumps: pick?.bumps ?? fromMatch?.bumps?.name ?? ownBumps(r, surface), tile: req.tile };
     if (color !== preset && req.newColors !== false) {
       // A color in words or hex: the surface's own when one is close, else made on a copy (New colors).
+      const copy = ownSurfacePath(surface), had = fs.existsSync(onDisk(archive, copy));
       const c = await colorOrNew(bridge, lib, dir, archive, surface, color, r.kind === "wear" ? WearColor : SameColor);
+      if (c.added && !had) made.add(copy);
       notes.push(...c.notes.map((n) => `Region ${r.index + 1}: ${n}`));
       layers.push({ region: r.index + 1, share: r.share, surface: c.surface, color: c.color, ...(c.added ? { newColor: true } : {}), ...shine });
     } else {

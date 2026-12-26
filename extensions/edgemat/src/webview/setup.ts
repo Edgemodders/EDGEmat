@@ -151,7 +151,7 @@ function render(d: Extract<SetupPageData, { kind: "setup" }>): void {
     ` · ratio ${Math.round(info.ratio * 1000) / 1000}`,
     raw(`useNormal ${info.useNormal} · WolvenKit JSON ${info.jsonVersion}`)));
   head.append(el("div", { class: "editbar" },
-    d.edit.dirty ? el("span", { class: "dirty" }, "Edited, not saved yet.") : "Select a layer to change it.",
+    d.edit.dirty ? el("span", { class: "dirty" }, "Edited, not saved yet.") : el("span", {}, "Select a layer to change it."),
     d.edit.words ? `${d.edit.words}; Ctrl+Z undoes.`
       : d.edit.owned ? "Ctrl+S saves it; Ctrl+Z undoes."
       : d.edit.saves === "file" ? "Ctrl+S saves this project file; Ctrl+Z undoes."

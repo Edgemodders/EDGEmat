@@ -109,6 +109,8 @@ try {
   } else check(false, "5. region 1 has no second candidate");
   // 6. The search: with three tries a region far from the picture tries its next candidates; none comes out
   // farther than with the best alone, and the files on disk are the kept build's.
+  const copies = () => fs.readdirSync(archive, { recursive: true }).map((p) => String(p).replace(/\//g, "\\").toLowerCase()).filter((p) => /\\edgemat\\[^\\]+\.mltemplate$/.test(p));
+  const copiesBefore = new Set(copies());
   const r3 = await core.buildFromPicture(bridge, lib, dir, archive, { file: picture, mesh, part: body, onPart: true, tries: 3 }, undefined, () => undefined);
   const before = r.difference?.regions ?? [], after = r3.difference?.regions ?? [];
   const noWorse = after.every((a, i) => a.distance <= (before[i]?.distance ?? Infinity) + 0.002);
@@ -118,6 +120,8 @@ try {
   console.log(`     ${tried ?? "no region over 0.06: nothing tried"}`);
   check(noWorse && JSON.stringify(onDisk) === JSON.stringify(kept),
     `6. three tries: ${after.map((a) => `region ${a.region} ${a.distance}`).join(", ")} (with the best alone ${before.map((b) => b.distance).join(", ")}); the setup on disk is the kept build's`);
+  const keptPaths = new Set(r3.layerList.map((l) => l.surface.toLowerCase())), left = copies().filter((p) => !copiesBefore.has(p) && !keptPaths.has(p));
+  check(!left.length, `6. no surface copy left from a try that was not kept${left.length ? `: ${left.join(", ")}` : ` (${copies().length} in the project, ${copiesBefore.size} before)`}`);
   // 7. A picture that repeats: the layers above the base scattered by microblends, as Compose does.
   const r4 = await core.buildFromPicture(bridge, lib, dir, archive, { file: picture, mesh, part: body, onPart: true, layout: "tile" }, undefined, () => undefined);
   const opened4 = await core.openSetup(bridge, lib, dir, { file: core.onDisk(archive, r4.setup) }, r4.mask);

@@ -160,6 +160,11 @@ export function addOwnTemplate(t: Template): void {
 }
 
 /** Whether a surface at this game path was read from a project. */
+/** Forgets a project's own surface copy, for one that was made and then not kept. */
+export function dropOwnTemplate(p: string): void {
+  ownTemplates.delete(p.toLowerCase());
+}
+
 export const isOwnTemplate = (p: string) => ownTemplates.has(p.toLowerCase());
 
 /** The surface at a game path: a project's own first, then the game's in the library. */

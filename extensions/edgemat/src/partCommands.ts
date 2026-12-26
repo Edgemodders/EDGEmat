@@ -402,7 +402,7 @@ export function registerPartCommands(host: PartHost): vscode.Disposable[] {
       );
       if (match.regions.length < 2) return regionWords;
       const items: Item[] = [
-        { label: "$(check) Build it", detail: "Each color below becomes a layer of the surface named beside it." },
+        { label: "$(check) Build it", detail: "Each color below becomes a layer: the surface named beside it, or its next best when that comes out closer." },
         { label: "The picture's colors: choose one to say what it is made of", kind: vscode.QuickPickItemKind.Separator },
         ...match.regions.map((r): Item => ({
           label: `${r.color.plain}, ${Math.round(r.share * 100)}%`,
