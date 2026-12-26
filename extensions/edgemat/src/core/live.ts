@@ -16,7 +16,7 @@
 // glTF exports and pictures use them, and REDcode falls back to them when the shader does not compile.
 
 import * as fs from "node:fs";
-import { isFlatNormal, levelPreset, normalStrength, surfaceTextureFile, Uncovered } from "./bake";
+import { isFlatNormal, levelPreset, normalStrength, surfaceTextureFile, textureSide, Uncovered } from "./bake";
 import { templatesByPath, type Library, type Template } from "./library";
 import { CutSoftness } from "./masks";
 import { microblendLive, readMicroblend } from "./microblend";
@@ -99,21 +99,22 @@ interface Gathered {
 }
 
 /** The layers that show (shown, with a mask), top first, and the images they need. */
-function gather(o: OpenedSetup, lib: Library | undefined, dir: string): Gathered | undefined {
+function gather(o: OpenedSetup, lib: Library | undefined, dir: string, size: number): Gathered | undefined {
   const { masks, setup, info } = o;
   if (!masks) return undefined;
   lib ??= o.templates;
   const byPath = templatesByPath(lib);
   const arrays = { masks: new ArrayOf(), color: new ArrayOf(), rough: new ArrayOf(), metal: new ArrayOf(), normal: new ArrayOf(), micro: new ArrayOf() };
-  const surface = (into: ArrayOf, texture: string | undefined) => {
+  const surface = (into: ArrayOf, texture: string | undefined, side: number) => {
     if (!texture) return -1;
-    const file = surfaceTextureFile(dir, texture);
+    const fine = surfaceTextureFile(dir, texture, side);
+    const file = fs.existsSync(fine) ? fine : surfaceTextureFile(dir, texture);
     return fs.existsSync(file) ? into.add(file) : -1;
   };
   // A grey map: a flat default's value, or the texture; without either, `fallback` (the bake's 0.5 or default).
-  const grey = (into: ArrayOf, texture: string | undefined, fallback: number) => {
+  const grey = (into: ArrayOf, texture: string | undefined, fallback: number, side: number) => {
     const flat = texture ? flatTextureValue(texture) : fallback;
-    const at = flat === undefined ? surface(into, texture) : -1;
+    const at = flat === undefined ? surface(into, texture, side) : -1;
     return { at, flat: flat ?? 0.5 };
   };
   const levels = (t: Template | undefined, kinds: ["roughLevelsIn", "roughLevelsOut"] | ["metalLevelsIn", "metalLevelsOut"], names: [string, string]): [number, number, number, number] => {
@@ -127,6 +128,7 @@ function gather(o: OpenedSetup, lib: Library | undefined, dir: string): Gathered
     const r = setup.layers[i];
     const t = byPath.get(r.material.toLowerCase());
     const mb = readMicroblend(dir, r.microblend);
+    const side = textureSide(size, l.tiling);
     const live = mb ? microblendLive(dir, r.microblend) : undefined;
     const normalTexture = isFlatNormal(t?.textures.normal) ? undefined : t?.textures.normal;
     layers.push({
@@ -136,11 +138,11 @@ function gather(o: OpenedSetup, lib: Library | undefined, dir: string): Gathered
       opacity: Math.min(1, Math.max(0, r.opacity)),
       // A color the surface lacks shows white in the game; describeSetup gives it as 1, 1, 1.
       color: (l.color?.rgb ?? [0.5, 0.5, 0.5]).map((c) => Math.max(0, c)) as [number, number, number],
-      colorAt: surface(arrays.color, t?.textures.color),
+      colorAt: surface(arrays.color, t?.textures.color, side),
       // Without a template the game's defaults: white roughness, black metal.
-      rough: { ...grey(arrays.rough, t?.textures.roughness, 1), levels: levels(t, ["roughLevelsIn", "roughLevelsOut"], [r.roughLevelsIn, r.roughLevelsOut]) },
-      metal: { ...grey(arrays.metal, t?.textures.metalness, 0), levels: levels(t, ["metalLevelsIn", "metalLevelsOut"], [r.metalLevelsIn, r.metalLevelsOut]) },
-      normal: { at: surface(arrays.normal, normalTexture), strength: normalStrength(t, r.normalStrength) },
+      rough: { ...grey(arrays.rough, t?.textures.roughness, 1, side), levels: levels(t, ["roughLevelsIn", "roughLevelsOut"], [r.roughLevelsIn, r.roughLevelsOut]) },
+      metal: { ...grey(arrays.metal, t?.textures.metalness, 0, side), levels: levels(t, ["metalLevelsIn", "metalLevelsOut"], [r.metalLevelsIn, r.metalLevelsOut]) },
+      normal: { at: surface(arrays.normal, normalTexture, side), strength: normalStrength(t, r.normalStrength) },
       micro: mb && {
         // A flat microblend without bumps is one number; the rest are images.
         at: live && (mb.size > 1 || live.bumpy) ? arrays.micro.add(live.file) : -1,
@@ -246,13 +248,14 @@ ${has.global ? `  vec2 g = texture(edgematGlobal, uv).rg * 2.0 - 1.0;
 
 /**
  * A layered material as a live shader for REDcode's 3D view, from the same images and numbers the bake
- * uses. `global`: its global normal as a PNG file. Undefined without a mask set or a layer that shows.
+ * uses. `global`: its global normal as a PNG file. `size`: the bake's side beside it; past the usual one, a
+ * surface that repeats few times is sent with larger textures (textureSide). Undefined without a mask set or a layer that shows.
  */
-export function liveMaterial(o: OpenedSetup, lib: Library | undefined, dir: string, global?: string): { material: LiveMaterial; shape: string } | undefined {
+export function liveMaterial(o: OpenedSetup, lib: Library | undefined, dir: string, global?: string, size = 0): { material: LiveMaterial; shape: string } | undefined {
   // For tests (REDcode's L4 and L5): EDGEMAT_LIVE=off sends none, =broken a shader that does not compile.
   const mode = process.env.EDGEMAT_LIVE?.toLowerCase();
   if (mode === "off") return undefined;
-  const p = plan(o, lib, dir, global);
+  const p = plan(o, lib, dir, global, size);
   if (!p) return undefined;
   if (mode === "broken") p.glsl += "\nthis is not GLSL; // EDGEMAT_LIVE=broken\n";
   const read = (f: string) => new Uint8Array(fs.readFileSync(f));
@@ -273,8 +276,8 @@ export function liveUniforms(o: OpenedSetup, lib: Library | undefined, dir: stri
 }
 
 /** Which files go in which sampler, the shader, its numbers, and the shape (shader and files) they make. */
-function plan(o: OpenedSetup, lib: Library | undefined, dir: string, global?: string) {
-  const g = gather(o, lib, dir);
+function plan(o: OpenedSetup, lib: Library | undefined, dir: string, global?: string, size = 0) {
+  const g = gather(o, lib, dir, size);
   if (!g) return undefined;
   const arrays: Record<string, { files: string[]; colour: boolean; repeat: boolean }> = {};
   const moved = {} as Record<keyof Gathered["arrays"], number[]>;

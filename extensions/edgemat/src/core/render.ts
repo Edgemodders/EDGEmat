@@ -9,7 +9,7 @@
 // with glTF's conventions, green up, so green is turned over before sending (viewerNormal).
 
 import * as fs from "node:fs";
-import { bakeCoat, bakeColor, bakeNormal, bakeShine, isFlatNormal } from "./bake";
+import { bakeCoat, bakeColor, bakeNormal, bakeShine, bakeSide, BakeSize, isFlatNormal, loadSurfaceTextures, releaseFineTextures, textureSide, type BakeSide } from "./bake";
 import type { BridgeClient } from "./bridgeClient";
 import { Desk } from "./desk";
 import { isFilePath, namedMaterials, meshMaterials, type HairStop, type MaterialUse } from "./find";
@@ -77,6 +77,12 @@ export interface RenderRequest {
   appearance?: string;
   /** The material names to render. */
   materials?: string[];
+  /**
+   * The largest side of the maps, in pixels: 1024 (the default), 2048 or 4096; another number goes to the next one
+   * up. For a part so large that 1024 pixels over its UV square blur the surface (EDGEmat #34). A larger one takes
+   * about 4 times as long per step. `live`, where a viewer runs it, is sharp at any size and needs this less.
+   */
+  size?: number;
 }
 
 /**
@@ -97,19 +103,23 @@ export async function renderMaterials(bridge: BridgeClient, lib: Library | undef
     : (await meshMaterials(bridge, req.mesh, req.appearance ?? "default", [root, back]))[0]?.materials ?? [];
   const local = (p: string) => [root, back].map((r) => (r ? onDisk(r, p) : "")).find((f) => f && fs.existsSync(f));
   const out: Record<string, RenderedMaterial> = {};
+  const size = bakeSide(req.size);
   for (const use of uses) {
     try {
       const editing = use.multilayered && use.setup ? live?.(use.setup, back ? [root, back] : [root]) : undefined;
       let maps: Maps;
       if (editing) {
-        const global = await globalNormal(bridge, dir, use, local, log);
-        const [m, shape] = layeredMaps(editing, lib, dir, global, !!opts.basic, use.coat);
+        const global = await globalNormal(bridge, dir, use, local, log, size);
+        await fineTextures(bridge, lib, dir, editing, size);
+        const [m, shape] = layeredMaps(editing, lib, dir, global, !!opts.basic, use.coat, size, true);
         maps = m;
         if (m.baseColor && m.live && shape) opts.onLive?.({ material: use.name, setup: editing, global, shape });
-      } else maps = await materialMaps(bridge, lib, dir, use, local, log, !!opts.basic);
+      } else maps = await materialMaps(bridge, lib, dir, use, local, log, !!opts.basic, size);
       if (maps.baseColor) out[use.name] = { ...maps, fidelity: "approximate" };
     } catch (e) {
       log(`3D view, ${use.name}: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      releaseFineTextures();
     }
   }
   return out;
@@ -121,14 +131,15 @@ const bytes = (png: string | Buffer | Uint8Array | undefined) => (typeof png ===
 /**
  * A layered material's baked maps: color (or the flat color map without a mask set), roughness, metal and
  * bumps, and unless `basic` its live shader (live.ts) beside them, with the shader's shape. `global`: its
- * global normal, as a PNG file.
+ * global normal, as a PNG file. `editing`: a setup open in an editor, whose shader keeps the usual textures,
+ * so an edit's numbers still fit it (liveUniforms).
  */
-function layeredMaps(opened: OpenedSetup, lib: Library | undefined, dir: string, global: string | undefined, basic: boolean, coat?: MaterialUse["coat"]): [Maps, string | undefined] {
-  const shine = bakeShine(opened, lib, dir);
-  const normal = bakeNormal(opened, lib, dir, global);
-  const live = basic ? undefined : liveMaterial(opened, lib, dir, global);
+function layeredMaps(opened: OpenedSetup, lib: Library | undefined, dir: string, global: string | undefined, basic: boolean, coat: MaterialUse["coat"], size: BakeSide, editing = false): [Maps, string | undefined] {
+  const shine = bakeShine(opened, lib, dir, size);
+  const normal = bakeNormal(opened, lib, dir, global, size);
+  const live = basic ? undefined : liveMaterial(opened, lib, dir, global, editing ? 0 : size);
   return [{
-    baseColor: bytes(bakeColor(opened, lib, dir) ?? opened.composite?.file),
+    baseColor: bytes(bakeColor(opened, lib, dir, size) ?? opened.composite?.file),
     normal: normal ? writePng(viewerNormal(readPng(fs.readFileSync(normal)))) : undefined,
     roughness: bytes(shine?.roughness),
     metalness: bytes(shine?.metalness),
@@ -149,17 +160,28 @@ function coatMaps(opened: OpenedSetup, dir: string, coat: NonNullable<MaterialUs
   return { clearcoat: 1, clearcoatMap: bytes(baked.file), coatTint: { facing: unit(coat.tintFacing), grazing: unit(coat.tintGrazing), bias: coat.tintBias } };
 }
 
-/** A texture as a PNG file, from the mesh's project when it has a copy there, else from the game. */
-function textureFile(bridge: BridgeClient, dir: string, p: string, local: (p: string) => string | undefined): Promise<string> {
+/** For a larger bake: the larger textures of the layers that repeat too few times for the usual ones. */
+async function fineTextures(bridge: BridgeClient, lib: Library | undefined, dir: string, opened: OpenedSetup, size: BakeSide): Promise<void> {
+  if (size === BakeSize) return;
+  const fine = new Map<number, string[]>();
+  opened.info.layers.forEach((l, i) => {
+    const side = textureSide(size, l.tiling);
+    if (l.shown && side !== textureSide(BakeSize, l.tiling)) fine.set(side, [...(fine.get(side) ?? []), opened.setup.layers[i].material]);
+  });
+  for (const [side, materials] of fine) await loadSurfaceTextures(bridge, lib ?? opened.templates, dir, materials, side);
+}
+
+/** A texture as a PNG file, from the mesh's project when it has a copy there, else from the game, at most `size` on its longer side. */
+function textureFile(bridge: BridgeClient, dir: string, p: string, local: (p: string) => string | undefined, size: BakeSide): Promise<string> {
   const file = local(p);
-  return wholeTexture(bridge, dir, file ? { file } : { gamePath: p });
+  return wholeTexture(bridge, dir, file ? { file } : { gamePath: p }, size);
 }
 
 /** A layered material's global normal (a garment's folds) as a PNG file; undefined when it is flat or cannot be read. */
-async function globalNormal(bridge: BridgeClient, dir: string, use: MaterialUse, local: (p: string) => string | undefined, log: (line: string) => void): Promise<string | undefined> {
+async function globalNormal(bridge: BridgeClient, dir: string, use: MaterialUse, local: (p: string) => string | undefined, log: (line: string) => void, size: BakeSide): Promise<string | undefined> {
   if (isFlatNormal(use.globalNormal)) return undefined;
   try {
-    return await textureFile(bridge, dir, use.globalNormal!, local);
+    return await textureFile(bridge, dir, use.globalNormal!, local, size);
   } catch (e) {
     log(`3D view, ${use.name}: ${use.globalNormal}: ${e instanceof Error ? e.message : String(e)}`);
     return undefined;
@@ -184,14 +206,16 @@ export function viewerNormal(map: Image): Image {
 }
 
 /** The maps that show a material: its colors (undefined when there are none to show) and, when it has them, its shine. */
-async function materialMaps(bridge: BridgeClient, lib: Library | undefined, dir: string, use: MaterialUse, local: (p: string) => string | undefined, log: (line: string) => void, basic: boolean): Promise<Maps> {
+async function materialMaps(bridge: BridgeClient, lib: Library | undefined, dir: string, use: MaterialUse, local: (p: string) => string | undefined, log: (line: string) => void, basic: boolean, size: BakeSide): Promise<Maps> {
   if (use.multilayered) {
     if (!use.setup) return {};
     const file = local(use.setup);
     const source: SetupSource = file ? { file, gamePath: use.setup } : { gamePath: use.setup };
-    return layeredMaps(await openSetup(bridge, lib, dir, source, use.mask ? local(use.mask) ?? use.mask : undefined), lib, dir, await globalNormal(bridge, dir, use, local, log), basic, use.coat)[0];
+    const opened = await openSetup(bridge, lib, dir, source, use.mask ? local(use.mask) ?? use.mask : undefined);
+    await fineTextures(bridge, lib, dir, opened, size);
+    return layeredMaps(opened, lib, dir, await globalNormal(bridge, dir, use, local, log, size), basic, use.coat, size)[0];
   }
-  const texture = (p: string) => textureFile(bridge, dir, p, local);
+  const texture = (p: string) => textureFile(bridge, dir, p, local, size);
   // A map that cannot be read is taken as the default's flat value, so one bad texture leaves the rest.
   const read = async (p: string | undefined): Promise<Image | undefined> => {
     if (!p) return undefined;

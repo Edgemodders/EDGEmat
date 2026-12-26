@@ -38,8 +38,16 @@ import { flatTextureValue } from "./surface";
 
 /** The baked map's side, in pixels. */
 export const BakeSize = 1024;
+/** Sizes a bake can have: the usual one, and larger ones for a part so large that a pixel would span centimetres (EDGEmat #34). */
+export type BakeSide = 1024 | 2048 | 4096;
+/** The bake size for a side asked for in pixels: the next one up, 4096 at most. */
+export const bakeSide = (size?: number): BakeSide => (!size || !(size > 1024) ? 1024 : size <= 2048 ? 2048 : 4096);
 /** Surface textures are read at most this size on a side. */
 const TextureSide = 512;
+/** The same for a larger bake, where one repeat of the surface covers more pixels than TextureSide. */
+const FineTextureSide = 1024;
+/** How large a surface's textures are read for a layer tiled `tiling` times in a bake of `size`. */
+export const textureSide = (size: number, tiling: number): number => (size > BakeSize && size / (tiling || 1) > TextureSide ? FineTextureSide : TextureSide);
 /** What no layer covers: a dark grey, as the flat color map shows it. */
 export const Uncovered = 0.12;
 
@@ -52,6 +60,14 @@ interface Mips {
 }
 
 const mipsRead = new Map<string, Mips | null>();
+/** The keys in mipsRead of FineTextureSide textures (about 20 MB each), kept for one render only. */
+const fineRead = new Set<string>();
+
+/** Lets go of the large textures read for a larger bake. */
+export function releaseFineTextures(): void {
+  for (const k of fineRead) mipsRead.delete(k);
+  fineRead.clear();
+}
 
 /** Box-filtered halves down to one pixel. The texture is made square by sampling, which tiling hides. `raw`: data maps (roughness, metal), kept as stored, not taken to linear light. */
 function makeMips(png: PNG, raw = false): Mips {
@@ -76,14 +92,18 @@ function makeMips(png: PNG, raw = false): Mips {
 }
 
 /** A surface texture's cached PNG (loadSurfaceTextures), whether it is there yet or not. */
-export function surfaceTextureFile(dir: string, gamePath: string): string {
-  return wholeTextureFile(dir, { gamePath }, TextureSide);
+export function surfaceTextureFile(dir: string, gamePath: string, side = TextureSide): string {
+  return wholeTextureFile(dir, { gamePath }, side);
 }
 
 /** A cached surface texture, or undefined when it is not cached yet (loadSurfaceTextures) or unreadable. */
-function readSurfaceTexture(dir: string, gamePath: string, raw = false): Mips | undefined {
-  const file = wholeTextureFile(dir, { gamePath }, TextureSide);
+function readSurfaceTexture(dir: string, gamePath: string, raw = false, side = TextureSide): Mips | undefined {
+  const file = wholeTextureFile(dir, { gamePath }, side);
   const key = raw ? `${file}|raw` : file;
+  if (side !== TextureSide) {
+    if (!fs.existsSync(file)) return readSurfaceTexture(dir, gamePath, raw);
+    fineRead.add(key);
+  }
   if (mipsRead.has(key)) return mipsRead.get(key) ?? undefined;
   if (!fs.existsSync(file)) return undefined;
   let mips: Mips | null = null;
@@ -111,17 +131,20 @@ export function isFlatNormal(texture?: string): boolean {
   return !texture || /(^|\\)surfaces\\materials\\default\\default_n\.xbm$|^engine\\textures\\editor\\normal\.xbm$/i.test(texture);
 }
 
-/** The surface textures of these templates (game paths), cached for bakeColor, bakeShine and bakeNormal: color, roughness, metal and normal (not the game's flat defaults). One that fails is left out. */
-export async function loadSurfaceTextures(bridge: BridgeClient, lib: Library | undefined, dir: string, templates: string[]): Promise<void> {
+/** The surface textures of these templates (game paths), cached for bakeColor, bakeShine and bakeNormal: color, roughness, metal and normal (not the game's flat defaults). One that fails is left out. `side`: how large (textureSide). */
+export async function loadSurfaceTextures(bridge: BridgeClient, lib: Library | undefined, dir: string, templates: string[], side = TextureSide): Promise<void> {
   const byPath = templatesByPath(lib);
   for (const t of new Set(templates.map((p) => p.toLowerCase()))) {
     const textures = byPath.get(t)?.textures;
     for (const texture of [textures?.color, textures?.roughness, textures?.metalness, isFlatNormal(textures?.normal) ? undefined : textures?.normal]) {
       if (!texture || (texture !== textures?.color && flatTextureValue(texture) !== undefined)) continue;
-      await wholeTexture(bridge, dir, { gamePath: texture }, TextureSide).catch(() => undefined);
+      await wholeTexture(bridge, dir, { gamePath: texture }, side).catch(() => undefined);
     }
   }
 }
+
+/** What a larger bake adds to its cache name, so the usual size keeps the names it had: its side, and how large its textures were read. */
+const larger = (S: BakeSide, mips: (Mips | undefined)[]) => (S === BakeSize ? [] : [S, mips.map((m) => m?.levels[0].size)]);
 
 /** Bilinear sample of a mip level at texture coordinates (u, v), wrapping. Writes into `out`. */
 function sample(level: Mips["levels"][number], u: number, v: number, out: number[]): void {
@@ -144,11 +167,11 @@ function weightAt(w: Float32Array, u: number, v: number): number {
 }
 
 /**
- * The setup's color as the game draws it (hypotheses above), BakeSize square in texture space, written to
+ * The setup's color as the game draws it (hypotheses above), `S` square in texture space, written to
  * the cache under `dir`. Undefined without a mask set. Surface textures not cached yet (loadSurfaceTextures)
  * are drawn neutral, so the colors still come out right, without their grain.
  */
-export function bakeColor(o: OpenedSetup, lib: Library | undefined, dir: string): string | undefined {
+export function bakeColor(o: OpenedSetup, lib: Library | undefined, dir: string, S: BakeSide = BakeSize): string | undefined {
   const { masks, setup, info } = o;
   if (!masks) return undefined;
   lib ??= o.templates;
@@ -166,20 +189,19 @@ export function bakeColor(o: OpenedSetup, lib: Library | undefined, dir: string)
       tiling: l.tiling || 1,
       offset: [r.offsetU, r.offsetV],
       texture,
-      mips: texture ? readSurfaceTexture(dir, texture) : undefined,
+      mips: texture ? readSurfaceTexture(dir, texture, false, textureSide(S, l.tiling)) : undefined,
     };
   });
 
   const stamp = "file" in o.source && fs.existsSync(o.source.file) ? fs.statSync(o.source.file).mtimeMs : "";
   const id = "file" in o.source ? o.source.file : o.source.gamePath;
   const key = crypto.createHash("sha1")
-    .update(JSON.stringify(["bake-color-1", CutVersion, id, stamp, masks.files[0], layers.map((l) => [l.shown, l.opacity, l.color, l.tiling, l.offset, l.texture, !!l.mips, l.microblend && [setup.layers[layers.indexOf(l)].microblend, l.microblend.tile, l.microblend.offsetU, l.microblend.offsetV, l.microblend.mask.size]])]))
+    .update(JSON.stringify(["bake-color-1", CutVersion, id, stamp, masks.files[0], layers.map((l) => [l.shown, l.opacity, l.color, l.tiling, l.offset, l.texture, !!l.mips, l.microblend && [setup.layers[layers.indexOf(l)].microblend, l.microblend.tile, l.microblend.offsetU, l.microblend.offsetV, l.microblend.mask.size]]), ...larger(S, layers.map((l) => l.mips))]))
     .digest("hex").slice(0, 20);
   const file = path.join(dir, "bakes", `${key}.color.png`);
   if (fs.existsSync(file)) return file;
 
   const { weights, remain } = coverage(masks, layers);
-  const S = BakeSize;
   const rgb = new Float32Array(S * S * 3);
   const texel = [0, 0, 0];
   for (const [i, w] of weights) {
@@ -270,19 +292,19 @@ export function levelPreset(t: Template | undefined, kind: Extract<PresetKind, "
 }
 
 /**
- * The setup's shine as the game draws it (hypotheses at the top), BakeSize square in texture space, as
+ * The setup's shine as the game draws it (hypotheses at the top), `S` square in texture space, as
  * grey PNGs in the cache under `dir`: `roughness` (white is rough) and `metalness` (white is metal; left
  * out when nothing is metal). Undefined without a mask set. Textures not cached yet (loadSurfaceTextures)
  * are taken as mid grey.
  */
-export function bakeShine(o: OpenedSetup, lib: Library | undefined, dir: string): { roughness: string; metalness?: string } | undefined {
+export function bakeShine(o: OpenedSetup, lib: Library | undefined, dir: string, S: BakeSide = BakeSize): { roughness: string; metalness?: string } | undefined {
   const { masks, setup, info } = o;
   if (!masks) return undefined;
   lib ??= o.templates;
   const byPath = templatesByPath(lib);
-  const channel = (texture: string | undefined, fallback: number) => {
+  const channel = (texture: string | undefined, fallback: number, side: number) => {
     const flat = texture ? flatTextureValue(texture) : fallback;
-    return { texture, flat, mips: flat === undefined && texture ? readSurfaceTexture(dir, texture, true) : undefined };
+    return { texture, flat, mips: flat === undefined && texture ? readSurfaceTexture(dir, texture, true, side) : undefined };
   };
   const layers = info.layers.map((l, i) => {
     const r = setup.layers[i];
@@ -295,15 +317,15 @@ export function bakeShine(o: OpenedSetup, lib: Library | undefined, dir: string)
       tiling: l.tiling || 1,
       offset: [r.offsetU, r.offsetV],
       // Without a template the game's defaults: white roughness, black metal.
-      rough: { ...channel(t?.textures.roughness, 1), levels: [levelPreset(t, "roughLevelsIn", r.roughLevelsIn), levelPreset(t, "roughLevelsOut", r.roughLevelsOut)] },
-      metal: { ...channel(t?.textures.metalness, 0), levels: [levelPreset(t, "metalLevelsIn", r.metalLevelsIn), levelPreset(t, "metalLevelsOut", r.metalLevelsOut)] },
+      rough: { ...channel(t?.textures.roughness, 1, textureSide(S, l.tiling)), levels: [levelPreset(t, "roughLevelsIn", r.roughLevelsIn), levelPreset(t, "roughLevelsOut", r.roughLevelsOut)] },
+      metal: { ...channel(t?.textures.metalness, 0, textureSide(S, l.tiling)), levels: [levelPreset(t, "metalLevelsIn", r.metalLevelsIn), levelPreset(t, "metalLevelsOut", r.metalLevelsOut)] },
     };
   });
 
   const stamp = "file" in o.source && fs.existsSync(o.source.file) ? fs.statSync(o.source.file).mtimeMs : "";
   const id = "file" in o.source ? o.source.file : o.source.gamePath;
   const key = crypto.createHash("sha1")
-    .update(JSON.stringify(["bake-shine-1", CutVersion, id, stamp, masks.files[0], layers.map((l, i) => [l.shown, l.opacity, l.tiling, l.offset, l.microblend && [setup.layers[i].microblend, l.microblend.tile, l.microblend.offsetU, l.microblend.offsetV, l.microblend.mask.size], [l.rough.texture, l.rough.flat, !!l.rough.mips, l.rough.levels], [l.metal.texture, l.metal.flat, !!l.metal.mips, l.metal.levels]])]))
+    .update(JSON.stringify(["bake-shine-1", CutVersion, id, stamp, masks.files[0], layers.map((l, i) => [l.shown, l.opacity, l.tiling, l.offset, l.microblend && [setup.layers[i].microblend, l.microblend.tile, l.microblend.offsetU, l.microblend.offsetV, l.microblend.mask.size], [l.rough.texture, l.rough.flat, !!l.rough.mips, l.rough.levels], [l.metal.texture, l.metal.flat, !!l.metal.mips, l.metal.levels]]), ...larger(S, layers.flatMap((l) => [l.rough.mips, l.metal.mips]))]))
     .digest("hex").slice(0, 20);
   const roughFile = path.join(dir, "bakes", `${key}.roughness.png`);
   const metalFile = path.join(dir, "bakes", `${key}.metalness.png`);
@@ -311,7 +333,6 @@ export function bakeShine(o: OpenedSetup, lib: Library | undefined, dir: string)
   if (fs.existsSync(roughFile) && (fs.existsSync(metalFile) || fs.existsSync(noMetal))) return { roughness: roughFile, metalness: fs.existsSync(metalFile) ? metalFile : undefined };
 
   const { weights, remain } = coverage(masks, layers);
-  const S = BakeSize;
   const rough = new Float32Array(S * S), metal = new Float32Array(S * S);
   const texel = [0, 0, 0];
   const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -379,12 +400,12 @@ export function normalStrength(t: Template | undefined, name: string): number {
 }
 
 /**
- * The setup's bumps as the game draws them (hypotheses at the top), BakeSize square in texture space, as a
+ * The setup's bumps as the game draws them (hypotheses at the top), `S` square in texture space, as a
  * normal map in the cache under `dir`, green pointing down as the game's. `global`: the material's global
  * normal (a garment's folds) as a PNG file, the same convention, laid under the layers' bumps. Undefined
  * without a mask set, or when nothing has bumps (no layer's normal map is cached and no global normal).
  */
-export function bakeNormal(o: OpenedSetup, lib: Library | undefined, dir: string, global?: string): string | undefined {
+export function bakeNormal(o: OpenedSetup, lib: Library | undefined, dir: string, global?: string, S: BakeSide = BakeSize): string | undefined {
   const { masks, setup, info } = o;
   if (!masks) return undefined;
   lib ??= o.templates;
@@ -402,7 +423,7 @@ export function bakeNormal(o: OpenedSetup, lib: Library | undefined, dir: string
       offset: [r.offsetU, r.offsetV],
       texture,
       strength: normalStrength(t, r.normalStrength),
-      mips: texture ? readSurfaceTexture(dir, texture, true) : undefined,
+      mips: texture ? readSurfaceTexture(dir, texture, true, textureSide(S, l.tiling)) : undefined,
       mbNormal: l.shown && r.microblendNormalStrength ? readMicroblendNormal(dir, r.microblend) : undefined,
       mbStrength: r.microblendNormalStrength,
     };
@@ -413,12 +434,11 @@ export function bakeNormal(o: OpenedSetup, lib: Library | undefined, dir: string
   const id = "file" in o.source ? o.source.file : o.source.gamePath;
   const globalStamp = global && fs.existsSync(global) ? `${global}:${fs.statSync(global).mtimeMs}` : "";
   const key = crypto.createHash("sha1")
-    .update(JSON.stringify(["bake-normal-2", CutVersion, id, stamp, masks.files[0], globalStamp, layers.map((l, i) => [l.shown, l.opacity, l.tiling, l.offset, l.microblend && [setup.layers[i].microblend, l.microblend.tile, l.microblend.offsetU, l.microblend.offsetV, l.microblend.mask.size], l.texture, !!l.mips, l.strength, l.mbNormal?.levels[0].size, l.mbStrength])]))
+    .update(JSON.stringify(["bake-normal-2", CutVersion, id, stamp, masks.files[0], globalStamp, layers.map((l, i) => [l.shown, l.opacity, l.tiling, l.offset, l.microblend && [setup.layers[i].microblend, l.microblend.tile, l.microblend.offsetU, l.microblend.offsetV, l.microblend.mask.size], l.texture, !!l.mips, l.strength, l.mbNormal?.levels[0].size, l.mbStrength]), ...larger(S, layers.map((l) => l.mips))]))
     .digest("hex").slice(0, 20);
   const file = path.join(dir, "bakes", `${key}.normal.png`);
   if (fs.existsSync(file)) return file;
 
-  const S = BakeSize;
   // The layers' bumps: X and Y (from -1 to 1), each layer's times its strength and coverage.
   const nx = new Float32Array(S * S), ny = new Float32Array(S * S);
   const { weights } = coverage(masks, layers);
