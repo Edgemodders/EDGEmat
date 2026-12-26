@@ -44,6 +44,7 @@ export class LibraryView implements vscode.TreeDataProvider<Node> {
 
   setFilter(query: string): void {
     this.filter = query.trim();
+    if (!this.filter) this.folding.filterCleared();
     void vscode.commands.executeCommand("setContext", "edgemat.filtered", this.filter !== "");
     this.changed.fire();
   }
@@ -89,8 +90,8 @@ export class LibraryView implements vscode.TreeDataProvider<Node> {
     }
   }
 
-  /** Which groups the modder opened or closed (folding.ts): a filter opens them on what it found, but for those folded under one. */
-  readonly folding = new Folding<Node>((n) => n.kind === "surfaces" ? "surfaces" : n.kind === "category" ? `category:${n.name}` : n.kind === "microblends" ? "microblends" : undefined, () => !!this.filter);
+  /** Which groups the modder opened or closed (folding.ts): a filter opens them on what it found, but for those folded under it. */
+  readonly folding = new Folding<Node>((n) => n.kind === "surfaces" ? "surfaces" : n.kind === "category" ? `category:${n.name}` : n.kind === "microblends" ? "microblends" : undefined, { on: () => !!this.filter, inside: () => true });
 
   getTreeItem(node: Node): vscode.TreeItem {
     return this.folding.apply(node, this.lineOf(node));

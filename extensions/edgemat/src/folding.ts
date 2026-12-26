@@ -5,17 +5,26 @@
 
 import * as vscode from "vscode";
 
+/** A view's filter, as its folders follow it. */
+export interface FilterFolds<T> {
+  /** Whether the filter is on. */
+  on(): boolean;
+  /** Whether the filter found something inside this folder, not only the folder's own name. */
+  inside(node: T): boolean;
+}
+
 export class Folding<T> {
   private readonly open = new Map<string, boolean>();
-  /** The folders folded by hand while a filter had opened them. */
+  /** The folders folded by hand under the filter that is on now. */
   private readonly foundFolded = new Set<string>();
 
   /**
-   * `opensFound`: true while a filter is on in a view that opens its folders on what the filter found. Those
-   * folders open whatever they were before it, until folded by hand under a filter: that fold stays, through
-   * other filters and after them (the owner's word for every EDGE tool, 2026-12-25), until the folder is opened.
+   * `filter`: a folder it found something inside opens, whatever it was before. One folded by hand while the
+   * filter is on stays folded, also when the filter's words change and once it is cleared, until a new filter
+   * finds something inside it (the owner's word for every EDGE tool, 2026-12-25). The view calls
+   * `filterCleared` when its filter goes off.
    */
-  constructor(private readonly keyOf: (node: T) => string | undefined, private readonly opensFound: () => boolean = () => false) {}
+  constructor(private readonly keyOf: (node: T) => string | undefined, private readonly filter: FilterFolds<T>) {}
 
   /** Follows a tree's opens and closes. */
   watch(view: vscode.TreeView<T>): vscode.Disposable[] {
@@ -24,21 +33,26 @@ export class Folding<T> {
       if (!k) return;
       this.open.set(k, open);
       if (open) this.foundFolded.delete(k);
-      else if (this.opensFound()) this.foundFolded.add(k);
+      else if (this.filter.on()) this.foundFolded.add(k);
     };
     return [view.onDidExpandElement((e) => set(e.element, true)), view.onDidCollapseElement((e) => set(e.element, false))];
   }
 
+  /** The filter went off: the next one opens what it finds again. What was folded under it stays folded till then. */
+  filterCleared(): void {
+    this.foundFolded.clear();
+  }
+
   /** Forgets the lines whose key `gone` holds for: they show as the view asks again, until next opened or closed. */
   forget(gone: (key: string) => boolean): void {
-    for (const k of [...this.open.keys()]) if (gone(k)) this.open.delete(k);
+    for (const kept of [this.open, this.foundFolded]) for (const k of [...kept.keys()]) if (gone(k)) kept.delete(k);
   }
 
   /** A folder line's item with the state it last had, when the modder opened or closed it; else as it is. */
   apply(node: T, item: vscode.TreeItem): vscode.TreeItem {
     if (item.collapsibleState === undefined || item.collapsibleState === vscode.TreeItemCollapsibleState.None) return item;
     const k = this.keyOf(node);
-    const open = !k ? undefined : this.opensFound() ? !this.foundFolded.has(k) : this.open.get(k);
+    const open = !k ? undefined : this.filter.on() && this.filter.inside(node) ? !this.foundFolded.has(k) : this.open.get(k);
     if (open !== undefined) item.collapsibleState = open ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed;
     return item;
   }

@@ -110,6 +110,7 @@ export class FindView implements vscode.TreeDataProvider<Node> {
   /** Sets the Filter; empty clears it. The search, and what it found, stay. */
   setFilter(text: string): void {
     this.filterText = text.trim();
+    if (!this.filterText) this.folding.filterCleared();
     this.changed.fire();
   }
 
@@ -134,6 +135,8 @@ export class FindView implements vscode.TreeDataProvider<Node> {
 
   /** Lines shown whole under the Filter: a matching line keeps everything under it. */
   private whole = new WeakSet<Node>();
+  /** Lines the Filter shows for what it found inside them, not for their own words: they open (folding.ts). */
+  private inside = new WeakSet<Node>();
 
   /** Whether a line at the top of the view shows under the Filter: by its own words, or a line under it. */
   shows(n: Node): Promise<boolean> {
@@ -173,7 +176,13 @@ export class FindView implements vscode.TreeDataProvider<Node> {
       return children;
     }
     const out: Node[] = [];
-    for (const c of children) if (c.kind === "message" || (await this.matches(c, words))) out.push(c);
+    for (const c of children) {
+      const own = c.kind === "message" || filterMatches(words, ...this.filterTexts(c));
+      if (!own && !(await this.matches(c, words))) continue;
+      if (own) this.inside.delete(c);
+      else this.inside.add(c);
+      out.push(c);
+    }
     return out;
   }
 
@@ -308,8 +317,8 @@ export class FindView implements vscode.TreeDataProvider<Node> {
     return looks.flatMap((l) => l.items).filter((w, i, all) => all.findIndex((x) => x.id === w.id && x.body === w.body) === i);
   }
 
-  /** Which lines the modder opened or closed, given back after a filter or a search hid them (folding.ts). */
-  readonly folding = new Folding<Node>((n) => FindView.keyOf(n));
+  /** Which lines the modder opened or closed, given back after a filter or a search hid them (folding.ts). A filter opens the lines it found something inside. */
+  readonly folding = new Folding<Node>((n) => FindView.keyOf(n), { on: () => !!this.filterText, inside: (n) => n.kind === "group" || this.inside.has(n) });
 
   /** A line's key, the same while it is hidden: what it is, not where the tree put it. */
   static keyOf(n: Node): string | undefined {
@@ -326,7 +335,11 @@ export class FindView implements vscode.TreeDataProvider<Node> {
   getTreeItem(node: Node): vscode.TreeItem {
     // What the modder last did with a line wins, also over a line put on the Desk open (`open`): DeskView.put
     // forgets the entry's lines, so they open as asked and keep what is done with them after that.
-    return this.folding.apply(node, this.lineOf(node));
+    const item = this.folding.apply(node, this.lineOf(node));
+    // VS Code keeps a line as it was while its id stays the same, so under a filter the lines at the top get an
+    // id of that filter's, and those under them follow: they open on what it found (as in Game Materials).
+    if (this.filterText && (item.id || this.roots.includes(node) || node.kind === "group") && item.collapsibleState) item.id = `filter:${this.filterText}:${item.id ?? FindView.keyOf(node)}`;
+    return item;
   }
 
   private lineOf(node: Node): vscode.TreeItem {

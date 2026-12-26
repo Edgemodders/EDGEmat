@@ -89,6 +89,7 @@ export class ProjectView implements vscode.TreeDataProvider<Node> {
   /** Sets the Filter; empty clears it. */
   setFilter(text: string): void {
     this.filterText = text.trim();
+    if (!this.filterText) this.folding.filterCleared();
     this.changed.fire();
   }
 
@@ -110,8 +111,8 @@ export class ProjectView implements vscode.TreeDataProvider<Node> {
     return ProjectFileKinds.map((k) => ({ kind: "group" as const, group: k.kind, files: shown.filter((f) => f.kind === k.kind), ...(words.length ? { of: files.filter((f) => f.kind === k.kind).length } : {}) })).filter((g) => g.files.length);
   }
 
-  /** Which groups the modder folded, given back after a filter hid them (folding.ts). */
-  readonly folding = new Folding<Node>((n) => ("kind" in n && n.kind === "group" ? `group:${n.group}` : undefined));
+  /** Which groups the modder folded, given back after a filter hid them (folding.ts). A filter opens the groups it found files in. */
+  readonly folding = new Folding<Node>((n) => ("kind" in n && n.kind === "group" ? `group:${n.group}` : undefined), { on: () => !!this.filterText, inside: () => true });
 
   getTreeItem(n: Node): vscode.TreeItem {
     return this.folding.apply(n, this.lineOf(n));
@@ -125,7 +126,8 @@ export class ProjectView implements vscode.TreeDataProvider<Node> {
     }
     if ("kind" in n && n.kind === "group") {
       const item = new vscode.TreeItem(ProjectFileKinds.find((k) => k.kind === n.group)!.group, vscode.TreeItemCollapsibleState.Expanded);
-      item.id = `group:${n.group}`;
+      // An id of the filter's own, or VS Code keeps the group as it was before the filter (as in Game Materials).
+      item.id = `${this.filterText ? `filter:${this.filterText}:` : ""}group:${n.group}`;
       item.description = n.of !== undefined ? `${n.files.length} of ${n.of}` : `${n.files.length}`;
       item.iconPath = new vscode.ThemeIcon(Icons[n.group]);
       item.tooltip = this.where() ? `In ${this.where()!.name}: source\\archive` : undefined;
