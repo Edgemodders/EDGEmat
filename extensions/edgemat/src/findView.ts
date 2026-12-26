@@ -1,4 +1,4 @@
-// The Find view (design, "In VS Code"): a garment by its in-game name, or a mesh by part of its path,
+// The Game Items view (called Find until 2026-12-26; ids and code keep that name; design, "In VS Code"): a garment by its in-game name, or a mesh by part of its path,
 // down to its materials. An item opens into its looks (one per body), each look into its meshes, each
 // mesh into its materials; a multilayered material opens its setup with the mask set it names. The Desk
 // view (deskView.ts) shows its meshes the same way.
@@ -49,10 +49,11 @@ export class FindView implements vscode.TreeDataProvider<Node> {
   /** `desk`: the Desk, whose edited setups are marked and open from it (the Desk view). */
   constructor(protected readonly bridge: () => Promise<BridgeClient | undefined>, private readonly cacheDir: () => string, private readonly log: (line: string) => void, protected readonly desk?: Desk) {}
 
-  get summary(): string {
-    if (!this.query) return "";
+  /** The line above the rows: the search with what it found, and the filter, in full (the owner's word for every EDGE tool, 2026-12-26). */
+  stateLine(): string | undefined {
     const n = (k: string) => (this.roots.find((r) => r.kind === "group" && r.label.startsWith(k)) as { children: Node[] } | undefined)?.children.length ?? 0;
-    return `"${this.query}": ${n("Items")} items, ${n("Meshes")} meshes`;
+    const parts = [this.query ? `Search: "${this.query}", ${n("Items")} items, ${n("Meshes")} meshes` : "", this.filterText ? `Filter: "${this.filterText}"` : ""].filter(Boolean);
+    return parts.length ? parts.join(" · ") : undefined;
   }
 
   /** Searches items by name and meshes by path. The first search reads the item list from TweakDB (a few seconds, once per game version). */
@@ -114,10 +115,10 @@ export class FindView implements vscode.TreeDataProvider<Node> {
     this.changed.fire();
   }
 
-  /** The view's header: the search and the filter in force, each said once. */
+  /** The view's header, in a word: that a search or a filter is on; stateLine says which. */
   header(): string | undefined {
-    const parts = [this.query ? `Search: "${this.query}"` : "", this.filterText ? `Filter: "${this.filterText}"` : ""].filter(Boolean);
-    return parts.length ? parts.join(" · ") : undefined;
+    const parts = [this.query ? "searched" : "", this.filterText ? "filtered" : ""].filter(Boolean);
+    return parts.length ? parts.join(", ") : undefined;
   }
 
   /** The words a line is filtered by: its name, path or id, as the line shows them. */

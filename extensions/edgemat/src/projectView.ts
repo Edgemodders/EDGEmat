@@ -93,8 +93,13 @@ export class ProjectView implements vscode.TreeDataProvider<Node> {
     this.changed.fire();
   }
 
-  /** The view's header while the Filter is on. */
+  /** The view's header while the Filter is on, in a word. */
   header(): string | undefined {
+    return this.filterText ? "filtered" : undefined;
+  }
+
+  /** The line above the rows while the Filter is on. */
+  stateLine(): string | undefined {
     return this.filterText ? `Filter: "${this.filterText}"` : undefined;
   }
 

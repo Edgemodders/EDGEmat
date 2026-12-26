@@ -75,7 +75,7 @@ function showTarget(): void {
       el("p", { class: "help" }, `${target.label}. On a garment the repeat goes into the texture, and the garment keeps its own folds.`),
     );
   } else {
-    targetBox.append(el("p", { class: "help" }, "Not on a mesh yet: the material is written into your project for you to use. To put it on a garment, find it in Find, then right-click a material › New Material Here."));
+    targetBox.append(el("p", { class: "help" }, "Not on a mesh yet: the material is written into your project for you to use. To put it on a garment, search for it in Game Items, then right-click a material › New Material Here."));
   }
 }
 showTarget();

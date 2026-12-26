@@ -396,13 +396,14 @@ function askFilter(where: string, line: string, example: string, value: string):
  */
 function filterCommands(
   key: string, where: string, line: string, example: string,
-  provider: { filter: string; setFilter(text: string): void; header(): string | undefined },
+  provider: { filter: string; setFilter(text: string): void; header(): string | undefined; stateLine(): string | undefined },
   view: vscode.TreeView<unknown>,
 ): vscode.Disposable[] {
   const name = key[0].toUpperCase() + key.slice(1);
   const set = (text: string) => {
     provider.setFilter(text);
     view.description = provider.header();
+    view.message = provider.stateLine();
     void vscode.commands.executeCommand("setContext", `edgemat.${key}Filtered`, provider.filter !== "");
   };
   const ask = async () => {
@@ -739,20 +740,20 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
       if (subject) void pages.show(subject);
     }),
     findTree,
-    // Search (the magnifier) decides what the Find view holds; its Filter narrows that (the EDGE tools' rule of 2026-12-20).
+    // Search (the magnifier) decides what the Game Items view (its id: find) holds; its Filter narrows that (the EDGE tools' rule of 2026-12-20).
     vscode.commands.registerCommand("edgemat.find", async () => {
       const q = await vscode.window.showInputBox({ title: "Search", prompt: "A garment's in-game name, such as punk jeans or Sunny Ammo, or part of a mesh path, such as s1_055. A filter in force stays on." });
       if (!q?.trim()) return;
-      // Whatever the search finds, or fails to, it is in force: its words in the header, with Clear the Search.
+      // Whatever the search finds, or fails to, it is in force: its words above the rows, with Clear the Search.
       try {
         await vscode.window.withProgress({ location: { viewId: "edgemat.find" }, title: "Searching" }, () => find.search(q));
       } finally {
-        findTree.message = find.summary || undefined;
+        findTree.message = find.stateLine();
         findTree.description = find.header();
         void vscode.commands.executeCommand("setContext", "edgemat.findActive", true);
       }
     }),
-    ...filterCommands("find", "Find", "line the search found", "an item's name, its record id, or part of a mesh path", find, findTree),
+    ...filterCommands("find", "Game Items", "line the search found", "an item's name, its record id, or part of a mesh path", find, findTree),
     ...filterCommands("desk", "the Desk", "line", "part of a mesh's or setup's path, or a name you gave a line", deskView, deskTree),
     ...filterCommands("project", "the Project view", "file", "part of a file's name or folder", projectView, projectTree),
     // Open in EDGEmat, from REDcode's Game Assets and Project views and its 3D view: a mesh or a setup goes on
@@ -843,7 +844,7 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
     vscode.commands.registerCommand("edgemat.deskToProject", () => deskToProject()),
     vscode.commands.registerCommand("edgemat.clearFind", () => {
       find.clear();
-      findTree.message = undefined;
+      findTree.message = find.stateLine();
       findTree.description = find.header();
       void vscode.commands.executeCommand("setContext", "edgemat.findActive", false);
     }),
@@ -902,7 +903,7 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
       const root = file ? projectArchive(file) : entry?.root;
       const mesh = file ? gamePathInProject(file) : entry?.path;
       if (!mesh || isFilePath(mesh) || (entry && entry.kind !== "mesh")) {
-        return void vscode.window.showInformationMessage("EDGEmat: Edit Looks works on a mesh on the Desk or in a project's source\\archive. Put the mesh on the Desk first (Open in EDGEmat, or + in Find).");
+        return void vscode.window.showInformationMessage("EDGEmat: Edit Looks works on a mesh on the Desk or in a project's source\\archive. Put the mesh on the Desk first (Open in EDGEmat, or + in Game Items).");
       }
       try {
         const bridge = await bridgeNow();

@@ -83,7 +83,7 @@
         },
         {
           "id": "edgemat.find",
-          "name": "Find"
+          "name": "Game Items"
         }
       ]
     },
@@ -475,7 +475,7 @@
       },
       {
         "command": "edgemat.wiki.find",
-        "title": "Open Find in the Wiki",
+        "title": "Open Game Items in the Wiki",
         "category": "EDGEmat",
         "icon": "$(book)"
       },

@@ -49,9 +49,9 @@ export class LibraryView implements vscode.TreeDataProvider<Node> {
     this.changed.fire();
   }
 
-  /** The view's header while the Filter is on. */
+  /** The view's header while the Filter is on, in a word; summary says the rest. */
   header(): string | undefined {
-    return this.filter ? `Filter: "${this.filter}"` : undefined;
+    return this.filter ? "filtered" : undefined;
   }
 
   /** A one-line summary for the view's message. */
@@ -62,7 +62,7 @@ export class LibraryView implements vscode.TreeDataProvider<Node> {
       const t = searchTemplates(lib, this.filter).length, m = searchMicroblends(lib, this.filter).length;
       // Emptied by the Filter: the view has nothing else that could empty it.
       if (!t && !m) return `The filter "${this.filter}" hides every surface and microblend. Clear the Filter to see them.`;
-      return `"${this.filter}": ${plural(t, "surface")}, ${plural(m, "microblend")}`;
+      return `Filter: "${this.filter}" · ${plural(t, "surface")}, ${plural(m, "microblend")}`;
     }
     return `${plural(lib.counts.templates, "surface")} · ${plural(lib.counts.microblends, "microblend")} · built ${localDay(lib.builtAt)}`;
   }

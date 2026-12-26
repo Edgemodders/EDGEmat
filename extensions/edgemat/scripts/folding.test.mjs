@@ -172,3 +172,15 @@ test("the Desk: under a filter a line shown for its own name keeps its fold, und
   assert.equal(d.state(node), Folded);
   assert.equal(d.view.getTreeItem(node).id, `filter:c.mesh:${plain}`);
 });
+
+test("a view says its search and filter in full above the rows, in a word in the header", () => {
+  const view = new FindView(async () => undefined, () => ".", () => undefined);
+  assert.deepEqual([view.stateLine(), view.header()], [undefined, undefined]);
+  view.query = "dumpster";
+  view.roots = [{ kind: "group", label: "Meshes", children: [{ kind: "meshFile", path: "base\\a.mesh" }] }];
+  view.setFilter("lid");
+  assert.equal(view.stateLine(), 'Search: "dumpster", 0 items, 1 meshes · Filter: "lid"');
+  assert.equal(view.header(), "searched, filtered");
+  view.clear();
+  assert.equal(view.stateLine(), 'Filter: "lid"');
+});

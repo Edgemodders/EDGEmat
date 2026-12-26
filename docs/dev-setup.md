@@ -130,6 +130,7 @@ From 0.3.0, the first preview (0.2.0 was never released). `.github/workflows/rel
    |---|---|
    | Linux, first stage (#27; only if the next release ships a Linux build, the owner's word) | `install.md`, `troubleshooting.md` |
    | Search and Filter: Find's button is **Search...**; **Filter...** on the Desk, Project, Game Materials and Find; the header and the one Clear button (**Clear the Filter** first, then **Clear the Search**); the funnel filled while a filter is on; **Clear the Desk...** is a trash can; Search without the item list | `find.md`, `desk.md` (the Desk and the Project view), `game-materials.md`, `settings.md` (the commands) |
+   | **The Find view is now Game Items** (the owner, 2026-12-26). The page moves with it: `find.md` becomes `game-items.md`, and `find.html` keeps going to it, since the released versions' wiki buttons open that address. Then `find` in `src/wikiPages.ts` follows. The state line above the rows in every view | `find.md`, and every page that names Find (`desk.md`, `game-materials.md`, `in-the-game.md`, `index.md`, `settings.md`, the tutorials); also `extensions/edgemat/README.md` and `nexus/description.bbcode` here |
    | Connect an Assistant's hint names VS Code's own chat, and only when it is on | `assistants.md` ("Connect Claude Code", step 1's hint) |
    | The Looks editor (**Edit Looks**; `mat_looks`) | `desk.md` (a section of its own or a new page), `assistants.md` (the tools list) |
    | Actions on a part in REDcode's 3D view (needs a REDcode with #57) | `view-in-3d.md`, `desk.md` |

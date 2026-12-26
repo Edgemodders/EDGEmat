@@ -11,6 +11,7 @@ export const WikiPages: Record<string, string> = {
   desk: "edgemat/desk.html",
   project: "edgemat/desk.html#the-project-view",
   library: "edgemat/game-materials.html",
+  // Game Items (called Find until 2026-12-26): the wiki moves the page at the next release and keeps this address going to it.
   find: "edgemat/find.html",
 };
 
