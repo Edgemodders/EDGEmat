@@ -6,6 +6,8 @@
 // guideline by SubUVx. 5. A glowing graffiti on decal_emissive_color.mt: mesh_decal_emissive.mt, Emissive as
 // DiffuseTexture. 6. A mesh decal already: named as the base. 7. A road marking: refused. 8. A glitching tarot
 // card (.mi on .mi on decal_glitch.mt): the chain followed. 9. The same name again: the same file, written over.
+// 10. A texture used as a mask (#33): the recolor shader with the game's see-through strip. 11. World decals are
+// shown in full (the mesh shaders' own default is not at all). 12. A mask decal's picture for View in 3D.
 // Run `npm run build` first. Steps: docs/testing.md, "Decal check".
 //
 //   node scripts/decal-check.mjs [<scratch folder>]
@@ -118,6 +120,32 @@ try {
   const before = fs.readdirSync(path.join(archive, folder)).length;
   const r9 = await core.meshDecal(bridge, archive, { from: { mi: "base\\surfaces\\textures\\decals\\graffiti\\valentinos\\valentinos_dec_v13.mi" }, folder, name: "graffiti" });
   check(r9.mi === r2.mi && fs.readdirSync(path.join(archive, folder)).length === before, `9 same name: ${before} files before and after`);
+
+  // 10. A mask under a color: the recolor shader with the game's see-through strip, shown in full, and drawn so.
+  const strip = "base\\surfaces\\textures\\decals\\gradients\\gradient_white_a_g.xbm";
+  for (const [name, mi, color] of [
+    ["mask_white", "base\\surfaces\\textures\\decals\\graffiti\\tyger_claws\\tyger_claws_29_white.mi", undefined],
+    ["mask_grey", "base\\surfaces\\textures\\decals\\megabuilding_numbers\\megabuilding_type_0.mi", 210],
+  ]) {
+    const r = await core.meshDecal(bridge, archive, { from: { mi }, folder, name });
+    const m = await miRoot(r.mi);
+    check(
+      /mesh_decal_gradientmap_recolor\.mt$/.test(base(m)) && String(val(m, "GradientMap")?.DepotPath?.$value) === strip && val(m, "DiffuseAlpha") === 1 && val(m, "DiffuseColor")?.Red === color && r.width > 1,
+      `10 mask ${name}: ${path.basename(base(m))}, values ${names(m).join(" ")}, ${r.width} by ${r.height}`,
+    );
+  }
+
+  // 11. Every world decal shows in full, as its shader does; a mask cut from an atlas says it will not show right.
+  check(
+    [m2, m3, m5, m8].every((m) => val(m, "DiffuseAlpha") === 1) && val(m4, "NormalAlpha") === 1 && val(m4, "RoughnessMetalnessAlpha") === 1 && r4.notes.some((n) => /grey rectangle/.test(n)),
+    `11 shown in full: DiffuseAlpha ${[m2, m3, m5, m8].map((m) => val(m, "DiffuseAlpha")).join(", ")}; the guideline's bumps ${val(m4, "NormalAlpha")}, shine ${val(m4, "RoughnessMetalnessAlpha")}`,
+  );
+
+  // 12. View in 3D's picture of a mask decal: its color everywhere, the see-through from the grey.
+  const px = (w, h, rows) => ({ width: w, height: h, data: Uint8Array.from(rows.flat()) });
+  const drawn = core.bakeDecal(px(2, 1, [[0, 0, 0, 255], [255, 255, 255, 255]]), px(2, 1, [[255, 255, 255, 0], [255, 255, 255, 255]]), undefined, [230, 220, 20], 1);
+  const last = drawn.color.data.length - 4;
+  check(drawn.color.data[last] === 230 && drawn.color.data[last + 2] === 20 && drawn.alpha.data[0] === 0 && drawn.alpha.data[last] === 255, `12 drawn: color ${[...drawn.color.data.slice(last, last + 3)].join(", ")}, see-through ${drawn.alpha.data[0]} to ${drawn.alpha.data[last]}`);
 } catch (e) {
   check(false, `stopped: ${e.stack ?? e}`);
 } finally {

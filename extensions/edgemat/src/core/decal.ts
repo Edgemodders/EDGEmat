@@ -16,6 +16,9 @@ import { onDisk, readJson, writeJson } from "./project";
 type Json = Record<string, any>;
 
 export const MeshDecal = "base\\materials\\mesh_decal.mt";
+const MeshRecolor = "base\\materials\\mesh_decal_gradientmap_recolor.mt";
+/** The game's white strip, clear to solid: a recolor decal on it shows a grey picture as see-through under DiffuseColor. */
+export const MaskGradient = "base\\surfaces\\textures\\decals\\gradients\\gradient_white_a_g.xbm";
 
 /** Each mesh decal shader EDGEmat writes, with the parameters it takes (from the game's .mt files). */
 export const MeshDecalShaders: Record<string, readonly string[]> = {
@@ -211,8 +214,15 @@ export async function meshDecal(bridge: BridgeClient, archive: string, req: Mesh
     return { mi, shader, ...size, written: [mi], notes };
   }
 
-  const match = meshDecalFor(shader);
-  if (!match) throw new Error(`${source} is on ${shader}, which no mesh decal matches (road markings and effects are projected only). Pick another decal, or a picture.`);
+  const found = meshDecalFor(shader);
+  if (!found) throw new Error(`${source} is on ${shader}, which no mesh decal matches (road markings and effects are projected only). Pick another decal, or a picture.`);
+  // A picture used as a mask (grey, solid everywhere) shows as a grey rectangle on mesh_decal.mt. The game itself
+  // puts such pictures on the recolor shader with a white see-through strip (99 of its decals), so EDGEmat does
+  // too (EDGEmat #33). That shader has no UV offset, so one frame of an atlas stays on mesh_decal.mt.
+  const asMask = Number(valueOf(named("DiffuseTextureAsMaskTexture") ?? { a: 0 })) > 0 && !!named("DiffuseTexture");
+  const cut = asMask && !!atlasFrame(values, await sizeOf(bridge, archive, named("DiffuseTexture"), []));
+  const stencil = asMask && !cut && found.shader === MeshDecal;
+  const match: DecalMatch = stencil ? { shader: MeshRecolor } : found;
   const takes = new Set(MeshDecalShaders[match.shader]);
   const out: Json[] = [];
   const dropped: string[] = [];
@@ -220,12 +230,24 @@ export async function meshDecal(bridge: BridgeClient, archive: string, req: Mesh
     const from = valueName(v);
     const to = match.rename?.[from] ?? from;
     if (takes.has(to)) out.push(to === from ? v : { $type: v.$type, [to]: v[from] });
-    else if (!["SubUVx", "SubUVy", "Frame", "SubRegion", "AtlasSize"].includes(from)) dropped.push(from);
+    else if (!["DiffuseTextureAsMaskTexture", "SubUVx", "SubUVy", "Frame", "SubRegion", "AtlasSize"].includes(from)) dropped.push(from);
   }
   if (match.rename) notes.push(`Renamed for ${path.basename(match.shader)}: ${Object.entries(match.rename).filter(([k]) => named(k)).map(([k, t]) => `${k} as ${t}`).join(", ")}.`);
   if (dropped.length) notes.push(`Not carried (${path.basename(match.shader)} has no such parameter): ${dropped.join(", ")}.`);
-  const asMask = named("DiffuseTextureAsMaskTexture");
-  if (asMask && Number(valueOf(asMask)) > 0) notes.push("The world decal used its texture as a mask under DiffuseColor; a mesh decal shows the texture's own colors times DiffuseColor, so a colored texture may look different (unverified).");
+  if (stencil) {
+    out.push({ $type: "rRef:ITexture", GradientMap: ref(MaskGradient) });
+    notes.push(`Its texture is a mask: the drawing shows in DiffuseColor, see-through where the mask is black (${path.basename(MeshRecolor)} with ${path.win32.basename(MaskGradient)}, as the game does).`);
+  } else if (asMask && !takes.has("GradientMap")) {
+    notes.push(`Its texture is a mask${cut ? " and shows one frame of an atlas" : ""}, which no mesh decal shader draws as see-through: it will most likely show as a grey rectangle. Pick another decal, or a picture.`);
+  }
+  // How strongly a decal shows: the world shaders always show in full, the mesh ones start at 0 (their .mt files).
+  const full = (value: string, texture: string[]) => {
+    const has = (n: string) => out.some((v) => valueName(v) === n);
+    if (takes.has(value) && !has(value) && texture.some(has)) out.push({ $type: "Float", [value]: 1 });
+  };
+  full("DiffuseAlpha", ["DiffuseTexture"]);
+  full("NormalAlpha", ["NormalTexture"]);
+  full("RoughnessMetalnessAlpha", ["RoughnessTexture", "MetalnessTexture"]);
 
   const diffuse = out.find((v) => valueName(v) === "DiffuseTexture") ?? out.find((v) => valueName(v) === "NormalTexture");
   let size = await sizeOf(bridge, archive, diffuse, notes);

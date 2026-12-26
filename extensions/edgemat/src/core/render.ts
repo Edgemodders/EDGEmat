@@ -299,7 +299,7 @@ export function bakeDecal(diffuse: Image, gradient: Image | undefined, mask: Ima
       const x = (diffuse.data[i] / 255) * (gradient.width - 1);
       const x0 = Math.floor(x), x1 = Math.min(gradient.width - 1, x0 + 1), t = x - x0;
       const at = (xx: number, k: number) => gradient.data[(row * gradient.width + xx) * 4 + k];
-      [r, g, b] = [0, 1, 2].map((k) => at(x0, k) * (1 - t) + at(x1, k) * t);
+      [r, g, b] = [0, 1, 2].map((k) => (at(x0, k) * (1 - t) + at(x1, k) * t) * tint[k]);
       alpha *= (at(x0, 3) * (1 - t) + at(x1, 3) * t) / 255;
       if (m) alpha *= m.data[i] / 255;
     } else {
