@@ -2277,8 +2277,18 @@ Added for 0.3.1, when the MCP server came into the extension. In a normal VS Cod
 | CA2 | The EDGE plugin installed, enabled and carrying `edgemat`; Codex's `config.toml` with `[mcp_servers.edgemat]` | Claude Code: **connected by the EDGE plugin (plugin:edge:edgemat)**, no copy line; picking it says so and adds nothing. Codex: **connected** |
 | CA3 | CA2, with `edgemat` in `.claude.json` too | **connected twice: by the EDGE plugin (plugin:edge:edgemat) and by an entry of its own**; picking it changes nothing and offers **Copy the Remove Command** |
 
+**CA4, by the owner** (EM21), on the owner's own PC, since these steps read and write real settings. Close any open F5 window, then F5 with **Run EDGEmat** on the EDGEmat repo:
+
+| Step | Do | Expect |
+|---|---|---|
+| 1 | EDGEmat's side bar › point at the **Desk** header › **...** › **Connect an Assistant (MCP)...** | Two lines at the top: **Connect Claude Code**, with **connected twice: by the EDGE plugin (plugin:edge:edgemat) and by an entry of its own**, and **Connect Codex**, with nothing beside it |
+| 2 | Pick **Connect Claude Code** | A message says EDGEmat is connected twice and nothing was changed, with a button **Copy the Remove Command**. Close it: on this PC the entry of its own has newer tools than the plugin's, so keep it for now |
+| 3 | Only if you use Codex: open the list again and pick **Connect Codex** (answer the key question if it comes) | "EDGEmat is connected to Codex. Start a new Codex session and ask it about a garment's materials." |
+| 4 | Open the list once more | **Connect Codex** now has **connected** beside it (still nothing if step 3 was skipped); Claude Code as in step 1 |
+
 | Run | Result |
 |---|---|
+| Not run yet | CA4, the owner (EM21) |
 | 2026-12-26, this session by script in a separate plain VS Code 1.151.1 | **CA1 to CA3 as expected.** The message said "EDGEmat: EDGEmat is connected": fixed the same day. The copy buttons were not pressed (they write the PC's own clipboard) |
 
 **Scripted run of 0.3.4, 2026-11-24** (the EDGEweb session, in EDGEkit 1.143.1, not a normal VS Code; fresh scratch profile and extensions folder; `LOCALAPPDATA`, `APPDATA` and `CLAUDE_CONFIG_DIR` scratch; no game folder; the other EDGE extensions off):
