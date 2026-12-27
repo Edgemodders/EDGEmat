@@ -1090,7 +1090,8 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
     }
   }
 
-  installServer(context.extensionPath, log);
+  // Not for a development (F5) build: the modder's assistants keep the server they have until a Connect row is picked.
+  if (context.extensionMode !== vscode.ExtensionMode.Development) installServer(context.extensionPath, log);
   setState("building");
   void refresh();
   void finishProjectOpen(context);

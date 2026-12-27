@@ -6,7 +6,8 @@
 // "Connect an Assistant (MCP)..." registers it with Claude Code or Codex, or copies the command or a JSON entry
 // for other clients (connect.ts). The server reads its keys from its environment, else from REDcode's Keys through a REDbridge
 // of its own (EDGEmat #18), so no key goes in its environment; with a REDcode that has no Keys, the keys in
-// EDGEmat's secret storage go in there as before (keys.ts, serverEnv).
+// EDGEmat's secret storage go in there as before (keys.ts, serverEnv). A development (F5) build leaves the
+// assistants' server file alone until a row is picked, so opening one does not change what an assistant runs.
 
 import * as vscode from "vscode";
 import { execFile, exec } from "node:child_process";
@@ -23,9 +24,11 @@ type Log = (line: string) => void;
 /** Where the server lives for assistants: the same path for every version of EDGEmat. */
 export const serverFile = () => path.join(defaultCacheDir(), "mcp", "edgemat-mcp.cjs");
 
+const bundledFile = (extensionPath: string) => path.join(extensionPath, "dist", "mcp", "edgemat-mcp.cjs");
+
 /** Copies the bundled server to its fixed path when it is missing or differs. */
 export function installServer(extensionPath: string, log: Log): void {
-  const from = path.join(extensionPath, "dist", "mcp", "edgemat-mcp.cjs");
+  const from = bundledFile(extensionPath);
   const to = serverFile();
   try {
     if (!fs.existsSync(from)) return log(`MCP: no server in the extension at ${from}`);
@@ -57,12 +60,14 @@ export function registerWithEditor(context: vscode.ExtensionContext, keys: Keys,
   const api = editorMcp();
   if (!api) return [];
   const changed = new vscode.EventEmitter<void>();
+  // A development build's window runs its own server, since it does not touch the assistants' copy.
+  const file = context.extensionMode === vscode.ExtensionMode.Development ? bundledFile(context.extensionPath) : serverFile();
   try {
     return [
       changed,
       api.lm.registerMcpServerDefinitionProvider!("edgemat.mcp", {
         onDidChangeMcpServerDefinitions: changed.event,
-        provideMcpServerDefinitions: async () => [new api.Def("EDGEmat", process.execPath, [serverFile()], { ELECTRON_RUN_AS_NODE: "1", ...(await keys.serverEnv()) }, version)],
+        provideMcpServerDefinitions: async () => [new api.Def("EDGEmat", process.execPath, [file], { ELECTRON_RUN_AS_NODE: "1", ...(await keys.serverEnv()) }, version)],
       }),
       context.secrets.onDidChange((e) => {
         if (e.key.startsWith("edgemat.")) changed.fire();
@@ -87,17 +92,17 @@ function runner(): Promise<{ command: string; env: Record<string, string> }> {
 
 /**
  * "Connect an Assistant (MCP)...": a "Connect ..." row for each assistant found on the PC (Claude Code and Codex, each
- * through its own command), a "Copy the ... command" row for each, then the rows for any MCP client, last (EDGEfx's
+ * through its own command; Claude Desktop, Gemini CLI, Cursor, Windsurf and OpenCode, each through its settings file), a
+ * "Copy the ... command" or "entry" row for each, then the rows for any MCP client, last (EDGEfx's
  * pattern for every EDGE tool). A plugin that already carries the server is said, and nothing is added beside it. The
  * detection and the commands are in connect.ts. EDGEMAT_CONNECT_HOME points it at a scratch home folder, for tests.
  */
 export async function connectAssistant(context: vscode.ExtensionContext, keys: Keys, log: Log): Promise<void> {
-  installServer(context.extensionPath, log);
-  const file = serverFile();
-  if (!fs.existsSync(file)) {
-    void vscode.window.showErrorMessage("EDGEmat: the MCP server file is missing. Reinstall EDGEmat, then try again. The log says why.");
+  if (!fs.existsSync(bundledFile(context.extensionPath))) {
+    void vscode.window.showErrorMessage("EDGEmat: the MCP server file is missing. Reinstall EDGEmat, then try again.");
     return;
   }
+  const file = serverFile();
   const scratch = process.env.EDGEMAT_CONNECT_HOME;
   const folder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
   const shell: Run = (line, cwd) =>
@@ -116,15 +121,28 @@ export async function connectAssistant(context: vscode.ExtensionContext, keys: K
         ? "Every tool runs twice. Pick it for the line that removes EDGEmat's own entry, leaving the plugin's."
         : a.connected.plugin
           ? `Nothing to do: the plugin brings EDGEmat's tools to ${a.name}. A second registration would run every tool twice.`
-          : `Registers EDGEmat for every ${a.name} session, replacing an older registration. Then start a new ${a.name} session.`,
+          : a.config
+            ? `Keeps a copy of ${path.basename(a.config)}, then adds EDGEmat to it. Nothing else changes.`
+            : `Registers EDGEmat for every ${a.name} session, replacing an older registration. Then start a new ${a.name} session.`,
       act: "connect", who: a,
     })),
-    ...found.filter((a) => !a.connected.plugin).map((a): Row => ({ label: `$(terminal) Copy the ${a.name} command`, description: "to run it yourself", detail: "The same registration, as one line to paste in a terminal.", act: "copy", who: a })),
+    ...found.filter((a) => !a.connected.plugin).map((a): Row => a.config
+      ? { label: `$(json) Copy the ${a.name} entry`, description: "to add it yourself", detail: `The same entry, to paste into ${path.basename(a.config)}.`, act: "copy", who: a }
+      : { label: `$(terminal) Copy the ${a.name} command`, description: "to run it yourself", detail: "The same registration, as one line to paste in a terminal.", act: "copy", who: a }),
     { label: "$(json) Copy a JSON entry", description: "for other MCP clients", detail: "The server entry for a client's MCP settings file.", act: "json" },
     { label: "$(file) Reveal the server file", description: file, detail: "Any MCP client can run it with Node 20 or later.", act: "reveal" },
   ];
   const picked = await vscode.window.showQuickPick(rows, { title: "EDGEmat: Connect an Assistant (MCP)", placeHolder: inEditor });
   if (!picked) return;
+  // Put in place only now, for a pick that uses it: an F5 window opening the list does not change the server the
+  // modder's assistants run (EDGEfx's e7bebd5).
+  if (!picked.who?.connected.plugin) {
+    installServer(context.extensionPath, log);
+    if (!fs.existsSync(file)) {
+      void vscode.window.showErrorMessage(`EDGEmat: the MCP server could not be put at ${file}. The log says why.`);
+      return;
+    }
+  }
   if (picked.act === "reveal") {
     await revealInFileExplorer(file);
     return;
@@ -135,7 +153,7 @@ export async function connectAssistant(context: vscode.ExtensionContext, keys: K
   // With REDcode's Keys the server reads the keys itself and none go in the client's settings. Else the ones
   // EDGEmat holds, only when asked: the client keeps them in its own settings file, in plain text. Nothing is
   // asked where nothing would be registered (a plugin has the server, or the assistant's command was not found).
-  let env = { ...run.env };
+  let env = { ...run.env }, declined: string[] = [];
   const held = await keys.serverEnv();
   const names = (Object.keys(KeyEnv) as KeyService[]).filter((id) => held[KeyEnv[id]]).map((id) => (id === "tripo" ? "Tripo" : Services[id].name));
   const registers = picked.act === "json" || (picked.act === "connect" && !!a && a.cli && !a.connected.plugin);
@@ -145,13 +163,15 @@ export async function connectAssistant(context: vscode.ExtensionContext, keys: K
   else if (names.length) {
     const give = await vscode.window.showQuickPick(
       [
-        { label: `Yes, include my ${names.join(" and ")} key`, detail: "So the assistant can make materials from words (mat_generate). The client stores the key in its own settings file, in plain text.", give: true },
+        // Short, so the list does not cut it off: where the key ends up is what is being agreed to.
+        { label: `Yes, include my ${names.join(" and ")} key`, detail: a?.config ? `It is stored in plain text in ${path.basename(a.config)} and in the copies kept of that file.` : "The assistant stores it in plain text in its own settings file.", give: true },
         { label: "No", detail: "Every other tool works without a key. You can connect again later.", give: false },
       ],
-      { title: "Give the assistant your image service key too?" },
+      { title: "Give the assistant your image service key too?", placeHolder: "Only for making materials from words (mat_generate)." },
     );
     if (!give) return;
     if (give.give) env = { ...env, ...held };
+    else declined = Object.keys(held);
   }
 
   if (picked.act === "json" || !a) {
@@ -162,14 +182,14 @@ export async function connectAssistant(context: vscode.ExtensionContext, keys: K
   if (picked.act === "copy") {
     const line = addLine(a.id, { ...run, env: masked(env) }, file);
     await vscode.env.clipboard.writeText(line);
-    void vscode.window.showInformationMessage(`EDGEmat: Copied. ${names.length ? "Put your key in place of <key>, or leave out that part, then paste it in a terminal." : `Paste it in a terminal, then start a new ${a.name} session.`}${node}`);
+    void vscode.window.showInformationMessage(`EDGEmat: Copied. ${a.config ? `Add it to ${a.config}${names.length ? ", with your key in place of <key> or without that part" : ""}, then start ${a.name} again.` : names.length ? "Put your key in place of <key>, or leave out that part, then paste it in a terminal." : `Paste it in a terminal, then start a new ${a.name} session.`}${node}`);
     log(`MCP: ${line}`);
     return;
   }
 
   if (a.at) log(`MCP: ${a.id} is not on the PATH; using ${a.at}`);
-  const result = await connect(a, shell, { ...run, env }, file, folder);
-  log(`MCP: ${result.line}`);
+  const result = await connect(a, shell, { ...run, env }, file, folder, undefined, declined);
+  log(a.config ? `MCP: EDGEmat's entry for ${a.config}` : `MCP: ${result.line}`);
   if (result.removed.length) log(`MCP: removed EDGEmat's earlier registration with ${a.name} (${result.removed.join(", ")})`);
   log(`MCP: ${result.said}`);
   const said = result.said.startsWith("EDGEmat") ? result.said : `EDGEmat: ${result.said}`;
@@ -186,7 +206,8 @@ export async function connectAssistant(context: vscode.ExtensionContext, keys: K
     if ((await vscode.window.showWarningMessage(said, "Copy the Remove Command")) === "Copy the Remove Command") await vscode.env.clipboard.writeText(result.copy);
     return;
   }
-  const choice = await vscode.window.showWarningMessage(said, "Copy the Command", "Show Log");
-  if (choice === "Copy the Command") await vscode.env.clipboard.writeText(result.line);
+  const copyIt = a.config ? "Copy the Entry" : "Copy the Command";
+  const choice = await vscode.window.showWarningMessage(said, copyIt, "Show Log");
+  if (choice === copyIt) await vscode.env.clipboard.writeText(result.line);
   if (choice === "Show Log") void vscode.commands.executeCommand("edgemat.showLog");
 }

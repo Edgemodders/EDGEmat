@@ -145,3 +145,104 @@ test('a key goes to the assistant, and never into a line that is copied, shown o
   const bad = await connect(who, async () => ({ ok: false, out: 'bad entry OPENAI_API_KEY=sk-test-0123' }), { command: 'node', env }, FILE);
   assert.ok(!bad.ok && !JSON.stringify(bad).includes('sk-test-0123') && /bad entry/.test(bad.said));
 });
+
+const at = (home, ...p) => path.join(home, ...p);
+const readJson = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
+
+test('the apps are found by their settings folder, and connected by an entry written into their own file', async () => {
+  const home = scratch();
+  try {
+    const desktopFile = at(home, 'AppData', 'Roaming', 'Claude', 'claude_desktop_config.json');
+    write(desktopFile, { mcpServers: {}, preferences: { x: 1 } });
+    write(at(home, '.gemini', 'settings.json'), { mcpServers: { pencil: { command: 'p' } }, theme: 'dark' });
+    fs.mkdirSync(at(home, '.cursor'));
+    write(at(home, '.codeium', 'windsurf', 'mcp_config.json'), { mcpServers: { edgemat: { command: 'old', args: ['old.cjs'] } } });
+    write(at(home, '.config', 'opencode', 'opencode.json'), { $schema: 'x', mcp: { pencil: { type: 'local' } } });
+    const c = commands([]);
+    const found = await findAssistants(home, c.run);
+    c.ran.length = 0;
+    assert.deepEqual(found.map((a) => [a.id, stateOf(a)]), [['desktop', ''], ['gemini', ''], ['cursor', ''], ['windsurf', 'connected'], ['opencode', '']]);
+    const by = (id) => found.find((a) => a.id === id);
+
+    const desktop = await connect(by('desktop'), c.run, NODE, FILE, undefined, 's1');
+    assert.ok(desktop.ok && /Quit Claude Desktop/.test(desktop.said) && desktop.said.includes('claude_desktop_config.json.s1.edgemat-backup'));
+    assert.deepEqual(readJson(desktopFile), { mcpServers: { edgemat: { command: 'node', args: [FILE] } }, preferences: { x: 1 } });
+    assert.deepEqual(readJson(`${desktopFile}.s1.edgemat-backup`), { mcpServers: {}, preferences: { x: 1 } }, 'the file as it was, kept');
+
+    await connect(by('gemini'), c.run, { command: 'Code.exe', env: { ELECTRON_RUN_AS_NODE: '1' } }, FILE, undefined, 's');
+    assert.deepEqual(readJson(at(home, '.gemini', 'settings.json')), { mcpServers: { pencil: { command: 'p' }, edgemat: { command: 'Code.exe', args: [FILE], env: { ELECTRON_RUN_AS_NODE: '1' } } }, theme: 'dark' });
+
+    const cursor = await connect(by('cursor'), c.run, NODE, FILE, undefined, 's');
+    assert.ok(cursor.ok && !/kept beside it/.test(cursor.said), 'a new file: nothing to keep');
+    assert.deepEqual(readJson(at(home, '.cursor', 'mcp.json')), { mcpServers: { edgemat: { command: 'node', args: [FILE] } } });
+
+    assert.deepEqual((await connect(by('windsurf'), c.run, NODE, FILE, undefined, 's')).removed, ['its earlier entry, replaced']);
+
+    await connect(by('opencode'), c.run, { command: 'node', env: { OPENAI_API_KEY: 'sk-test' } }, FILE, undefined, 's');
+    assert.deepEqual(readJson(at(home, '.config', 'opencode', 'opencode.json')), { $schema: 'x', mcp: { pencil: { type: 'local' }, edgemat: { type: 'local', command: ['node', FILE], enabled: true, environment: { OPENAI_API_KEY: 'sk-test' } } } });
+    assert.deepEqual(c.ran, [], 'no command was run for any app');
+    assert.ok((await findAssistants(home, commands([]).run)).every((a) => stateOf(a) === 'connected'));
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});
+
+test('a key goes into the file it was given for, never into what is said or copied; a backup that holds one is named', async () => {
+  const home = scratch();
+  try {
+    fs.mkdirSync(at(home, '.cursor'));
+    const file = at(home, '.cursor', 'mcp.json');
+    const [cursor] = await findAssistants(home, commands([]).run);
+    const env = { OPENAI_API_KEY: 'sk-test-0123' };
+    const first = await connect(cursor, commands([]).run, { command: 'node', env }, FILE, undefined, 'a');
+    assert.equal(readJson(file).mcpServers.edgemat.env.OPENAI_API_KEY, 'sk-test-0123');
+    assert.ok(first.ok && !JSON.stringify(first).includes('sk-test-0123') && /"OPENAI_API_KEY": "<key>"/.test(first.line));
+    // Connected again: what the modder has in the entry stays, but the runner's own setting goes with the runner.
+    write(file, { mcpServers: { edgemat: { command: 'Code.exe', args: ['old'], env: { ELECTRON_RUN_AS_NODE: '1', ...env, MINE: 'x' } } } });
+    const second = await connect(cursor, commands([]).run, NODE, FILE, undefined, 'b');
+    assert.deepEqual(readJson(file).mcpServers.edgemat, { command: 'node', args: [FILE], env: { ...env, MINE: 'x' } });
+    assert.match(second.said, /mcp\.json\.b\.edgemat-backup, with the key the earlier entry had\)\. The settings you gave the entry are still in it \(OPENAI_API_KEY, MINE\)/);
+    assert.ok(!JSON.stringify(second).includes('sk-test-0123') && /"OPENAI_API_KEY": "<key>"/.test(second.line));
+    // A new key wins over the earlier one; a key the modder says no to is taken out, the rest stays.
+    await connect(cursor, commands([]).run, { command: 'node', env: { OPENAI_API_KEY: 'sk-new' } }, FILE, undefined, 'c');
+    assert.deepEqual(readJson(file).mcpServers.edgemat.env, { OPENAI_API_KEY: 'sk-new', MINE: 'x' });
+    await connect(cursor, commands([]).run, NODE, FILE, undefined, 'd', ['OPENAI_API_KEY']);
+    assert.deepEqual(readJson(file).mcpServers.edgemat.env, { MINE: 'x' });
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});
+
+test('a settings file that is not plain JSON, or has an unknown shape, is left as it is, with the entry to copy', async () => {
+  const home = scratch();
+  try {
+    const file = at(home, '.config', 'opencode', 'opencode.jsonc'), body = '{\n  // mine\n  "mcp": {}\n}\n';
+    write(file, body);
+    const [open] = await findAssistants(home, commands([]).run);
+    assert.equal(open.config, file, 'opencode.jsonc when there is no opencode.json');
+    const secret = { command: 'node', env: { OPENAI_API_KEY: 'sk-test-0123' } };
+    const r = await connect(open, commands([]).run, secret, FILE, undefined, 's');
+    assert.ok(!r.ok && /not plain JSON/.test(r.said) && /"mcp"/.test(r.copy) && r.copy.includes('<key>') && !JSON.stringify(r).includes('sk-test-0123'));
+    const percent = await connect(open, commands([]).run, NODE, '%LOCALAPPDATA%\\x.cjs', undefined, 's');
+    assert.ok(!percent.ok && /unexpanded variable/.test(percent.said));
+    for (const odd of ['{"mcp":[]}', '{"mcp":null}', '[]', '"x"', 'null']) {
+      write(file, odd);
+      assert.ok(!(await connect(open, commands([]).run, NODE, FILE, undefined, 's')).ok, odd);
+      assert.equal(fs.readFileSync(file, 'utf8'), odd);
+    }
+    assert.deepEqual(fs.readdirSync(path.dirname(file)), ['opencode.jsonc'], 'no backup, no temporary file');
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});
+
+test('a settings file that cannot be written is left as it was, with no backup or temporary file left', { skip: process.platform !== 'win32' }, async () => {
+  const home = scratch(), file = at(home, '.cursor', 'mcp.json');
+  try {
+    write(file, { mcpServers: { pencil: {} } });
+    fs.chmodSync(file, 0o444); // read-only: the rename over it fails (EPERM on Windows)
+    const [cursor] = await findAssistants(home, commands([]).run);
+    const r = await connect(cursor, commands([]).run, NODE, FILE, undefined, 's');
+    assert.ok(!r.ok && /was not changed/.test(r.said) && /"mcpServers"/.test(r.copy), r.said);
+    assert.deepEqual(readJson(file), { mcpServers: { pencil: {} } });
+    assert.deepEqual(fs.readdirSync(path.dirname(file)), ['mcp.json']);
+    fs.mkdirSync(at(home, '.gemini', 'settings.json'), { recursive: true }); // a folder in the file's place
+    const gemini = (await findAssistants(home, commands([]).run)).find((a) => a.id === 'gemini');
+    const r2 = await connect(gemini, commands([]).run, NODE, FILE, undefined, 's');
+    assert.ok(!r2.ok && /was not changed/.test(r2.said), r2.said);
+  } finally { try { fs.chmodSync(file, 0o644); } catch { /* gone */ } fs.rmSync(home, { recursive: true, force: true }); }
+});

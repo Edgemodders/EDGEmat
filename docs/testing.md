@@ -2277,18 +2277,28 @@ Added for 0.3.1, when the MCP server came into the extension. In a normal VS Cod
 | CA2 | The EDGE plugin installed, enabled and carrying `edgemat`; Codex's `config.toml` with `[mcp_servers.edgemat]` | Claude Code: **connected by the EDGE plugin (plugin:edge:edgemat)**, no copy line; picking it says so and adds nothing. Codex: **connected** |
 | CA3 | CA2, with `edgemat` in `.claude.json` too | **connected twice: by the EDGE plugin (plugin:edge:edgemat) and by an entry of its own**; picking it changes nothing and offers **Copy the Remove Command** |
 
+**The five apps, 2026-12-27** (the owner's yes, through EDGEweb): Claude Desktop, Gemini CLI, Cursor, Windsurf and OpenCode, each found by its settings folder and connected by an entry in its own settings file. By script in the same scratch home; there a script may pick these rows, since they write that folder only. Point `APPDATA` at a scratch folder too, or a key set in the test editor can reach the PC's real key store when REDcode is on.
+
+| # | The scratch home has | Expect |
+|---|---|---|
+| CA5 | A settings file for Claude Desktop, Gemini CLI and Windsurf (this one with an old `edgemat`), an empty `.cursor`, an `opencode.jsonc` with a comment | A **Connect** line for each; Windsurf **connected**. Picking one says where its entry is and, where there was a file, the name of the copy kept beside it; every other entry stays. OpenCode's file is left alone: "is not plain JSON", with **Copy the Entry** |
+| CA6 | CA5, REDcode off, a made-up OpenAI key set in EDGEmat | Picking Cursor asks about the key and says it is stored in plain text in `mcp.json` and in the copies kept of it. **Yes**: the key is in the file, never in the message. **No** the next time: it is taken out, and the message says the copy holds the earlier key |
+
 **CA4, by the owner** (EM21), on the owner's own PC, since these steps read and write real settings. Close any open F5 window, then F5 with **Run EDGEmat** on the EDGEmat repo:
 
 | Step | Do | Expect |
 |---|---|---|
-| 1 | EDGEmat's side bar › point at the **Desk** header › **...** › **Connect an Assistant (MCP)...** | Two lines at the top: **Connect Claude Code**, with **connected twice: by the EDGE plugin (plugin:edge:edgemat) and by an entry of its own**, and **Connect Codex**, with nothing beside it |
+| 1 | EDGEmat's side bar › point at the **Desk** header › **...** › **Connect an Assistant (MCP)...** | Seven **Connect** lines: **Claude Code**, with **connected twice: by the EDGE plugin (plugin:edge:edgemat) and by an entry of its own**, then **Codex**, **Claude Desktop**, **Gemini CLI**, **Cursor**, **Windsurf** and **OpenCode**, with nothing beside them |
 | 2 | Pick **Connect Claude Code** | A message says EDGEmat is connected twice and nothing was changed, with a button **Copy the Remove Command**. Close it: on this PC the entry of its own has newer tools than the plugin's, so keep it for now |
-| 3 | Only if you use Codex: open the list again and pick **Connect Codex** (answer the key question if it comes) | "EDGEmat is connected to Codex. Start a new Codex session and ask it about a garment's materials." |
-| 4 | Open the list once more | **Connect Codex** now has **connected** beside it (still nothing if step 3 was skipped); Claude Code as in step 1 |
+| 3 | Open the list again and pick **Connect Claude Desktop** (or another of the last five that you use) | "EDGEmat is connected to Claude Desktop: its entry is in ...", with the name of the copy of the file as it was (none for Cursor, which has no such file yet), and how to start the app again |
+| 4 | Do what the message says to start that app again, then ask it: "Which EDGEmat tools do you have?" | It names EDGEmat's tools, such as `mat_find` and `mat_describe` |
+| 5 | Only if you use Codex: open the list and pick **Connect Codex** | "EDGEmat is connected to Codex. Start a new Codex session and ask it about a garment's materials." |
+| 6 | Open the list once more | The ones you connected have **connected** beside them |
 
 | Run | Result |
 |---|---|
 | Not run yet | CA4, the owner (EM21) |
+| 2026-12-27, this session by script in the same editor | **CA5 and CA6 as expected.** Found and fixed the same day: the list's lines and the key question were cut off before they said a copy is kept and where the key ends up. Connecting again keeps what the modder put in the entry themselves (EDGEfab's finding; unit test) |
 | 2026-12-26, this session by script in a separate plain VS Code 1.151.1 | **CA1 to CA3 as expected.** The message said "EDGEmat: EDGEmat is connected": fixed the same day. The copy buttons were not pressed (they write the PC's own clipboard) |
 
 **Scripted run of 0.3.4, 2026-11-24** (the EDGEweb session, in EDGEkit 1.143.1, not a normal VS Code; fresh scratch profile and extensions folder; `LOCALAPPDATA`, `APPDATA` and `CLAUDE_CONFIG_DIR` scratch; no game folder; the other EDGE extensions off):
