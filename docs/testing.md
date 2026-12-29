@@ -2071,8 +2071,9 @@ Added 2026-12-08 ([EDGEmat #23](https://github.com/Edgemodders/EDGEmat/issues/23
 
 | Run | Result |
 |---|---|
-| 2026-12-29, EDGEweb by script in the game, `08f2a1e` (EDGEfab's GM8 step 8, the Kowloon building's sign) | **Step 11 seen in the game:** two world decals show in full on a prop, flat and sharp, with the right colors, no pale edge and no flicker, in the Shadow Box and in daylight: `notice_horiz_no_weapoon_cyber_a_d.mi` (on `mesh_decal.mt`) and `tyger_claws_10.mi` (on `mesh_decal_gradientmap_recolor.mt`, its own gradient). **Still not seen in the game:** a decal whose texture is a mask (step 10) |
-| 2026-12-25, Claude, dev PC | **Passed**, all 12 steps. The two mask decals drawn on red outside the game show as the lettering and the number. **Not seen in the game:** EDGEfab's GM8 test will show it |
+| 2026-12-29, EDGEweb by script in the game, `08f2a1e` with EDGEfab 2c962bc | **Step 10 seen in the game:** `tyger_claws_29_white.mi`, a decal whose texture is a mask, on the same sign in daylight: the lettering in white strokes on the yellow paint, clean edges, no grey rectangle |
+| 2026-12-29, EDGEweb by script in the game, `08f2a1e` (EDGEfab's GM8 step 8, the Kowloon building's sign) | **Step 11 seen in the game:** two world decals show in full on a prop, flat and sharp, with the right colors, no pale edge and no flicker, in the Shadow Box and in daylight: `notice_horiz_no_weapoon_cyber_a_d.mi` (on `mesh_decal.mt`) and `tyger_claws_10.mi` (on `mesh_decal_gradientmap_recolor.mt`, its own gradient). |
+| 2026-12-25, Claude, dev PC | **Passed**, all 12 steps. The two mask decals drawn on red outside the game show as the lettering and the number. Seen in the game 2026-12-29 (above) |
 | 2026-12-08, Claude, dev PC, game 2.5 | **Passed**, all 9 steps. Step 3: UV offset 0.143, 0.318, scale 0.143, 0.167. Step 1's texture decoded back to a PNG: 21,491 see-through pixels round the disc, the centre 220, 30, 30, 255. Unverified until EDGEfab's FMb in the game: how `mesh_decal` applies the UV offset and scale, and a world decal's `DiffuseTextureAsMaskTexture` look |
 
 ### Layer check
