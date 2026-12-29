@@ -302,9 +302,10 @@ Added 2026-12-28 (EDGEweb found it in REDcode's 3D view: the look changed while 
 
 | Run | Result |
 |---|---|
+| 2026-12-28, EDGEweb by script in REDcode's 3D view, `edgemat-main-08f2a1e.vsix` | **Passed**, the image, bake and mask caches emptied before each run. The look changed to `appearance_4` while `default` was drawing, then `default`, `appearance_4` and `appearance_5` drawing at once: 3 of 3, 6 of 6 and 5 of 5 materials, no flat pink, no `ENOENT`, no temp file left. `appearance_4` came out pixel for pixel as when drawn alone |
 | 2026-12-28, Claude by script, dev PC | **Passed.** The build before (`947edb3`): two of the three answers had one material of two, and one had lost its folds, with `ENOENT ... .png.tmp-` in the log |
 
-Not rerun in REDcode's 3D view itself. REDcode asks EDGEmat again only when it has no materials at all, so before the fix a part left out stayed flat until the look was changed.
+REDcode asks EDGEmat again only when it has no materials at all, so before the fix a part left out stayed flat until the look was changed.
 
 ### An edit during a save
 
