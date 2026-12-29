@@ -292,6 +292,20 @@ Built 2026-10-20 (M3). **Run 2026-10-20 by the owner on the laptop: all 14 pass*
 | 13 | Open any game setup: **Open Setup** (the Game Materials title bar) › **From the game...** › type `s1_055 red yellow` (results appear as you type) › pick `ml_s1_055_pma_shoe__red_yellow_graphic`. Change a color, press Ctrl+S, then Esc in the list | Ctrl+S on a game file opens the Save to Project list (game files are never written). After Esc the tab stays unsaved, with no error message. Close it with Don't Save |
 | 14 | Another color theme: with a layer's details open, press Ctrl+K then Ctrl+T, and arrow through the list (VS Code previews each). Try at least **Light Modern** and **Dark Modern**; Esc goes back to yours | In each: the swatches show and the current one is outlined; the filter box, drop-downs and number boxes are readable; Save to Project stands out; the share bars and map show |
 
+### Two renders at once
+
+Added 2026-12-28 (EDGEweb found it in REDcode's 3D view: the look changed while the first was still being drawn). By script, with the game's files and an empty image cache: the sneakers `s1_055_pwa_shoe__converse.mesh` rendered three times at once (`red_yellow_graphic`, `default`, `red_yellow_graphic` again), then `default` alone. `npm run test:unit` covers the same with a stand-in for REDbridge (`scripts/in-flight.test.mjs`).
+
+| Expect |
+|---|
+| No problem in the log; both materials in every answer; the look asked for twice comes out the same both times, and `default` the same as when it is drawn alone; no temp file left in the cache |
+
+| Run | Result |
+|---|---|
+| 2026-12-28, Claude by script, dev PC | **Passed.** The build before (`947edb3`): two of the three answers had one material of two, and one had lost its folds, with `ENOENT ... .png.tmp-` in the log |
+
+Not rerun in REDcode's 3D view itself. REDcode asks EDGEmat again only when it has no materials at all, so before the fix a part left out stayed flat until the look was changed.
+
 ### An edit during a save
 
 Added 2026-12-28 (#35, from EDGEfab): an edit made while a setup's file is being written. In a scratch editor with REDbridge's answer to a save held back 2 seconds (a wait put into the installed copy only), so the edit falls inside the save every time.

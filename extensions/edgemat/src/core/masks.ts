@@ -8,6 +8,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { PNG } from "pngjs";
 import type { BridgeClient } from "./bridgeClient";
+import { once } from "./inFlight";
 import type { MicroblendMask } from "./microblend";
 import { onDisk } from "./project";
 import { writeThumbnail } from "./thumbnail";
@@ -65,6 +66,12 @@ export async function loadMaskSet(bridge: BridgeClient, dir: string, source: Mas
     if (files.every((f) => fs.existsSync(f))) return { source, name, count: files.length, files };
   }
 
+  return once(out, () => exportMaskSet(bridge, dir, source, out, name));
+}
+
+/** Exports a mask set's masks into its cache folder `out`. */
+async function exportMaskSet(bridge: BridgeClient, dir: string, source: MaskSource, out: string, name: string): Promise<MaskSet> {
+  const text = sourceText(source);
   // WolvenKit exports a file that sits in an archive folder; give it one, then export into a raw folder.
   fs.mkdirSync(dir, { recursive: true });
   const tmp = fs.mkdtempSync(path.join(dir, "tmp-mask-"));
@@ -88,7 +95,7 @@ export async function loadMaskSet(bridge: BridgeClient, dir: string, source: Mas
       smoothBlocks(path.join(out, f));
       files.push(f);
     }
-    fs.writeFileSync(meta, JSON.stringify({ source: text, files }));
+    fs.writeFileSync(path.join(out, "maskset.json"), JSON.stringify({ source: text, files }));
     return { source, name, count: files.length, files: files.map((f) => path.join(out, f)) };
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });

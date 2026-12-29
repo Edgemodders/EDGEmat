@@ -9,6 +9,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { PNG } from "pngjs";
 import type { BridgeClient } from "./bridgeClient";
+import { once, putInPlace, tempBeside } from "./inFlight";
 
 export interface MicroblendMask {
   /** Width and height; 1 for a flat microblend. */
@@ -115,46 +116,55 @@ export function microblendLive(dir: string, gamePath: string): { file: string; b
 export async function loadMicroblends(bridge: BridgeClient, dir: string, gamePaths: string[]): Promise<void> {
   for (const gamePath of new Set(gamePaths.filter(Boolean))) {
     const file = fileFor(dir, gamePath);
-    const normalFile = normalFileFor(dir, gamePath), flatFile = flatFileFor(dir, gamePath);
-    if (fs.existsSync(file) && (fs.existsSync(normalFile) || fs.existsSync(flatFile))) continue;
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    const tmp = `${file}.tmp-${process.pid}.png`;
-    try {
-      await bridge.toPng(gamePath, tmp);
-      const src = PNG.sync.read(fs.readFileSync(tmp));
-      // Every n-th texel at most MaxSide on a side; a flat one is kept as one pixel.
-      const step = Math.max(1, Math.ceil(Math.max(src.width, src.height) / MaxSide));
-      const w = Math.floor(src.width / step), h = Math.floor(src.height / step), side = Math.min(w, h);
-      const a = (x: number, y: number) => src.data[(y * step * src.width + x * step) * 4 + 3];
-      const first = a(0, 0);
-      let flat = true;
-      for (let y = 0; y < side && flat; y++) for (let x = 0; x < side; x++) if (a(x, y) !== first) { flat = false; break; }
-      const size = flat ? 1 : side;
-      const out = new PNG({ width: size, height: size });
-      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-        const o = (y * size + x) * 4, v = a(x, y);
-        out.data[o] = out.data[o + 1] = out.data[o + 2] = v;
-        out.data[o + 3] = 255;
-      }
-      fs.writeFileSync(file, PNG.sync.write(out));
-      // Its normal: red and green, sampled the same way. Flat (every texel near 128) is only marked.
-      const n = new PNG({ width: side, height: side });
-      let bumpy = false;
-      for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) {
-        const s = (y * step * src.width + x * step) * 4, o = (y * side + x) * 4;
-        const r = src.data[s], g = src.data[s + 1];
-        if (Math.abs(r - 128) > 3 || Math.abs(g - 128) > 3) bumpy = true;
-        n.data[o] = r;
-        n.data[o + 1] = g;
-        n.data[o + 2] = 255;
-        n.data[o + 3] = 255;
-      }
-      if (bumpy) fs.writeFileSync(normalFile, PNG.sync.write(n));
-      else fs.writeFileSync(flatFile, "");
-    } catch {
-      // Without its mask the layer is drawn by its own mask alone.
-    } finally {
-      fs.rmSync(tmp, { force: true });
+    if (fs.existsSync(file) && (fs.existsSync(normalFileFor(dir, gamePath)) || fs.existsSync(flatFileFor(dir, gamePath)))) continue;
+    await once(file, () => exportMicroblend(bridge, dir, gamePath));
+  }
+}
+
+async function exportMicroblend(bridge: BridgeClient, dir: string, gamePath: string): Promise<void> {
+  const file = fileFor(dir, gamePath), normalFile = normalFileFor(dir, gamePath), flatFile = flatFileFor(dir, gamePath);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = tempBeside(file, ".png");
+  const write = (to: string, png: PNG) => {
+    const made = tempBeside(to);
+    fs.writeFileSync(made, PNG.sync.write(png));
+    putInPlace(made, to);
+  };
+  try {
+    await bridge.toPng(gamePath, tmp);
+    const src = PNG.sync.read(fs.readFileSync(tmp));
+    // Every n-th texel at most MaxSide on a side; a flat one is kept as one pixel.
+    const step = Math.max(1, Math.ceil(Math.max(src.width, src.height) / MaxSide));
+    const w = Math.floor(src.width / step), h = Math.floor(src.height / step), side = Math.min(w, h);
+    const a = (x: number, y: number) => src.data[(y * step * src.width + x * step) * 4 + 3];
+    const first = a(0, 0);
+    let flat = true;
+    for (let y = 0; y < side && flat; y++) for (let x = 0; x < side; x++) if (a(x, y) !== first) { flat = false; break; }
+    const size = flat ? 1 : side;
+    const out = new PNG({ width: size, height: size });
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const o = (y * size + x) * 4, v = a(x, y);
+      out.data[o] = out.data[o + 1] = out.data[o + 2] = v;
+      out.data[o + 3] = 255;
     }
+    write(file, out);
+    // Its normal: red and green, sampled the same way. Flat (every texel near 128) is only marked.
+    const n = new PNG({ width: side, height: side });
+    let bumpy = false;
+    for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) {
+      const s = (y * step * src.width + x * step) * 4, o = (y * side + x) * 4;
+      const r = src.data[s], g = src.data[s + 1];
+      if (Math.abs(r - 128) > 3 || Math.abs(g - 128) > 3) bumpy = true;
+      n.data[o] = r;
+      n.data[o + 1] = g;
+      n.data[o + 2] = 255;
+      n.data[o + 3] = 255;
+    }
+    if (bumpy) write(normalFile, n);
+    else fs.writeFileSync(flatFile, "");
+  } catch {
+    // Without its mask the layer is drawn by its own mask alone.
+  } finally {
+    fs.rmSync(tmp, { force: true });
   }
 }
