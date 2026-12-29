@@ -37,7 +37,7 @@ import { imageAsPng } from "./material";
 import { presetFor, SameColor } from "./newColor";
 import { flatTextureValue, presetOnScreen, setSurfaceMean, shownColor } from "./surface";
 
-export const LookVersion = 5;
+export const LookVersion = 8;
 
 /** A picture's or a surface's detail: strength (over its lightness: 0 flat, about 0.1 busy), fineness (0 coarse, 1 fine), direction (0 any way, 1 one way). */
 export interface DetailLook { strength: number; fineness: number; direction: number }
@@ -82,6 +82,12 @@ export interface MatchRequest {
   /** Optional: the picture's roughness and metal, 0 to 1 (a model's own, such as Tripo's). */
   roughness?: number;
   metal?: number;
+  /**
+   * Optional: how many times a layer's tiling repeats across the picture, as the part will wear it (buildFromPicture
+   * reads it from the part's size). Then a surface's detail is compared at the size it will be drawn, not at the size
+   * that fits best: on a wall 9 m wide a surface's blotches are a tenth of the picture, not its grain (#36).
+   */
+  tile?: number;
   /** Writes a picture of the regions and, per region, a strip: the region, then each surface in its color. */
   pictures?: boolean;
   /** Also returns the region map (labelMap), for building masks (buildFromPicture). */
@@ -333,7 +339,7 @@ function readCached(dir: string, gamePath: string): Rgba | undefined {
 const atScales = (img: Rgba, value: (img: Rgba) => Float32Array, scale = 1) =>
   MeasureScales.map((side) => {
     const s = shrink(img, side);
-    const look = lookOf(value(s), s.width, s.height, undefined, true);
+    const look = lookOf(value(s), s.width, s.height, undefined, true, true);
     return { ...look, strength: r3(look.strength * scale) };
   });
 
@@ -403,13 +409,38 @@ function reliefOf(t: Template, b: BumpMeasure | null | undefined): number {
   return r3((b.cells[side] ?? 0) * normalStrength(t, ""));
 }
 
-const MeasureScales = [256, 128, 64];
+const MeasureScales = [256, 128, 64, 32, 16];
+/** The scales a surface can match at when the size it will be drawn at is not known. */
+const UsualScales = 3;
 
-/** The closest of a surface's looks at its scales, and how far it is. */
-function closestLook(target: DetailLook, looks: DetailLook[]): { look: DetailLook; distance: number } {
-  let best = { look: looks[0], distance: lookDistance(target, looks[0]) };
+/** Detail stronger than the picture's costs three times what it did, weaker a little less (tuned by eye on one wall, 2026-12-28; **unverified** beyond the checks). */
+const Busier = 3, Plainer = 0.75;
+/** Detail this strong shows its grain and direction in full; under it they count less, since there is little to see. */
+const ShowsAt = 0.02;
+
+/**
+ * How far a surface's look is from a painted region's. Not the same both ways: a surface busier than the paint reads as
+ * another material, a plainer one as the same one, cleaner (#36: an even wall came out blotchy).
+ */
+export function lookFrom(picture: DetailLook, surface: DetailLook): number {
+  const s = Math.log((surface.strength + 0.004) / (picture.strength + 0.004)) / 1.6;
+  const seen = Math.min(1, Math.min(picture.strength, surface.strength) / ShowsAt);
+  return r3((s > 0 ? Busier * s : -Plainer * s) + seen * (Math.abs(picture.fineness - surface.fineness) * 2 + Math.abs(picture.direction - surface.direction) * 1.5));
+}
+
+/**
+ * A surface's look to compare, and how far it is: at the size it is drawn, `side` pixels a repeat (the nearest scale
+ * measured), else the closest of its usual scales.
+ */
+function closestLook(target: DetailLook, looks: DetailLook[], from: typeof lookFrom, side?: number): { look: DetailLook; distance: number } {
+  if (side !== undefined) {
+    const at = MeasureScales.reduce((a, s, i) => (Math.abs(Math.log2(s / side)) < Math.abs(Math.log2(MeasureScales[a] / side)) ? i : a), 0);
+    return { look: looks[at], distance: from(target, looks[at]) };
+  }
+  looks = looks.slice(0, UsualScales);
+  let best = { look: looks[0], distance: from(target, looks[0]) };
   for (const l of looks.slice(1)) {
-    const d = lookDistance(target, l);
+    const d = from(target, l);
     if (d < best.distance) best = { look: l, distance: d };
   }
   return best;
@@ -916,7 +947,7 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
     const n = d.slopes, bumps = n && given?.[j].kind !== "wear" ? regionBumps(n.x, n.y, n.xb, n.yb, inside) : undefined;
     // For the pictures: the same at the smaller size.
     const shown = d === coarse ? inside : Uint8Array.from(label, (l) => (l === j ? 1 : 0));
-    return { j, bumps, share: counts[j] / counted, rgb, look: lookOf(d.L, d.w, d.h, inside, false, true), tint: tintOf(d.img, inside, true), inside: shown };
+    return { j, bumps, share: counts[j] / counted, rgb, look: lookOf(d.L, d.w, d.h, inside, false, true), tint: tintOf(d.img, inside, true), inside: shown, side: Math.max(d.w, d.h) };
   });
   if (!given) regions.sort((a, b) => b.share - a.share);
 
@@ -999,7 +1030,7 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
         const d = Math.hypot(c.lab[0] - target[0], c.lab[1] - target[1], c.lab[2] - target[2]);
         if (d < bd) { bd = d; best = c; }
       }
-      const near = m ? closestLook(r.look, m.looks) : undefined;
+      const near = m ? closestLook(r.look, m.looks, wear ? lookDistance : lookFrom, req.tile && r.side / (req.tile * (t.tiling || 1))) : undefined;
       const look = near?.look ?? { strength: 0, fineness: 0.5, direction: 0 };
       const ld = near ? near.distance : 1;
       const nearest = <T extends { value: number }>(list: T[], v?: number) => (v === undefined || !list.length ? undefined : list.reduce((a, b) => (Math.abs(b.value - v) < Math.abs(a.value - v) ? b : a)));

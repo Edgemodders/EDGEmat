@@ -299,9 +299,9 @@ export async function useSurface(bridge: BridgeClient, lib: Library, archive: st
   // Without a color named: the surface's own default (applyLayerEdit set it).
   let tile = choice.tile;
   if (tile === undefined) {
-    const size = await partSize(bridge, archive, mesh, material).catch(() => undefined);
-    tile = size ? Math.max(0.1, Math.min(100, Math.round((size / SurfaceRepeat) * 10) / 10)) : 1;
-    notes.push(size ? `Tiling ${tile}: the part spans about ${size.toFixed(2)} m of its UV square, one repeat a ${SurfaceRepeat} m (change it in the setup editor).` : "Tiling 1: the part's size could not be read (change it in the setup editor).");
+    const own = await partTile(bridge, archive, mesh, material);
+    tile = own.tile;
+    notes.push(own.note);
   }
   setup = applyLayerEdit(setup, 0, { matTile: tile }, lib).setup;
   const base = `${folder}\\${slug(material)}`;
@@ -313,6 +313,14 @@ export async function useSurface(bridge: BridgeClient, lib: Library, archive: st
   const written = [setupPath, mi, ...(copy ? [copy] : [])];
   for (const f of await applyMaterial(bridge, archive, mesh, material, mi)) if (!written.includes(f)) written.push(f);
   return { written, mi, setup: setupPath, surface: t, color: setup.layers[0].colorScale, tile, notes };
+}
+
+/** The tiling that gives a game surface its size on a part, from the part's size, with the words that say so. */
+export async function partTile(bridge: BridgeClient, archive: string, mesh: string, material: string): Promise<{ tile: number; note: string; known: boolean }> {
+  const size = await partSize(bridge, archive, mesh, material).catch(() => undefined);
+  if (!size) return { tile: 1, known: false, note: "Tiling 1: the part's size could not be read (change it in the setup editor)." };
+  const tile = Math.max(0.1, Math.min(100, Math.round((size / SurfaceRepeat) * 10) / 10));
+  return { tile, known: true, note: `Tiling ${tile}: the part spans about ${size.toFixed(2)} m of its UV square, one repeat a ${SurfaceRepeat} m (change it in the setup editor).` };
 }
 
 /**
@@ -485,9 +493,9 @@ export async function layerPart(bridge: BridgeClient, lib: Library, archive: str
     setup = oneLayer();
     let tile = req.base.tile;
     if (tile === undefined) {
-      const size = await partSize(bridge, archive, mesh, part).catch(() => undefined);
-      tile = size ? Math.max(0.1, Math.min(100, Math.round((size / SurfaceRepeat) * 10) / 10)) : 1;
-      notes.push(size ? `Tiling ${tile}: the part spans about ${size.toFixed(2)} m of its UV square, one repeat a ${SurfaceRepeat} m.` : "Tiling 1: the part's size could not be read.");
+      const own = await partTile(bridge, archive, mesh, part);
+      tile = own.tile;
+      notes.push(own.note);
     }
     put(0, { ...req.base, tile });
   } else {

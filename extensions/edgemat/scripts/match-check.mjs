@@ -230,6 +230,21 @@ try {
     const [a, b] = [off(r.regions[0].color.hex, Y), off(r.regions[1].color.hex, K)];
     check(a < 0.01 && b < 0.03, `7. thin black letters on yellow: ${r.regions.map((x) => x.color.hex).join(", ")} for #e0b020, #131b24 (${a.toFixed(3)}, ${b.toFixed(3)} off)`);
   }
+  // 8. An even wall (EDGEmat #36): a blotchy concrete with a third of its contrast gone. The first surface is no busier than the picture, at the tiling given or not.
+  {
+    const t = byName("concrete_new_dirty_01_300"), img = new PNG({ width: 512, height: 512 }), n = 512 * 512;
+    await draw(img, t, pickColor(t, 90), 0, 512);
+    for (let k = 0; k < 3; k++) {
+      let mean = 0;
+      for (let i = 0; i < n; i++) mean += img.data[i * 4 + k] / n;
+      for (let i = 0; i < n; i++) img.data[i * 4 + k] = Math.round(mean + (img.data[i * 4 + k] - mean) * 0.65);
+    }
+    const file = save(img, "wall.png");
+    for (const tile of [undefined, 2, 9]) {
+      const r = (await core.matchPicture(bridge, lib, dir, { file, words: "concrete", tile }, progress)).regions[0], c = r.candidates[0];
+      check(c.look.strength <= r.look.strength * 1.1, `8. an even wall${tile ? `, tiling ${tile}` : ""}: ${c.title}, its detail ${c.look.strength} for the picture's ${r.look.strength}`);
+    }
+  }
   console.log(`     pictures made for the checks: ${scratch}`);
 } catch (e) {
   check(false, e instanceof Error ? e.stack ?? e.message : String(e));

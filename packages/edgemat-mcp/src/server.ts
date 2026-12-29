@@ -1016,14 +1016,15 @@ server.registerTool(
       metal: z.number().min(0).max(1).optional().describe("The picture's metalness, 0 to 1 (a model's own)"),
       regions: z.number().int().min(1).max(6).optional().describe("Most regions; default 6. 1 for one material"),
       candidates: z.number().int().min(1).max(12).optional().describe("Surfaces kept per region; default 5"),
+      tile: z.number().positive().optional().describe("The tiling the part will wear (about its width in metres across the picture): each surface's detail is then compared at that size. Default: at the size that fits best. mat_match_build reads it from the part"),
       used: z.string().optional().describe("A PNG, white where the picture is used (a part's UV islands)"),
       pictures: z.boolean().optional().describe("Return the region map and a strip per region; default true"),
     },
   },
-  async ({ file, given, normal, words, region_words, roughness, metal, regions, candidates, used, pictures }) => {
+  async ({ file, given, normal, words, region_words, roughness, metal, regions, candidates, tile, used, pictures }) => {
     try {
       const withPictures = pictures !== false;
-      const r = await matchPicture(await getBridge(), await library(), cacheDir, { file, given, normal, words, regionWords: region_words, roughness, metal, regions, candidates, used, pictures: withPictures }, (m, d, t) => t && d && d % 100 === 0 && log(`${m} ${d}/${t}`));
+      const r = await matchPicture(await getBridge(), await library(), cacheDir, { file, given, normal, words, regionWords: region_words, roughness, metal, regions, candidates, tile, used, pictures: withPictures }, (m, d, t) => t && d && d % 100 === 0 && log(`${m} ${d}/${t}`));
       const answer = text({
         picture: r.picture,
         surfacesScored: r.surfaces,

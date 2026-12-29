@@ -22,7 +22,7 @@ import { imageAsPng } from "./material";
 import { colorOrNew, ownSurfacePath, SameColor } from "./newColor";
 import { MaskSize } from "./masks";
 import { openSetup, withSetup } from "./openSetup";
-import { layeredFileName, layerPart, partFolder, useSurface, type LayerPartResult, type PartLayer } from "./parts";
+import { layeredFileName, layerPart, partFolder, partTile, useSurface, type LayerPartResult, type PartLayer } from "./parts";
 import { onDisk } from "./project";
 
 export interface RegionChoice {
@@ -185,7 +185,13 @@ async function scaled(bridge: BridgeClient, file: string, w: number, h: number):
  */
 export async function buildFromPicture(bridge: BridgeClient, lib: Library, dir: string, archive: string, req: BuildRequest, folder = partFolder(req.mesh), progress: Progress = () => undefined): Promise<BuildResult> {
   if (!req.onPart && !req.appearance?.trim()) throw new Error("EDGEmat: name the new appearance, or pass onPart to change the part itself.");
-  const match = await matchPicture(bridge, lib, dir, { ...req, labels: true, pictures: false }, progress);
+  // The tiling the part will wear, read once: the match compares each surface's detail at that size (#36). Not for a
+  // picture that repeats, which is not laid out on the part.
+  const laidOut = req.layout !== "tile";
+  const own = req.tile === undefined && laidOut ? await partTile(bridge, archive, req.mesh, req.part) : undefined;
+  if (own?.known) req = { ...req, tile: own.tile };
+  const match = await matchPicture(bridge, lib, dir, { ...req, tile: laidOut ? req.tile : undefined, labels: true, pictures: false }, progress);
+  if (own?.known) match.notes.push(own.note);
   const map = match.labelMap!;
   delete match.labelMap;
   // The surface copies this build adds to the project, so those of a try that is not kept can go again.
