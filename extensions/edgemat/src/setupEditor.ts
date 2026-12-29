@@ -387,7 +387,8 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
   private async load(doc: SetupDocument, mask?: string, fromDisk = false): Promise<void> {
     const loading: SetupPageData = { kind: "loading", title: this.title(doc), origin: doc.origin };
     const { setup, saved } = doc;
-    for (const p of doc.panels) p.webview.html = this.html(p.webview, loading);
+    // A file changed on disk (each save changes it) is read behind the page, which then updates in place: it keeps its scroll.
+    if (!fromDisk) for (const p of doc.panels) p.webview.html = this.html(p.webview, loading);
     try {
       const bridge = await this.host.bridge();
       const inUse = doc.opened?.masks ? ("gamePath" in doc.opened.masks.source ? doc.opened.masks.source.gamePath : doc.opened.masks.source.file) : undefined;
@@ -402,7 +403,7 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
         doc.setup = doc.restored ? { ...o.setup, ...doc.restored } : o.setup;
         doc.restored = undefined;
       }
-      for (const p of doc.panels) this.post(doc, p, true);
+      for (const p of doc.panels) this.post(doc, p, !fromDisk);
       // Once open, 3D views showing this setup draw it again through the editor, so the first edit already
       // reaches them as numbers (live shader) rather than a render (EDGEweb's R1, 2026-12-04).
       if (!doc.drawnOpen) {
