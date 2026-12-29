@@ -39,7 +39,7 @@ export class FindView implements vscode.TreeDataProvider<Node> {
   protected readonly changed = new vscode.EventEmitter<void>();
   readonly onDidChangeTreeData = this.changed.event;
   protected roots: Node[] = [];
-  private query = "";
+  query = "";
   /** The Filter (the funnel): narrows the lines at the top of the view, and a search's hits, by name and path. */
   private filterText = "";
   private readonly walks = new Map<string, Promise<ItemLook[] | string>>();

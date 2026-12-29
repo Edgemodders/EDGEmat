@@ -215,7 +215,7 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
     if (!doc.deskId || !doc.gamePath) return;
     for (const other of this.open) {
       if (other === doc || other.dirty || !other.setup || other.deskId !== doc.deskId || other.gamePath?.toLowerCase() !== doc.gamePath.toLowerCase()) continue;
-      other.setup = other.saved = doc.setup;
+      other.setup = other.saved = doc.saved;
       other.notice = undefined;
       this.refresh(other);
     }
@@ -386,6 +386,7 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
   /** Reads the setup (again), with `mask` or the one in use. Edits not saved yet are kept unless `fromDisk`. */
   private async load(doc: SetupDocument, mask?: string, fromDisk = false): Promise<void> {
     const loading: SetupPageData = { kind: "loading", title: this.title(doc), origin: doc.origin };
+    const { setup, saved } = doc;
     for (const p of doc.panels) p.webview.html = this.html(p.webview, loading);
     try {
       const bridge = await this.host.bridge();
@@ -393,7 +394,10 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
       const keepMask = mask ?? inUse;
       const o = await openSetup(bridge, this.host.library(), this.host.cacheDir(), doc.source, keepMask ?? doc.mask);
       doc.opened = o;
-      if (!doc.setup || fromDisk) {
+      if (fromDisk && (doc.setup !== setup || doc.saved !== saved)) {
+        // Edited or saved while the file was read: the edit stays, and after a save what was read is the older file (#35).
+        if (doc.saved === saved) doc.saved = o.setup;
+      } else if (!doc.setup || fromDisk) {
         doc.saved = o.setup;
         doc.setup = doc.restored ? { ...o.setup, ...doc.restored } : o.setup;
         doc.restored = undefined;
@@ -494,6 +498,17 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
   // ---- saving ------------------------------------------------------------------------------------
 
   async saveCustomDocument(doc: SetupDocument): Promise<void> {
+    await this.save(doc);
+    // VS Code takes the document as saved with every edit made up to now, also one made while the file was written
+    // (#35). So once it has cleared the tab's unsaved mark, it is told of that edit again, and closing the tab asks.
+    if (doc.dirty)
+      setTimeout(() => {
+        if (doc.dirty && this.open.has(doc)) this.changes.fire({ document: doc } as vscode.CustomDocumentEditEvent<SetupDocument>);
+      }, 100);
+  }
+
+  /** Writes the setup as it is now. An edit made while it is written is not in the file, so it stays unsaved. */
+  private async save(doc: SetupDocument): Promise<void> {
     if (!doc.setup) return;
     const inPlace = saveInPlace(doc, this.host.desk);
     if (!inPlace) {
@@ -501,14 +516,15 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
       return;
     }
     const bridge = await this.host.bridge();
+    const saving = doc.setup;
     if (inPlace.json) {
-      fs.writeFileSync(inPlace.file, JSON.stringify(setupToJson(doc.setup), null, 2));
+      fs.writeFileSync(inPlace.file, JSON.stringify(setupToJson(saving), null, 2));
     } else {
       if (!bridge) throw new Error("Saving a binary .mlsetup needs REDbridge.");
       fs.mkdirSync(path.dirname(inPlace.file), { recursive: true });
-      await bridge.fromJson(inPlace.file, { json: JSON.stringify(setupToJson(doc.setup)) });
+      await bridge.fromJson(inPlace.file, { json: JSON.stringify(setupToJson(saving)) });
     }
-    doc.saved = doc.setup;
+    doc.saved = saving;
     this.shareSaved(doc);
     this.host.log(`Saved ${inPlace.file}`);
     this.host.materialsChanged(inPlace.desk ? doc.deskId : undefined);
@@ -680,14 +696,15 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
       }
     }
 
+    const saving = doc.setup;
     const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `EDGEmat: saving into ${project.name}` }, () =>
-      saveToProject(bridge, { setup: doc.setup!, archive: project.archive, target, from: gamePath, meshes, suffix, surfacesFrom: this.surfacesArchive(doc) }),
+      saveToProject(bridge, { setup: saving, archive: project.archive, target, from: gamePath, meshes, suffix, surfacesFrom: this.surfacesArchive(doc) }),
     );
-    doc.saved = doc.setup;
+    doc.saved = saving;
     doc.savedTo = target;
     // The Desk's copy keeps up, so adding the Desk to a project later saves these edits, not older ones.
     if (doc.deskId && gamePath && this.host.desk.get(doc.deskId)) {
-      await this.host.desk.saveSetup(bridge, { id: doc.deskId }, gamePath, doc.setup);
+      await this.host.desk.saveSetup(bridge, { id: doc.deskId }, gamePath, saving);
       this.shareSaved(doc);
       this.host.deskChanged();
     }

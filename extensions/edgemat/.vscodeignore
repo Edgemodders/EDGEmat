@@ -1,6 +1,7 @@
 src/**
 scripts/**
 media/**
+!media/edge-search-filled.ttf
 node_modules/**
 tsconfig.json
 esbuild.mjs

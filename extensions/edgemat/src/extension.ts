@@ -741,8 +741,9 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
     }),
     findTree,
     // Search (the magnifier) decides what the Game Items view (its id: find) holds; its Filter narrows that (the EDGE tools' rule of 2026-12-20).
-    vscode.commands.registerCommand("edgemat.find", async () => {
-      const q = await vscode.window.showInputBox({ title: "Search", prompt: "A garment's in-game name, such as punk jeans or Sunny Ammo, or part of a mesh path, such as s1_055. A filter in force stays on." });
+    // Two commands for one button: while a search is on, the magnifier is filled and its box holds the words to change.
+    ...["edgemat.find", "edgemat.findChange"].map((id) => vscode.commands.registerCommand(id, async () => {
+      const q = await vscode.window.showInputBox({ title: "Search", value: id === "edgemat.findChange" ? find.query : undefined, prompt: "A garment's in-game name, such as punk jeans or Sunny Ammo, or part of a mesh path, such as s1_055. A filter in force stays on." });
       if (!q?.trim()) return;
       // Whatever the search finds, or fails to, it is in force: its words above the rows, with Clear the Search.
       try {
@@ -752,7 +753,7 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
         findTree.description = find.header();
         void vscode.commands.executeCommand("setContext", "edgemat.findActive", true);
       }
-    }),
+    })),
     ...filterCommands("find", "Game Items", "line the search found", "an item's name, its record id, or part of a mesh path", find, findTree),
     ...filterCommands("desk", "the Desk", "line", "part of a mesh's or setup's path, or a name you gave a line", deskView, deskTree),
     ...filterCommands("project", "the Project view", "file", "part of a file's name or folder", projectView, projectTree),

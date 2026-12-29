@@ -142,12 +142,27 @@
         "priority": "default"
       }
     ],
+    "icons": {
+      "edgemat-search-filled": {
+        "description": "A search is on",
+        "default": {
+          "fontPath": "./media/edge-search-filled.ttf",
+          "fontCharacter": "\\E001"
+        }
+      }
+    },
     "commands": [
       {
         "command": "edgemat.find",
         "title": "Search...",
         "category": "EDGEmat",
         "icon": "$(search)"
+      },
+      {
+        "command": "edgemat.findChange",
+        "title": "Search...",
+        "category": "EDGEmat",
+        "icon": "$(edgemat-search-filled)"
       },
       {
         "command": "edgemat.clearFind",
@@ -545,7 +560,12 @@
         },
         {
           "command": "edgemat.find",
-          "when": "view == edgemat.find",
+          "when": "view == edgemat.find && !edgemat.findActive",
+          "group": "navigation@1"
+        },
+        {
+          "command": "edgemat.findChange",
+          "when": "view == edgemat.find && edgemat.findActive",
           "group": "navigation@1"
         },
         {
@@ -838,6 +858,10 @@
         },
         {
           "command": "edgemat.openFoundSetup",
+          "when": "false"
+        },
+        {
+          "command": "edgemat.findChange",
           "when": "false"
         },
         {

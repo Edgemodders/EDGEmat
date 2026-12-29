@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import { test } from "node:test";
 
-const { commands, menus } = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).contributes;
+const { commands, menus, icons } = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).contributes;
 const clears = commands.filter((c) => /^Clear the (Filter|Search)$/.test(c.title));
 
 test("every Clear wears clear-all, and only they do", () => {
@@ -19,6 +19,22 @@ test("Find shows the filter's Clear first, then the search's, in one slot", () =
   assert.equal(search.group, filter.group);
   assert.match(filter.when, /&& edgemat\.findFiltered$/);
   assert.match(search.when, /edgemat\.findActive && !edgemat\.findFiltered$/);
+});
+
+test("a search that is on fills its magnifier, in the same place", () => {
+  const plain = commands.filter((c) => c.icon === "$(search)");
+  assert.ok(plain.length);
+  for (const c of plain) {
+    const filled = commands.find((x) => x.command === `${c.command}Change`);
+    assert.deepEqual([filled.icon, filled.title], ["$(edgemat-search-filled)", c.title]);
+    const [off, on] = [c, filled].map((x) => menus["view/title"].find((m) => m.command === x.command));
+    assert.equal(on.group, off.group);
+    assert.equal(on.when, off.when.replace("!", ""));
+    assert.equal(menus.commandPalette.find((m) => m.command === filled.command).when, "false");
+  }
+  const icon = icons["edgemat-search-filled"].default;
+  assert.ok(fs.existsSync(new URL(`../${icon.fontPath}`, import.meta.url)));
+  assert.match(fs.readFileSync(new URL("../.vscodeignore", import.meta.url), "utf8"), /^!media\/edge-search-filled\.ttf$/m);
 });
 
 test("a filter that is on fills its funnel, in the same place", () => {
