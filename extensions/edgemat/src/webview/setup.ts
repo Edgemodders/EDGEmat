@@ -101,8 +101,30 @@ function saveButton(d: Extract<SetupPageData, { kind: "setup" }>): HTMLElement {
   return b;
 }
 
+/**
+ * The open layer's list of colors, which scrolls on its own: what it lists (layer, surface, filter), the
+ * layer's color, and how far down it was, so drawing the page anew does not send it back to its top.
+ */
+let colorList: { grid: HTMLElement; lists: string; color: string; top: number } | undefined;
+
+/** Notes how far down the list of colors is, before it is drawn anew. */
+const noteColorList = () => { if (colorList?.grid.isConnected) colorList.top = colorList.grid.scrollTop; };
+
+/** Puts a list of colors just drawn where it was; one just opened, or whose color changed out of sight, shows its color. */
+function placeColorList(now: { grid: HTMLElement; lists: string; color: string; filtered: boolean }): void {
+  const { grid, lists, color, filtered } = now;
+  const same = colorList?.lists === lists ? colorList : undefined;
+  if (same) grid.scrollTop = same.top;
+  if (same ? same.color !== color : !filtered) {
+    const on = grid.querySelector(".swatch.on")?.getBoundingClientRect(), box = grid.getBoundingClientRect();
+    if (on && (on.top < box.top || on.bottom > box.bottom)) grid.scrollTop += on.top - box.top - (box.height - on.height) / 2;
+  }
+  colorList = { grid, lists, color, top: grid.scrollTop };
+}
+
 function show(data: SetupPageData): void {
   const y = window.scrollY;
+  noteColorList();
   // The page is drawn anew on each update: the field being edited (a Tiling box pressed with the arrow
   // keys, a preset list, the color filter) keeps the focus, so the next key press still reaches it.
   const was = document.activeElement as HTMLInputElement | null;
@@ -274,6 +296,7 @@ function render(d: Extract<SetupPageData, { kind: "setup" }>): void {
 
   // ---- the layers -----------------------------------------------------------------------------------
   const list = el("div", { class: "layers" });
+  let drawn: Parameters<typeof placeColorList>[0] | undefined;
   const maxShare = Math.max(0.0001, ...info.layers.map((l) => l.share ?? 0));
 
   const select = (i: number, scroll = false) => {
@@ -357,8 +380,10 @@ function render(d: Extract<SetupPageData, { kind: "setup" }>): void {
         const listed = kinds.length > 8 ? `${kinds.slice(0, 8).join(", ")} and ${kinds.length - 8} more` : kinds.join(", ");
         grid.replaceChildren(el("span", { class: "note" }, `This surface has no color that fits "${text}". Its colors: ${listed}. Clear the filter to see all ${s.colors.length}, or use Change... to pick a surface with more colors.`));
       };
-      filter.oninput = () => { state.colorFilter = filter.value; save(); paint(); };
+      const list = () => ({ grid, lists: `${i}:${l.surface.path}:${filter.value.trim()}`, color: l.raw.colorScale, filtered: !!filter.value.trim() });
+      filter.oninput = () => { state.colorFilter = filter.value; save(); paint(); grid.scrollTop = 0; placeColorList(list()); };
       paint();
+      drawn = list();
       const newColor = button("New Color...", () => vscode.postMessage({ type: "newColor", index: i, text: filter.value.trim() }), "small", "A color this surface does not offer: EDGEmat adds it to a copy of the surface in your project or Desk entry, keeping its grain, finish and wear");
       colorPick = el("div", { class: "colorpick" }, filter, el("span", { class: "note" }, ` ${s.colors.length} colors on this surface `), newColor, grid);
     }
@@ -397,6 +422,8 @@ function render(d: Extract<SetupPageData, { kind: "setup" }>): void {
   };
 
   const renderLayers = () => {
+    noteColorList();
+    drawn = undefined;
     list.replaceChildren(
       ...info.layers
         .filter((l) => !(state.hideUnused !== false && (l.surface.unused || !l.surface.path)) || l.index === state.selected)
@@ -422,6 +449,8 @@ function render(d: Extract<SetupPageData, { kind: "setup" }>): void {
           return item;
         }),
     );
+    if (drawn) placeColorList(drawn);
+    else colorList = undefined;
   };
 
   document.body.append(el("div", { class: "layout" }, side, el("div", {}, el("h2", {}, "Layers"),

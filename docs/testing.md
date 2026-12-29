@@ -317,9 +317,11 @@ Added 2026-12-28 (#35, from EDGEfab): an edit made while a setup's file is being
 | 2 | Ctrl+S again; Ctrl+Z; Ctrl+Y | Saved; A, unsaved; B, saved |
 | 3 | Color C, Ctrl+S, color D during the save. Close the tab, **Don't Save**, open the file again | Closing asks. The file holds C |
 | 4 | Scroll the page down to the swatches, pick a color, Ctrl+S. Then have another program change the file | The page keeps its place after the save. It shows the other program's color, still in place |
+| 5 | On a surface with hundreds of colors: open the layer. Scroll its list of colors down, pick one, Ctrl+S. Scroll the list to its top, Ctrl+Z. Scroll it a little, Ctrl+S. Type `dark` in the filter | The list opens at the layer's color. It stays put after the pick and after each save. Ctrl+Z brings the color it went back to into sight. A new filter starts at the top |
 
 | Run | Result |
 |---|---|
+| 2026-12-29, Claude by script, dev PC, VS Code 1.151.1 | **Step 5 as expected**, on a surface with 750 colors. The build before (`08f2a1e`) sent the list to its top after every pick and save (EDGEweb found it) |
 | 2026-12-28, Claude by script, dev PC, VS Code 1.151.1 | **Step 4 as expected**, and step 1 again. The build before (`5d1f452`) drew the whole page again after the save and lost its place |
 | 2026-12-28, EDGEweb by script, `edgemat-main-5d1f452.vsix` with EDGEfab 7fa938f | **Passed**: a color picked 0.11 to 0.30 s after Ctrl+S stayed, 6 of 6; closing asked, and Don't Save gave back the saved color, 5 of 5. The unsaved mark comes back about 0.6 s after VS Code clears it. It found that the page jumped to its top after a save (step 4) |
 | 2026-12-28, Claude by script, dev PC, VS Code 1.151.1, REDbridge 0.25.0 | **Passed**, all 3 steps. The build before (`9ec1c08`), step 1: B on the page, the tab **saved**, A in the file |

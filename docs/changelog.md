@@ -34,6 +34,7 @@ How to keep it (the same way as [REDnode's](https://edgemodders.github.io/REDnod
 
 - **A change made while a setup is being saved is kept.** Before, a color picked in the moment a save took was shown but never written, and the tab said it was saved. Now it stays, the tab stays unsaved, and closing it asks (#35).
 - After a save, a setup's page stays where you had scrolled it, instead of jumping to its top.
+- On a setup's page, a layer's list of colors keeps its place after you pick a color or save, and opens at the layer's color. Before, it jumped to its top each time.
 - **View in 3D keeps every material when you change the look while it is still drawing.** Before, parts of a mesh could stay flat pink until you picked another look and came back.
 - **Match a Picture gives an even wall an even surface.** A surface busier than the picture now counts as farther from it than a plainer one, and on a part each surface is compared at the size it will be drawn there. Before, a plain painted wall could come out in blotchy concrete (#36).
 - **Narrow tabs.** On a surface's page the colors no longer slide over the preview, and on a setup's tab a layer's settings no longer run past the edge.
