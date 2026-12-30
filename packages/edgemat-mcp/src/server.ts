@@ -1029,7 +1029,7 @@ server.registerTool(
         picture: r.picture,
         surfacesScored: r.surfaces,
         regions: r.regions.map((g) => ({
-          region: g.index + 1, share: `${Math.round(g.share * 100)}%`, color: g.color.plain, hex: g.color.hex, look: g.look, ...(g.kind ? { kind: g.kind } : {}), ...(g.bumps ? { bumps: g.bumps } : {}),
+          region: g.index + 1, share: `${Math.round(g.share * 100)}%`, color: g.color.plain, hex: g.color.hex, look: g.look, ...(g.kind ? { kind: g.kind } : {}), ...(g.bumps ? { bumps: g.bumps } : {}), ...(g.alsoCovers ? { alsoCovers: g.alsoCovers } : {}),
           surfaces: g.candidates.map((c) => ({
             surface: c.surface, title: c.title, category: c.category, color: { name: c.color.name, plain: c.color.plain, hex: c.color.hex, distance: c.color.distance },
             newColor: c.newColor || undefined, ...(c.newColorReached === false ? { newColorReached: false } : {}),

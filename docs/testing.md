@@ -72,7 +72,7 @@ The view called **Find** in the older steps and results below is **Game Items** 
 | [Two renders at once](#two-renders-at-once) | By script, with REDcode's 3D view | After 0.5.0 | 2026-12-28 | **Passed** (EDGEweb by script, on 08f2a1e; Claude by script before it) |
 | [An edit during a save](#an-edit-during-a-save) | By script, in a scratch editor | #35, after 0.5.0 | 2026-12-30 | **Passed**, all 5 steps: 1 to 3 and 5 by EDGEweb's runs, 4 by Claude's script |
 | [EDGEmat on Linux](#edgemat-on-linux) | By hand, on the Linux laptop | #27, after 0.4.0, with EDGEkit #11 | | **Not run** (needs REDbridge's Linux artifact and a `linux-x64` VSIX from a build-only run on `main`; L1 to L6 the owner's) |
-| [Match check](#match-check) | From `npm run match-check` | Match a picture, T1 (after 0.5.0) | 2026-12-25 | **Passed** (Claude, all 23 checks, with a flat part's own normal map; also tried on a Tripo texture) |
+| [Match check](#match-check) | From `npm run match-check` | Match a picture, T1 (after 0.5.0) | 2026-12-30 | **Passed** (Claude, all 30 checks, with thin lettering; also on 16 generated textures) |
 | [Color check](#color-check) | `scripts/color-check.mjs --project`, then in the game's Shadow Box | The swatch question (Match a picture), after 0.5.0 | 2026-12-22 | **Passed** (Claude in the owner's game, Shadow Box: under an overhead lamp A 212, B 214, C 121: the bake's color math is right, the swatches show presets too dark) |
 | [Shine in the game](#shine-in-the-game) | `scripts/game-shine-check.mjs --project`, then in the game's Shadow Box | Toward the game's look, after 0.5.0 | 2026-12-22 | **Passed** (Claude in the owner's game, Shadow Box: B shines like A, the bake's reading, and not like C) |
 | [Metal and bumps in the game](#metal-and-bumps-in-the-game) | `scripts/game-metal-bumps-check.mjs --project`, then in the game's Shadow Box | Toward the game's look, after 0.5.0 | 2026-12-22 | **Passed** (Claude in the owner's game: B is like A, the bake's reading, in both sets) |
@@ -1446,9 +1446,11 @@ Added 2026-12-22 (design, "Match a picture", T1 Suggest). `npm run build`, then 
 8. Added 2026-12-28 (#36), an even wall: `concrete_new_dirty` with a third of its contrast taken off, the word `concrete`: the first surface is no busier than the picture, with no tiling given, with 2 and with 9.
 
 `node scripts/match-check.mjs --picture <file> [--normal <file>] [--used <file>] [--words <w>] [--roughness <v>] [--metal <v>]` matches any picture and prints the answer, with no pass or fail.
+9. Added 2026-12-30, lettering in the picture's own split: a yellow sign with dark strokes 4 pixels wide of 512, a dark band with cream letters, a grey frame. Four regions, each color within 0.03, and 93% of the strokes' pixels in their own region. The same picture given as one mask names the colors it also covers. Wooden planks with dark, sharp gaps stay one region.
 
 | Run | Result |
 |---|---|
+| 2026-12-30, Claude, dev PC, with step 9 (lettering) | **Passed**, all 30. Also on 16 generated textures (EDGEfab's sign, wall, vending machines, oil drum and crate), looked at one by one. The sign built on the dumpster's body: every letter readable in the bake. The build check passes, its dumpster as before (0.026) |
 | 2026-12-28, Claude, dev PC, with step 8 (#36) | **Passed**, all 26. On the way: a surface was measured with its few strong marks and a picture without, so denim read as busier than a picture of itself; both are measured without now, and each surface finds itself first (denim at 0.06). EDGEfab's painted building, its wall marked out by hand, tiling 9: `factory floor cracked` in a new color, 0.037 from the picture, where `concrete new dirty` was 0.047 and looked blotchy |
 | 2026-12-25, Claude, dev PC, with step 7 (#32) | **Passed**, all 23. EDGEfab found it on a real sign: black letters came out `#403c35` for `#131b24` |
 | 2026-12-25, Claude, dev PC, with step 6 (#31) | **Passed**, all 22. On EDGEfab's neon vending box, each part with its own normal map: body, back and base read as flat (tilt 1.71, 1.61 and 0.2 degrees) and get flat, even surfaces in a new color. Found on the way and fixed: with new colors nearly free, a rusty steel won, its rust kept under the new color (a surface's own spread of hues now counts); a part's painted edges counted as its texture (its usual pixel counts now, not the mean); the base's small islands were all edge (measured on a larger copy) |
@@ -2332,12 +2334,14 @@ Added for 0.3.1, when the MCP server came into the extension. In a normal VS Cod
 
 | Step | Do | Expect |
 |---|---|---|
-| 1 | EDGEmat's side bar › point at the **Desk** header › **...** › **Connect an Assistant (MCP)...** | Seven **Connect** lines: **Claude Code**, with **connected twice: by the EDGE plugin (plugin:edge:edgemat) and by an entry of its own**, then **Codex**, **Claude Desktop**, **Gemini CLI**, **Cursor**, **Windsurf** and **OpenCode**, with nothing beside them |
-| 2 | Pick **Connect Claude Code** | A message says EDGEmat is connected twice and nothing was changed, with a button **Copy the Remove Command**. Close it: on this PC the entry of its own has newer tools than the plugin's, so keep it for now |
-| 3 | Open the list again and pick **Connect Claude Desktop** (or another of the last five that you use) | "EDGEmat is connected to Claude Desktop: its entry is in ...", with the name of the copy of the file as it was (none for Cursor, which has no such file yet), and how to start the app again |
-| 4 | Do what the message says to start that app again, then ask it: "Which EDGEmat tools do you have?" | It names EDGEmat's tools, such as `mat_find` and `mat_describe` |
-| 5 | Only if you use Codex: open the list and pick **Connect Codex** | "EDGEmat is connected to Codex. Start a new Codex session and ask it about a garment's materials." |
-| 6 | Open the list once more | The ones you connected have **connected** beside them |
+| 1 | EDGEmat's side bar › point at the **Desk** header › **...** › **Connect an Assistant (MCP)...** | **Connect** lines at the top. **Connect Claude Code** has **connected by the EDGE plugin (plugin:edge:edgemat)** beside it, and **Connect Claude Desktop** has nothing. Lines for other apps may be there too: leave those |
+| 2 | Pick **Connect Claude Code** | A message says the EDGE plugin already connects EDGEmat to Claude Code, and that nothing was added |
+| 3 | Open the list again and pick **Connect Claude Desktop** | "EDGEmat is connected to Claude Desktop: its entry is in ...", with the name of the copy of the file as it was, and how to start the app again |
+| 4 | Do what the message says to start Claude Desktop again, then ask it: "Which EDGEmat tools do you have?" | It names EDGEmat's tools, such as `mat_find` and `mat_describe` |
+| 5 | Codex, Gemini CLI, Cursor, Windsurf and OpenCode | **Skipped, not tried**: the owner has none of them (2026-12-30) |
+| 6 | Open the list once more | **Connect Claude Desktop** has **connected** beside it |
+
+Reworded 2026-12-30: the owner has only Claude Code and Claude Desktop, and Claude Code's hand-added EDGEmat server was taken off on their word, so "connected twice" no longer shows (CA3 covers it by script).
 
 | Run | Result |
 |---|---|

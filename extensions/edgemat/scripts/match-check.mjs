@@ -245,6 +245,35 @@ try {
       check(c.look.strength <= r.look.strength * 1.1, `8. an even wall${tile ? `, tiling ${tile}` : ""}: ${c.title}, its detail ${c.look.strength} for the picture's ${r.look.strength}`);
     }
   }
+  // 9. Lettering in the picture's own split: a yellow sign with thin dark strokes (4 pixels of 512, blended edges) and a dark
+  // band with cream letters, in a grey frame. Each is a region of its own color, and a stroke is no grey from its edges.
+  // The same picture given as one mask names the colors that mask also covers. Planks with dark, sharp gaps stay one region.
+  {
+    const S = 512, img = new PNG({ width: S, height: S }), all = new PNG({ width: S, height: S }), planks = new PNG({ width: S, height: S });
+    const Y = [0xc8, 0x98, 0x20], N = [0x18, 0x22, 0x2c], C = [0xc8, 0xb8, 0xa4], G = [0x6a, 0x68, 0x64], W = [0x6c, 0x47, 0x25];
+    const truth = new Uint8Array(S * S), over = (a, b, k) => a.map((v, c) => Math.round(v + (b[c] - v) * k));
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const i = (y * S + x) * 4, frame = y < 60 || y >= S - 60, band = y >= 200 && y < 290;
+      const thin = Math.max(0, Math.min(1, (3.5 - Math.abs((x % 24) - 12)) / 3)), wide = Math.max(0, Math.min(1, (6 - Math.abs((x % 36) - 18)) / 3));
+      const k = band ? (y > 215 && y < 275 ? wide : 0) : (y % 40 > 6 ? thin : 0);
+      img.data.set([...(frame ? G : band ? over(N, C, k) : over(Y, N, k)), 255], i);
+      truth[y * S + x] = frame ? 0 : band ? (k > 0.5 ? 3 : 2) : k > 0.5 ? 2 : 1;
+      all.data.set([255, 255, 255, 255], i);
+      const gap = y % 90 < 4, grain = 1 + 0.05 * Math.sin(y * 1.7);
+      planks.data.set([...W.map((v) => Math.round(v * grain * (gap ? 0.5 : 1))), 255], i);
+    }
+    const off = (hex, rgb) => { const a = core.toLab([1, 3, 5].map((o) => parseInt(hex.slice(o, o + 2), 16) / 255)), b = core.toLab(rgb.map((v) => v / 255)); return Math.hypot(...a.map((v, k) => v - b[k])); };
+    const file = save(img, "lettering.png"), r = await core.matchPicture(bridge, lib, dir, { file, words: "metal", candidates: 1, labels: true }, progress);
+    const best = [G, Y, N, C].map((c) => r.regions.map((x) => ({ i: x.index, d: off(x.color.hex, c) })).sort((a, b) => a.d - b.d)[0]);
+    check(r.regions.length === 4 && best.every((b) => b.d < 0.03), `9. a sign: ${r.regions.map((x) => x.color.hex).join(", ")} for grey, yellow, navy and cream (${best.map((b) => b.d.toFixed(3)).join(", ")} off)`);
+    let right = 0, strokes = 0;
+    for (let i = 0; i < S * S; i++) if (truth[i] >= 2) { strokes++; if (r.labelMap.labels[i] === best[truth[i]].i) right++; }
+    check(right > strokes * 0.93, `9. the strokes in the region map: ${(100 * right / strokes).toFixed(1)}% of their pixels in their own region`);
+    const one = await core.matchPicture(bridge, lib, dir, { file, words: "metal", candidates: 1, given: [{ mask: save(all, "lettering-all.png") }] }, progress);
+    check(one.regions[0].alsoCovers?.length > 0 && one.notes.some((n) => /also covers/.test(n)), `9. one mask over it all also covers ${JSON.stringify(one.regions[0].alsoCovers)}`);
+    const p = await core.matchPicture(bridge, lib, dir, { file: save(planks, "planks.png"), words: "wood", candidates: 1 }, progress);
+    check(p.regions.length === 1, `9. planks with dark gaps: one region (${p.regions.map((x) => x.color.hex).join(", ")})`);
+  }
   console.log(`     pictures made for the checks: ${scratch}`);
 } catch (e) {
   check(false, e instanceof Error ? e.stack ?? e.message : String(e));

@@ -31,7 +31,7 @@ import * as path from "node:path";
 import { PNG } from "pngjs";
 import type { BridgeClient } from "./bridgeClient";
 import { isFlatNormal, levelPreset, loadSurfaceTextures, normalStrength, surfaceTextureFile } from "./bake";
-import { plainColorName, swatchHex, toLab, type Lab, type Rgb } from "./colors";
+import { fromLab, plainColorName, swatchHex, toLab, type Lab, type Rgb } from "./colors";
 import { searchTemplates, type LevelPreset, type Library, type Progress, type Template } from "./library";
 import { imageAsPng } from "./material";
 import { presetFor, SameColor } from "./newColor";
@@ -146,6 +146,8 @@ export interface MatchRegion {
   kind?: "paint" | "wear";
   /** With `normal`, not on wear: how bumpy the part's own map is here (degrees of tilt, its seams and bolts aside), and what a surface over it should add. */
   bumps?: RegionBumps;
+  /** Other colors in thin strokes (lettering) under a mask the caller gave: this region has one color, so they are lost unless they get a mask of their own. */
+  alsoCovers?: { hex: string; plain: string; share: number }[];
   candidates: MatchCandidate[];
   /** With pictures: the region's own sample, then each candidate, in one strip. */
   strip?: string;
@@ -662,6 +664,194 @@ function smoothLab(img: Rgba, r: number, used: (x: number, y: number) => boolean
   return out;
 }
 
+// ---- lettering -----------------------------------------------------------------------------------
+
+/** A stroke's color is this far (weighted OKLab) from every region found so far (**unverified**, as the next five). */
+const LetterApart = 0.08;
+/** A pixel no farther than this from its neighbours is inside a stroke or a region, not on an edge between two. */
+const LetterFlat = 0.03;
+/** The least share of the picture that is a region of its own. */
+const LetterShare = 0.01;
+/** The share of a stroke's edge that must be sharp, against a color it is no shade of. */
+const LetterSharp = 0.5;
+/** How far an edge's blend reaches, in pixels, at LabelSide. */
+const LetterReach = 4;
+/** A color this much darker or lighter than another (its lightness over the other's), or less, may be its shade; past it, black ink on paint. */
+const ShadeMost = 0.46;
+
+interface FineMap { width: number; height: number; centers: Lab[]; labels: Int32Array; pure: Uint8Array; found: number }
+
+const Sides = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
+
+/** 1 for each pixel with the value `v` in the square of radius r around it. */
+function within(map: Int32Array, v: number, w: number, h: number, r: number): Uint8Array {
+  const rows = new Uint8Array(map.length), out = new Uint8Array(map.length);
+  for (let y = 0; y < h; y++) for (let x = -r, c = 0; x < w; x++) {
+    if (x + r < w && map[y * w + x + r] === v) c++;
+    if (x - r - 1 >= 0 && map[y * w + x - r - 1] === v) c--;
+    if (x >= 0 && c) rows[y * w + x] = 1;
+  }
+  for (let x = 0; x < w; x++) for (let y = -r, c = 0; y < h; y++) {
+    if (y + r < h && rows[(y + r) * w + x]) c++;
+    if (y - r - 1 >= 0 && rows[(y - r - 1) * w + x]) c--;
+    if (y >= 0 && c) out[y * w + x] = 1;
+  }
+  return out;
+}
+
+/**
+ * Colors the split missed because they lie in thin strokes (lettering on a sign, a stencil, a stripe): the split
+ * looks at a small, smoothed copy, where a stroke is a blend with what is around it. Here the picture as it is:
+ * the commonest color inside strokes that is far from every region, taken one at a time while it covers enough and
+ * its edges are sharp. Undefined when there is none, so a picture without lettering is split as before.
+ */
+function findLettering(img: Rgba, isUsed: (x: number, y: number) => boolean, from: Lab[], most: number): FineMap | undefined {
+  const w = img.width, h = img.height, n = w * h;
+  if (from.length >= most) return undefined;
+  const px = smoothLab(img, 0, isUsed);
+  for (let i = 0; i < n; i++) px[i * 3] *= LightnessWeight;
+  // The islands' outermost pixels are a blend with the padding, dark as ink: left out, and given their neighbours' region at the end.
+  let rim: number[] = [];
+  const open = Float32Array.from({ length: n }, (_, i) => (px[i * 3] === px[i * 3] ? 1 : 0)), clear = blur(open, w, h, Math.max(w, h) > LabelSide / 2 ? 2 : 1, false);
+  for (let i = 0; i < n; i++) if (open[i] && clear[i] < 0.999) { rim.push(i); px[i * 3] = NaN; }
+  const used = (i: number) => px[i * 3] === px[i * 3];
+  const apart = (i: number, c: ArrayLike<number>, o: number) => {
+    const a = px[i * 3] - c[o], b = px[i * 3 + 1] - c[o + 1], d = px[i * 3 + 2] - c[o + 2];
+    return Math.sqrt(a * a + b * b + d * d);
+  };
+  let total = 0;
+  const inner = new Uint8Array(n);
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+    if (!used(i)) continue;
+    total++;
+    // A neighbour not used gives NaN, which is not over the limit.
+    if ((x && apart(i, px, (i - 1) * 3) > LetterFlat) || (x < w - 1 && apart(i, px, (i + 1) * 3) > LetterFlat)
+      || (y && apart(i, px, (i - w) * 3) > LetterFlat) || (y < h - 1 && apart(i, px, (i + w) * 3) > LetterFlat)) continue;
+    inner[i] = 1;
+  }
+  if (!total) return undefined;
+  let centers = from.map((c) => [c[0] * LightnessWeight, c[1], c[2]]);
+  const label = new Int32Array(n).fill(-1), dist = new Float32Array(n).fill(Infinity);
+  const take = (j: number) => { for (let i = 0; i < n; i++) if (used(i)) { const d = apart(i, centers[j], 0); if (d < dist[i]) { dist[i] = d; label[i] = j; } } };
+  const assign = () => { dist.fill(Infinity); label.fill(-1); centers.forEach((_, j) => take(j)); };
+  assign();
+  const reach = Math.max(3, Math.round((LetterReach * Math.max(w, h)) / LabelSide));
+  /** One color is the other in more or less light: the same but for a factor (which scales all of OKLab alike). */
+  const shade = (a: ArrayLike<number>, i: number) => {
+    const k = a[0] / Math.max(1e-6, px[i * 3]);
+    return k > ShadeMost && k < 1 / ShadeMost && Math.hypot(a[1] - k * px[i * 3 + 1], a[2] - k * px[i * 3 + 2]) < 0.03 * Math.max(1, k);
+  };
+  let found = 0;
+  const refused: number[][] = [];
+  while (centers.length < most && refused.length < 8) {
+    // The commonest color among the pixels far from every region: a coarse count of colors, then the mean around it.
+    const far: number[] = [], cells = new Map<number, [number, number, number, number]>();
+    for (let i = 0; i < n; i++) {
+      if (!inner[i] || dist[i] < LetterApart || refused.some((c) => apart(i, c, 0) < LetterApart / 2)) continue;
+      far.push(i);
+      const key = (Math.round(px[i * 3] / 0.03) * 64 + Math.round(px[i * 3 + 1] / 0.03) + 32) * 64 + Math.round(px[i * 3 + 2] / 0.03) + 32;
+      let c = cells.get(key);
+      if (!c) cells.set(key, (c = [0, 0, 0, 0]));
+      for (let k = 0; k < 3; k++) c[k] += px[i * 3 + k];
+      c[3]++;
+    }
+    // Under a quarter of the least share: too few to be a region even with the edges around them.
+    if (far.length < (total * LetterShare) / 4) break;
+    let top = [0, 0, 0, 0];
+    for (const c of cells.values()) if (c[3] > top[3]) top = c;
+    let color = top.slice(0, 3).map((v) => v / top[3]);
+    for (let round = 0; round < 3; round++) {
+      const m = [0, 0, 0, 0];
+      for (const i of far) if (apart(i, color, 0) < LetterApart * 0.75) { for (let k = 0; k < 3; k++) m[k] += px[i * 3 + k]; m[3]++; }
+      if (m[3]) color = m.slice(0, 3).map((v) => v / m[3]);
+    }
+    // What it covers, and how it ends: straight out from a pixel on its edge, another color within `reach`, not its own shade.
+    const mine = new Uint8Array(n);
+    let area = 0, edge = 0, sharp = 0;
+    for (let i = 0; i < n; i++) if (used(i) && apart(i, color, 0) < Math.min(LetterApart, dist[i])) { mine[i] = 1; area++; }
+    if (area >= total * LetterShare) for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+      if (!mine[i]) continue;
+      for (const [dx, dy] of Sides) {
+        const nx = x + dx, ny = y + dy, ox = x + dx * reach, oy = y + dy * reach, o = oy * w + ox;
+        if (ox < 0 || oy < 0 || ox >= w || oy >= h || mine[ny * w + nx] || !used(ny * w + nx) || !used(o)) continue;
+        edge++;
+        if (apart(o, color, 0) >= LetterApart && !shade(color, o)) sharp++;
+      }
+    }
+    if (!edge || sharp < edge * LetterSharp) { refused.push(color); continue; }
+    centers.push(color); found++;
+    take(centers.length - 1);
+  }
+  if (!found) return undefined;
+  // The regions found before took the strokes' blends into their colors: each moves to the mean of the pixels inside it.
+  for (let round = 0; round < 2; round++) {
+    const sum = centers.map(() => [0, 0, 0, 0]);
+    for (let i = 0; i < n; i++) if (inner[i]) { const s = sum[label[i]]; for (let k = 0; k < 3; k++) s[k] += px[i * 3 + k]; s[3]++; }
+    centers = centers.map((c, j) => (sum[j][3] ? sum[j].slice(0, 3).map((v) => v / sum[j][3]) : c));
+    assign();
+  }
+  // Two that came together are one, and one the others took nearly everything from is gone.
+  for (;;) {
+    const count = centers.map(() => 0);
+    for (const l of label) if (l >= 0) count[l]++;
+    const gone = centers.findIndex((c, j) => count[j] < (total * LetterShare) / 2 || centers.some((o, q) => q < j && Math.hypot(c[0] - o[0], c[1] - o[1], c[2] - o[2]) < SplitApart));
+    if (gone < 0 || centers.length === 1) break;
+    centers.splice(gone, 1);
+    assign();
+  }
+  // How far a color is from being a mix of two others, and the share of the second in it.
+  const mix = (c: ArrayLike<number>, o: number, A: number[], B: number[]) => {
+    const ab = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], v = [c[o] - A[0], c[o + 1] - A[1], c[o + 2] - A[2]];
+    const at = clamp01((v[0] * ab[0] + v[1] * ab[1] + v[2] * ab[2]) / Math.max(1e-9, ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2));
+    return { at, d: Math.hypot(v[0] - at * ab[0], v[1] - at * ab[1], v[2] - at * ab[2]) };
+  };
+  // A color no two others mix to is no edge's blend, wherever it is.
+  const own = centers.map((c, j) => !centers.some((A, a) => centers.some((B, b) => a < b && a !== j && b !== j && mix(c, 0, A, B).d < LetterApart)));
+  // Sure of its region: inside it, with its neighbours. Any other pixel is an edge's, a blend of the two sides that may be
+  // the color of a third (dark ink on yellow passes through grey), and so is a stroke too thin to reach its full color:
+  // it is read as a mix of two of the regions near it, and takes the one it is more of.
+  const pure = new Uint8Array(n), sure = new Int32Array(n).fill(-1), labels = Int32Array.from(label);
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+    if (own[label[i]] && dist[i] < LetterFlat * 1.5) sure[i] = label[i];
+    if (!inner[i]) continue;
+    let same = 0, all = 0;
+    for (let ny = Math.max(0, y - 1); ny <= Math.min(h - 1, y + 1); ny++) for (let nx = Math.max(0, x - 1); nx <= Math.min(w - 1, x + 1); nx++) {
+      const j = ny * w + nx;
+      if (!used(j)) continue;
+      all++;
+      if (inner[j] && label[j] === label[i]) same++;
+    }
+    if (same >= all * 0.66) { sure[i] = label[i]; pure[i] = 1; }
+  }
+  const around = centers.map((_, j) => within(sure, j, w, h, reach * 4));
+  for (let i = 0; i < n; i++) {
+    if (label[i] < 0 || sure[i] >= 0) continue;
+    let best = label[i], bd = Infinity;
+    for (let a = 0; a < centers.length; a++) for (let b = a + 1; b < centers.length; b++) {
+      const na = around[a][i], nb = around[b][i];
+      if (!na && !nb) continue;
+      // A stroke so thin that none of it is sure: its color, though not seen near here, may still explain the mix.
+      const m = mix(px, i * 3, centers[a], centers[b]), d = m.d + (na && nb ? 0 : LetterFlat);
+      if (d < bd) { bd = d; best = m.at > 0.5 ? b : a; }
+    }
+    labels[i] = best;
+  }
+  while (rim.length) {
+    const next: number[] = [], given: [number, number][] = [];
+    for (const i of rim) {
+      const x = i % w, y = (i - x) / w, from = Sides.map(([dx, dy]) => (x + dx < 0 || y + dy < 0 || x + dx >= w || y + dy >= h ? -1 : labels[i + dy * w + dx])).find((l) => l >= 0);
+      if (from === undefined) next.push(i); else given.push([i, from]);
+    }
+    if (!given.length) break;
+    for (const [i, l] of given) labels[i] = l;
+    rim = next;
+  }
+  // Islands of rim alone.
+  const whole = rim.length ? smoothLab(img, 0, isUsed) : new Float32Array(0);
+  for (const i of rim) labels[i] = nearestCenter([whole[i * 3], whole[i * 3 + 1], whole[i * 3 + 2]], centers.map((c): Lab => [c[0] / LightnessWeight, c[1], c[2]]));
+  return { width: w, height: h, centers: centers.map((c): Lab => [c[0] / LightnessWeight, c[1], c[2]]), labels, pure, found };
+}
+
 // ---- matching ------------------------------------------------------------------------------------
 
 /** Per region, the closest of the centers in weighted OKLab. */
@@ -835,6 +1025,10 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
   };
   if (n < 16) throw new Error("EDGEmat: the picture has almost nothing to match: it is see-through, or the used mask leaves too little.");
   const split: Split = given ? { k: given.length, centers: given.map((): Lab => [0, 0, 0]), labels: new Int32Array(0), shares: [] } : splitRegions(Float32Array.from(pts), raw, n, most);
+  // Lettering and other thin strokes, from the picture as it is.
+  const sharpPicture = shrink(full, LabelSide);
+  const strokes = given ? undefined : findLettering(sharpPicture, (x, y) => isUsed(sharpPicture, x, y), split.centers, most);
+  if (strokes) { split.centers = strokes.centers; split.k = strokes.centers.length; }
 
   // Each region's color and look, on a larger copy, so fine detail survives.
   const big = shrink(full, LookSide);
@@ -849,6 +1043,11 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
     L[i] = lightness(toLinear(big.data[o] / 255), toLinear(big.data[o + 1] / 255), toLinear(big.data[o + 2] / 255));
     if (mine) {
       if (mine.labels[i] >= 0) sums[label[i] = mine.labels[i]].Ls.push(L[i]);
+      continue;
+    }
+    if (strokes) {
+      const j = strokes.labels[Math.min(strokes.height - 1, Math.floor(((y + 0.5) * strokes.height) / bh)) * strokes.width + Math.min(strokes.width - 1, Math.floor(((x + 0.5) * strokes.width) / bw))];
+      if (j >= 0) sums[label[i] = j].Ls.push(L[i]);
       continue;
     }
     if (Number.isNaN(bigLab[i * 3])) continue;
@@ -874,12 +1073,12 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
     sums[j].rgb[0] += toLinear(big.data[o] / 255); sums[j].rgb[1] += toLinear(big.data[o + 1] / 255); sums[j].rgb[2] += toLinear(big.data[o + 2] / 255);
     sums[j].n++;
   }
-  if (given) {
-    // A given region's color: from its pure pixels on the larger copy, between their 10th and 90th lightness as above.
+  if (given || strokes) {
+    // A given region's color (or a stroke's): from its pure pixels on the larger copy, between their 10th and 90th lightness as above.
     // On a thin region (under half of it two pixels in from its edge) only from those two in, or one, whichever still
     // leaves enough, and the middle half by lightness, so what blend is left counts little. A painted edge is blended with its neighbour, and thin lettering is mostly edge (black letters
     // on a yellow sign came out brown, EDGEmat #32).
-    const img = shrink(full, LabelSide), w = img.width, h = img.height, at = givenAt(img, LabelSide);
+    const img = sharpPicture, w = img.width, h = img.height, at = strokes ?? givenAt(img, LabelSide);
     split.centers.forEach((_, j) => {
       const pure = Float32Array.from(at.labels, (l, i) => (l === j && at.pure[i] ? 1 : 0));
       let area = 0;
@@ -900,6 +1099,19 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
       }
     });
   }
+  // A given mask that holds a second color in strokes (cream letters on a dark band): one region gets one color, so
+  // the caller is told, and can give that color a mask of its own.
+  const others = given && sums.map((s, j) => {
+    if (given[j].kind === "wear" || !s.n) return [];
+    const at = givenAt(sharpPicture, LabelSide), w = sharpPicture.width, own = s.rgb.map((v) => clamp01(toScreen(v / s.n))) as Rgb;
+    const inside = findLettering(sharpPicture, (x, y) => at.labels[y * w + x] === j, [toLab(own)], 3);
+    if (!inside) return [];
+    const count = inside.centers.map(() => 0);
+    let all = 0;
+    for (const l of inside.labels) if (l >= 0) { count[l]++; all++; }
+    return inside.centers.flatMap((c, q) => (q && count[q] ? [{ hex: swatchHex(fromLab(c)), plain: plainColorName(fromLab(c)), share: r3(count[q] / all) }] : []));
+  });
+  others?.forEach((o, j) => { if (o.length) notes.push(`Region ${j + 1}'s mask also covers ${o.map((c) => `${c.plain} (${c.hex}, ${Math.round(c.share * 100)}% of it)`).join(" and ")} in thin strokes, such as lettering. A region gets one color, so give that a mask of its own to keep it.`); });
   // What a region's detail is measured on: its lightness and, with the part's own normal map, its X and Y slopes with
   // their blur (its larger shapes). At `side`, or finer for a region of small islands, whose edges would be all of it.
   const normalMap = req.normal ? await readPicture(bridge, req.normal) : undefined;
@@ -925,6 +1137,7 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
       if (isUsed(img, x, y)) lab[i] = label[Math.min(bh - 1, Math.floor((y * bh) / h)) * bw + Math.min(bw - 1, Math.floor((x * bw) / w))];
     }
     if (given) lab.set(givenAt(img, LabelSide).labels);
+    else if (strokes) lab.set(strokes.labels);
     return (finer = detailAt(img, fl, lab, LabelSide));
   };
   /** The region's pixels whose 9×9 neighbourhood is all the region, so its edges do not count as detail. */
@@ -1094,7 +1307,7 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
         look: s.look, lookDistance: s.ld, relief: s.relief, score: s.score, why,
       };
     });
-    return { index, share: r3(r.share), color: { hex: swatchHex(r.rgb), plain: plainColorName(r.rgb), rgb: r.rgb.map(r3) as Rgb }, look: r.look, ...(given ? { kind: given[index].kind ?? "paint" } : {}), ...(r.bumps ? { bumps: r.bumps } : {}), candidates };
+    return { index, share: r3(r.share), color: { hex: swatchHex(r.rgb), plain: plainColorName(r.rgb), rgb: r.rgb.map(r3) as Rgb }, look: r.look, ...(given ? { kind: given[index].kind ?? "paint" } : {}), ...(r.bumps ? { bumps: r.bumps } : {}), ...(others?.[index].length ? { alsoCovers: others[index] } : {}), candidates };
   });
 
   const out: MatchResult = { picture: { file: req.file, width: full.width, height: full.height }, regions: result, surfaces: templates.length, notes };
@@ -1105,12 +1318,13 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
     // For masks: each pixel's region from the picture as it is, not smoothed, so fine detail (rust speckled
     // over paint, scratches) stays in the masks; the regions themselves were found on the picture smoothed.
     const order = new Map(regions.map((r, i) => [r.j, i]));
-    const sharp = shrink(full, LabelSide), sn = sharp.width * sharp.height;
+    const sharp = sharpPicture, sn = sharp.width * sharp.height;
     const fine = smoothLab(sharp, 0, (x, y) => isUsed(sharp, x, y));
     const labels = new Int16Array(sn);
-    for (let i = 0; i < sn; i++) labels[i] = Number.isNaN(fine[i * 3]) ? -1 : order.get(nearestCenter([fine[i * 3], fine[i * 3 + 1], fine[i * 3 + 2]], split.centers)) ?? -1;
+    for (let i = 0; i < sn; i++) labels[i] = strokes ? order.get(strokes.labels[i]) ?? -1 : Number.isNaN(fine[i * 3]) ? -1 : order.get(nearestCenter([fine[i * 3], fine[i * 3 + 1], fine[i * 3 + 2]], split.centers)) ?? -1;
     out.labelMap = { width: sharp.width, height: sharp.height, labels };
   }
+  if (strokes) notes.push(`${strokes.found === 1 ? "One color was" : `${strokes.found} colors were`} found in thin strokes, such as lettering: ${strokes.found === 1 ? "it is a region" : "they are regions"} of its own.`.replace("they are regions of its own", "they are regions of their own"));
   if (!given && regions.length === 1 && most > 1) notes.push("The picture reads as one material: one region.");
 
   if (req.pictures) {
