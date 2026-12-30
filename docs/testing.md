@@ -70,7 +70,7 @@ The view called **Find** in the older steps and results below is **Game Items** 
 | [Cover check](#cover-check) | From `npm run cover-check` | #28, before 0.4.0 | 2026-12-16 | **Passed** (Claude, outside the game, all 3 steps). The Avenger's look: CC3 |
 | [New color check](#new-color-check) | From `npm run new-color-check` | New colors (M6), after 0.4.0 (branch `next`) | 2026-12-20 | **Passed** (Claude, outside the game, all 6 steps). In the game: "New colors in the game" |
 | [Two renders at once](#two-renders-at-once) | By script, with REDcode's 3D view | After 0.5.0 | 2026-12-28 | **Passed** (EDGEweb by script, on 08f2a1e; Claude by script before it) |
-| [An edit during a save](#an-edit-during-a-save) | By script, in a scratch editor | #35, after 0.5.0 | 2026-12-29 | **Passed**: steps 1 to 3 (EDGEweb, and Claude by script), steps 4 and 5 (Claude by script). EDGEweb's own run of step 5 is planned for 2026-12-30 |
+| [An edit during a save](#an-edit-during-a-save) | By script, in a scratch editor | #35, after 0.5.0 | 2026-12-30 | **Passed**, all 5 steps: 1 to 3 and 5 by EDGEweb's runs, 4 by Claude's script |
 | [EDGEmat on Linux](#edgemat-on-linux) | By hand, on the Linux laptop | #27, after 0.4.0, with EDGEkit #11 | | **Not run** (needs REDbridge's Linux artifact and a `linux-x64` VSIX from a build-only run on `main`; L1 to L6 the owner's) |
 | [Match check](#match-check) | From `npm run match-check` | Match a picture, T1 (after 0.5.0) | 2026-12-25 | **Passed** (Claude, all 23 checks, with a flat part's own normal map; also tried on a Tripo texture) |
 | [Color check](#color-check) | `scripts/color-check.mjs --project`, then in the game's Shadow Box | The swatch question (Match a picture), after 0.5.0 | 2026-12-22 | **Passed** (Claude in the owner's game, Shadow Box: under an overhead lamp A 212, B 214, C 121: the bake's color math is right, the swatches show presets too dark) |
@@ -323,6 +323,7 @@ Added 2026-12-28 (#35, from EDGEfab): an edit made while a setup's file is being
 
 | Run | Result |
 |---|---|
+| 2026-12-30, EDGEweb by script, e1e5afa in EDGEkit with EDGEfab bd08732 and REDcode 3fc4c0a | **Step 5 as expected**, on a surface with 906 colors (`enameled metal clean 01 30`), opened from EDGEfab's Edit. The list and the page kept their place after the pick and both saves; Ctrl+Z brought its color into sight; `dark` started at the top |
 | 2026-12-29, Claude by script, dev PC, VS Code 1.151.1 | **Step 5 as expected**, on a surface with 750 colors. The build before (`08f2a1e`) sent the list to its top after every pick and save (EDGEweb found it) |
 | 2026-12-28, Claude by script, dev PC, VS Code 1.151.1 | **Step 4 as expected**, and step 1 again. The build before (`5d1f452`) drew the whole page again after the save and lost its place |
 | 2026-12-28, EDGEweb by script, `edgemat-main-5d1f452.vsix` with EDGEfab 7fa938f | **Passed**: a color picked 0.11 to 0.30 s after Ctrl+S stayed, 6 of 6; closing asked, and Don't Save gave back the saved color, 5 of 5. The unsaved mark comes back about 0.6 s after VS Code clears it. It found that the page jumped to its top after a save (step 4) |
