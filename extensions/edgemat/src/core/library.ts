@@ -153,18 +153,26 @@ export function parseTemplate(gamePath: string, json: Json): Template {
  * writes. Per process: two projects with a copy at the same path share the entry the last one read.
  */
 const ownTemplates = new Map<string, Template>();
+/** The source\archive folder each was read from, for a surface whose textures are the project's too (newSurface.ts). */
+const ownArchives = new Map<string, string>();
 
-/** A surface from a project, so lookups by path (findTemplate, templatesByPath) find it. */
-export function addOwnTemplate(t: Template): void {
-  ownTemplates.set(t.path.toLowerCase(), t);
+/** A surface from a project (`archive`, its source\archive), so lookups by path (findTemplate, templatesByPath) find it. */
+export function addOwnTemplate(t: Template, archive?: string): void {
+  const k = t.path.toLowerCase();
+  ownTemplates.set(k, t);
+  if (archive) ownArchives.set(k, archive);
 }
 
-/** Whether a surface at this game path was read from a project. */
+/** The source\archive folder a project's own surface was read from. */
+export const ownTemplateArchive = (p: string): string | undefined => ownArchives.get(p.toLowerCase());
+
 /** Forgets a project's own surface copy, for one that was made and then not kept. */
 export function dropOwnTemplate(p: string): void {
   ownTemplates.delete(p.toLowerCase());
+  ownArchives.delete(p.toLowerCase());
 }
 
+/** Whether a surface at this game path was read from a project. */
 export const isOwnTemplate = (p: string) => ownTemplates.has(p.toLowerCase());
 
 /** The surface at a game path: a project's own first, then the game's in the library. */

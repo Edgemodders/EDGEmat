@@ -13,7 +13,7 @@ Last updated 2026-12-30.
 | 0.6.0 waits on | Your test EM21 (Connect an Assistant), REDcode's release with its #57, and your go |
 | Phases | M0 to M3 done. **M4 Make**, **M5 Preview** and **M6 Beyond mlsetup** in progress. M7 Ship planned, with the stores, npm and Nexus done early |
 | Wardrobe Designer | W0 to W2 done, **W3 Reshape** in progress. Its first release (0.1.0) waits on EM8, EM2, then its install test |
-| Next up | Making a new surface when no game surface fits (T3): first a check in the game. Match a Picture reads thin lettering since 2026-12-30 |
+| Next up | Making a new surface when no game surface fits (T3): its core and its check project are built; the check in the game is next. Match a Picture reads thin lettering since 2026-12-30 |
 | Linux | The first stage is built (#27). It waits on EDGEkit's test on your Linux laptop |
 
 ## Your to-dos
@@ -29,6 +29,7 @@ Last updated 2026-12-30.
 | ~~Install 0.3.2 from the Marketplace in a normal VS Code~~ **Done for 0.3.4, 2026-12-04** (owner, EM1, with Connect an assistant) | The release's install test after the release | 2026-11-13 |
 | ~~Narrow the token **Edgemodders 2** from full access to **Marketplace › Manage** only~~ **Done 2026-12-04** (owner, EM4) | A full-access token in CI can do anything in your Azure DevOps account if it leaks; publishing needs only Marketplace › Manage | 2026-11-13 |
 | ~~Plan the Marketplace publishing after global tokens (the token lasts to about mid-February 2027; the way after it is a Microsoft Entra ID identity, `vsce publish --azure-credential`)~~ **Done 2026-12-04** (owner, EM4: planned) | The next renewal may not be possible as a global token | 2026-11-13 |
+| Run [Match a Picture reads a sign](testing.html#match-a-picture-reads-a-sign) (EM22, 4 steps, F5 window, no game) | You asked for signs; before 0.6.0 | 2026-12-30 |
 | Run [Wardrobe Designer: window fixes](testing.html#wardrobe-designer-window-fixes) (EM8, 12 steps), then steps 9, 10 and 12 of [Reshape and keys](testing.html#wardrobe-designer-reshape-and-keys) (EM2), in one game session. When you like: you said they can wait | With [Wardrobe Designer install](testing.html#wardrobe-designer-install), the gate for Wardrobe Designer's first release | 2026-11-27 |
 | For Wardrobe Designer's Nexus page: three screenshots (the window beside V with the pants restyled; one item in four looks; the reshaped cowboy hat) (the Equipment-EX link, `mods/6945`, is checked) | The placeholders in `apps/wardrobe-designer/nexus/README.md` | 2026-11-03 |
 | ~~Decide whether the 0.3 preview goes on Nexus, after reviewing the roadmap to M7~~ **Done** (you posted the page at 0.3.0, mod 35422) | The page is ready in `nexus/` (description, form fields, the download zip from each release); the design planned Nexus for M7 | 2026-10-19 |
@@ -76,6 +77,7 @@ Last updated 2026-12-30.
 
 | What | Detail |
 |---|---|
+| **2026-12-30: a new surface from a picture, first half** | Your word, after the signs. The core that writes a surface of the mod's own (color, bumps and shine from a picture) is built, with a check project for the game. It holds outside the game; the game's answer comes next, then the UI and the MCP tool |
 | **2026-12-30: Match a Picture reads thin lettering** | Your word: signs first, then new surfaces. The split looked at a small, smoothed copy, where a thin stroke is mixed with what is around it. A second pass reads the picture as it is, finds colors that lie in thin strokes with sharp edges, and tells a stroke's blurred edge from a third color. On the Kowloon sign: yellow, navy, cream, two greys and red, with the smallest characters readable in the bake. On 15 other generated textures, plain parts stay one region, and busy ones (vending machine fronts) gain a color or two that is in them. A mask EDGEfab gives still makes one region of one color, but EDGEmat now names the other color it covers (`alsoCovers`), so EDGEfab can split it |
 | **2026-12-30: EM21 is shorter** | You have no Codex, Gemini CLI, Cursor, Windsurf or OpenCode (told to EDGEweb), so those are skipped, not tried. Claude Code has only the EDGE plugin's copy now |
 | **2026-12-30: dark reds are called red** | A known fault, taken up at EDGEweb's nightly word to go on: brick `#983b31` and maroon were named "brown", and so were wine reds. 227 different colors of the game's surfaces have a new name (looked at as swatches); rust, leather and mahogany stay brown. Game Items' line above the rows says "1 mesh". Unit tests `scripts/colors.test.mjs`; all 51 and the match check pass |

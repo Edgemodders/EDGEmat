@@ -17,7 +17,7 @@ import { onDisk } from "./project";
 export type Shine = "matte" | "satin" | "glossy";
 
 /** Roughness = scale × map + bias; the derived map averages mid-grey. Matte about 0.8, satin 0.55, glossy 0.2. */
-const ShineValues: Record<Shine, { scale: number; bias: number }> = {
+export const ShineValues: Record<Shine, { scale: number; bias: number }> = {
   matte: { scale: 0.3, bias: 0.65 },
   satin: { scale: 0.3, bias: 0.4 },
   glossy: { scale: 0.2, bias: 0.1 },

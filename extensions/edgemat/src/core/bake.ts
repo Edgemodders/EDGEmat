@@ -29,11 +29,12 @@ import * as path from "node:path";
 import { PNG } from "pngjs";
 import type { BridgeClient } from "./bridgeClient";
 import { wholeTexture, wholeTextureFile } from "./images";
-import { templatesByPath, type LevelPreset, type Library, type PresetKind, type Template } from "./library";
+import { ownTemplateArchive, templatesByPath, type LevelPreset, type Library, type PresetKind, type Template } from "./library";
 import { resize } from "./maps";
 import { coverage, CutVersion, MaskSize } from "./masks";
 import { readMicroblend, readMicroblendNormal, type MicroblendNormal } from "./microblend";
 import type { OpenedSetup } from "./openSetup";
+import { onDisk } from "./project";
 import { flatTextureValue } from "./surface";
 
 /** The baked map's side, in pixels. */
@@ -136,9 +137,12 @@ export async function loadSurfaceTextures(bridge: BridgeClient, lib: Library | u
   const byPath = templatesByPath(lib);
   for (const t of new Set(templates.map((p) => p.toLowerCase()))) {
     const textures = byPath.get(t)?.textures;
+    // A surface made from a picture (newSurface.ts): its textures are the project's, not in the game.
+    const archive = ownTemplateArchive(t);
     for (const texture of [textures?.color, textures?.roughness, textures?.metalness, isFlatNormal(textures?.normal) ? undefined : textures?.normal]) {
       if (!texture || (texture !== textures?.color && flatTextureValue(texture) !== undefined)) continue;
-      await wholeTexture(bridge, dir, { gamePath: texture }, side).catch(() => undefined);
+      const own = archive ? onDisk(archive, texture) : undefined;
+      await wholeTexture(bridge, dir, { gamePath: texture, ...(own && fs.existsSync(own) ? { from: own } : {}) }, side).catch(() => undefined);
     }
   }
 }

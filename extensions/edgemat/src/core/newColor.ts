@@ -47,7 +47,7 @@ export async function readOwnTemplates(bridge: BridgeClient, archive: string, su
       const r = await bridge.fileToJson(file);
       if (!r.json) continue;
       const t = parseTemplate(s, JSON.parse(r.json));
-      addOwnTemplate(t);
+      addOwnTemplate(t, archive);
       read.push(t);
     } catch {
       // Left to the setup's description, which says the surface is missing.
@@ -119,7 +119,7 @@ export async function addSurfaceColor(bridge: BridgeClient, lib: Library | undef
 
   // The surface's color texture, as the bake reads it: the copy registered first, so it loads without the library too.
   const t = parseTemplate(copy, json);
-  addOwnTemplate(t);
+  addOwnTemplate(t, archive);
   await loadSurfaceTextures(bridge, lib, dir, [copy]).catch(() => undefined);
   const texture = t.textures.color;
   const mean = texture ? surfaceMeanLinear(dir, texture) : undefined;
@@ -136,7 +136,7 @@ export async function addSurfaceColor(bridge: BridgeClient, lib: Library | undef
     notes.push(`${copy} already has ${name}.`);
   }
   const own = parseTemplate(copy, json);
-  addOwnTemplate(own);
+  addOwnTemplate(own, archive);
   return { surface: copy, file, name, preset: had ? (had.v.Elements.slice(0, 3) as Rgb) : preset, hex, reached, existed: !!had, notes };
 }
 

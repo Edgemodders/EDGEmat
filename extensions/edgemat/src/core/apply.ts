@@ -12,7 +12,8 @@ import { localMaterial, onDisk, readJson, writeJson } from "./project";
 
 type Json = Record<string, any>;
 
-export type TextureKind = "color" | "normal" | "rough";
+/** `surface...`: a texture of a layered surface (.mltemplate). The game keeps those in texture groups of their own. */
+export type TextureKind = "color" | "normal" | "rough" | "surfaceColor" | "surfaceNormal" | "surfaceRough";
 
 /**
  * Game textures whose import settings a new texture of each kind takes: WolvenKit's importer keeps the
@@ -25,6 +26,12 @@ export const TextureTemplates: Record<TextureKind, string> = {
   normal: "base\\characters\\garment\\citizen_casual\\legs\\l1_012_pants__jeans_tight\\textures\\l1_012_wa_pants__jeans_tight_n01.xbm",
   // TEXG_Generic_Grayscale, TCM_QualityR, isGamma 0, 1024 px.
   rough: "base\\characters\\garment\\corp_kang_tao\\head\\h2_007_helmet__base\\textures\\h2_007_helmet__base_dec_stickers_r01.xbm",
+  // TEXG_Multilayer_Color, TCM_QualityColor, isGamma 1, 1024 px (most of the game's are TCM_DXTNoAlpha, coarser).
+  surfaceColor: "base\\surfaces\\materials\\terrain\\grass\\grass_generic\\grass_generic_green_01_300_d.xbm",
+  // TEXG_Multilayer_Normal, TCM_Normalmap, 1024 px.
+  surfaceNormal: "base\\surfaces\\materials\\plastic\\plastic_hq\\plastic_tech_hq_01_30_n.xbm",
+  // TEXG_Multilayer_Grayscale, TCM_QualityR, isGamma 0, 1024 px.
+  surfaceRough: "base\\surfaces\\materials\\paint\\paint_fine\\paint_fine_clean_01_300_r.xbm",
 };
 
 export const MetalBase = "engine\\materials\\metal_base.remt";

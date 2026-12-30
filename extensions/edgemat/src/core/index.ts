@@ -36,6 +36,7 @@ export { liveMaterial, liveUniforms, LiveVersion, type LiveMaterial } from "./li
 export { blendNormals, makeSeamless, normalMap, readPng, repeat, resize, roughnessMap, seamScore, squareCrop, tilesAlready, tiling, writePng, type Image } from "./maps";
 export { editImage, errorText, generateImage, generateTexture, listModels, texturePrompt, ImageServiceError, Services, type CallOptions, type DetailSize, type GeneratedImage, type ImageModel, type ImageSize, type ImageUsage, type Quality, type ServiceId, type ServiceInfo } from "./imageServices";
 export { imageAsPng, makeMaterial, materialSlug, type MadeBy, type MaterialResult, type MaterialTarget, type NewMaterial, type Shine } from "./material";
+export { AsPicture, MadeSurfaces, surfaceJson, writeSurface, type NewSurface, type NewSurfaceResult } from "./newSurface";
 export { applyMaterial, texturedMaterialJson, uvTestPattern, writeTexture, writeTexturedMaterial, MetalBase, TextureTemplates, WhiteTexture, type TexturedMaterial, type TextureKind } from "./apply";
 export { glowDim, glowEV, materialsFromModel, GlowEV, type FromModelMaterial, type FromModelRequest, type FromModelResult, type ModelGlow, type ModelMaterialFiles, type TextureSlot } from "./fromModel";
 export { checkKey, envKey, KeyEnv, type KeyService } from "./keys";

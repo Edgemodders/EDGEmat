@@ -40,9 +40,12 @@ export async function textureImage(bridge: BridgeClient, dir: string, texture: s
   });
 }
 
+/** A texture from the game, or a file on disk. `gamePath` with `from`: kept under the game path, read from that file (a made surface's, whose path changes with its content). */
+export type WholeTexture = { gamePath: string; from?: string } | { file: string };
+
 /** Where wholeTexture caches a texture, whether it is there yet or not. */
-export function wholeTextureFile(dir: string, texture: { gamePath: string } | { file: string }, maxSide = 1024): string {
-  const id = "file" in texture ? `${texture.file}:${fs.statSync(texture.file).mtimeMs}` : texture.gamePath;
+export function wholeTextureFile(dir: string, texture: WholeTexture, maxSide = 1024): string {
+  const id = !("gamePath" in texture) ? `${texture.file}:${fs.statSync(texture.file).mtimeMs}` : texture.gamePath;
   return imageFile(dir, crypto.createHash("sha1").update(`whole:${maxSide}:${id}`).digest("hex").slice(0, 20) + ".png");
 }
 
@@ -51,15 +54,16 @@ export function wholeTextureFile(dir: string, texture: { gamePath: string } | { 
  * side. From the game, or from a file on disk (a project's copy). Returns the image's full path; cached.
  * Asked for twice at once, it is made once.
  */
-export async function wholeTexture(bridge: BridgeClient, dir: string, texture: { gamePath: string } | { file: string }, maxSide = 1024): Promise<string> {
+export async function wholeTexture(bridge: BridgeClient, dir: string, texture: WholeTexture, maxSide = 1024): Promise<string> {
   const out = wholeTextureFile(dir, texture, maxSide);
   if (fs.existsSync(out)) return out;
   return once(out, async () => {
     fs.mkdirSync(path.dirname(out), { recursive: true });
     const png = tempBeside(out, ".png"), made = tempBeside(out);
     try {
-      if ("file" in texture) await bridge.fileToPng(texture.file, png);
-      else await bridge.toPng(texture.gamePath, png);
+      const onDisk = "gamePath" in texture ? texture.from : texture.file;
+      if (onDisk) await bridge.fileToPng(onDisk, png);
+      else await bridge.toPng((texture as { gamePath: string }).gamePath, png);
       fitImage(png, made, maxSide);
       putInPlace(made, out);
       return out;

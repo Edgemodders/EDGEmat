@@ -79,6 +79,8 @@ The view called **Find** in the older steps and results below is **Game Items** 
 | [Match a picture in the game](#match-a-picture-in-the-game) | `scripts/game-build-check.mjs --project`, then in the game's Shadow Box | Match a picture, T2's last check | 2026-12-22 | **As expected** (Claude in the owner's game, after the relief and fine wear fixes: the same paint, rust, pale wear and dark metal, in the same places) |
 | [Match a Picture](#match-a-picture) | By hand, Ctrl+F5, the game folder set | Match a picture, T1 and T2 (after 0.5.0) | 2026-12-26 | **Passed**: MP1 to MP11 (EDGEweb by script; MP7's look is the owner's yes to MO7, 2026-12-23), MP12 by script 2026-12-26 |
 | [Match a Picture by the owner](#match-a-picture-by-the-owner) | By hand, F5 or Ctrl+F5 | Match a picture, before 0.6.0 (EM19) | 2026-12-23 | **Passed** (the owner, all 7) |
+| [Match a Picture reads a sign](#match-a-picture-reads-a-sign) | By hand, F5 or Ctrl+F5 | Thin lettering, before 0.6.0 (EM22) | | **Not run yet** (the owner) |
+| [A new surface in the game](#a-new-surface-in-the-game) | `scripts/game-surface-check.mjs --project`, then in the game's Shadow Box | Match a picture, T3's first step | 2026-12-30 | **Partly run**: as expected outside the game; not in the game yet |
 | [View in Shadow Box](#view-in-shadow-box) | By hand, F5 or Ctrl+F5, with the game running | The owner's ask, before 0.6.0 (EM20) | 2026-12-23 | **Passed** (the owner, all 5) |
 | [Width check](#width-check) | From `npm run width-check`, needs Chrome or Edge | The owner's finding in EM20, before 0.6.0 | 2026-12-23 | **Passed** (Claude, both pages at all 6 widths) |
 | [Cube check](#cube-check) | From `npm run cube-check` | View in Shadow Box, before 0.6.0 | 2026-12-23 | **Passed** (Claude, all 7) |
@@ -1567,6 +1569,38 @@ Added 2026-12-23 (the owner asked for it; EM19). The feature as a modder meets i
 | Run | Result |
 |---|---|
 | 2026-12-23, the owner, in the F5 window | **Passed**, all 7 |
+
+### Match a Picture reads a sign
+
+Added 2026-12-30 (the owner asked for it: signs first; EM22). Lettering in the F5 window. Before: `npm run build` in `extensions\edgemat` (Claude does it), then in VS Code on the EDGEmat repo, F5 or Ctrl+F5 with **Run EDGEmat**. The picture is a generated sign, cut in pieces as a model's texture is. The game is not needed.
+
+| # | Do | Expect |
+|---|---|---|
+| MS1 | EDGEmat's side bar › **Game Items** › the magnifier › `medium_dumpster_a`, Enter. On the line `medium_dumpster_a.mesh`, its **+**. On the **Desk**, open that line, then the look `appearance_4` | The dumpster's materials under `appearance_4`; the body is `ml_medium_dumpsters_masksset_all` |
+| MS2 | Right-click the body › **Match a Picture...** › **Choose a picture...** › `E:\Modding\Cyberpunk 2077\Projects\EDGEmat_MatchTest\kowloon_sign.png` › **Laid out for this part** › type `painted metal`, Enter | A list titled "Match a Picture on ...: 6 colors": **Build it**, then **yellow, 53%**, **cool black, 15%** (the dark letters and bands), **greyish olive, 14%**, **warm grey, 13%**, **light greyish orange, 3%** (the cream letters) and **dark red, 1%** |
+| MS3 | **Build it** | A message that the body now wears the six surfaces, with **Show the Comparison** and **Open Setup** |
+| MS4 | **Show the Comparison** | **Look:** the picture on the left, the result on the right. Can you read `CITY` and the Chinese characters on the right as well as on the left? |
+
+| Run | Result |
+|---|---|
+| | Not run yet. Through the core (2026-12-30): the six colors as above, 0.053 from the picture, every letter readable |
+
+### A new surface in the game
+
+Added 2026-12-30 (design, "Match a picture", T3's first step). Does the game draw a surface that is a mod's own, its `.mltemplate` and its textures both? `npm run build`, then `node scripts/game-surface-check.mjs --project "E:\Modding\Cyberpunk 2077\Projects\EDGEmat_SurfaceCheck"`: three floor panels (`edgemat\tests\surface\panel_a_picture.mesh`, `panel_b_surface.mesh`, `panel_c_red.mesh`) with one picture, boards of four browns with a blue L.
+
+| Panel | Wears |
+|---|---|
+| A | The picture on a plain material, with the same bumps and shine: what it should look like |
+| B | The surface made from the picture (`writeSurface`), one layer |
+| C | The same surface with a new color added (red) and its glossiest preset |
+
+In the Shadow Box, A at x −1.05, B at 0, C at +1.05, one lamp straight overhead. **B like A** (the same browns, the L the same way round, the same number of boards) says yes. C red with a sharper highlight says the presets work on it. White, black or missing boards on B say no.
+
+| Run | Result |
+|---|---|
+| 2026-12-30, outside the game | **As expected**: the textures in the game's own groups for surfaces, every preset read back, the bake of B 1.4 of 255 from the picture, packed |
+| | Not run in the game yet |
 
 ### View in Shadow Box
 

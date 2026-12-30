@@ -11,7 +11,7 @@ import * as path from "node:path";
 import { applyMaterial } from "./apply";
 import type { BridgeClient } from "./bridgeClient";
 import { applyLayerEdit, patchFromWords, setupToJson, type LayerWords } from "./edit";
-import { jsonValue, type Library } from "./library";
+import { findTemplate, isOwnTemplate, jsonValue, type Library } from "./library";
 import { AnyMask, layeredMaterialJson, oneLayer } from "./parts";
 import { localMaterial, onDisk, readJson, writeJson } from "./project";
 import type { Setup } from "./setup";
@@ -73,7 +73,9 @@ export async function packCube(bridge: BridgeClient, dir: string, req: CubeReque
   const mesh = `${Folder}\\cube.mesh`, setup = `${Folder}\\cube.mlsetup`, mi = `${Folder}\\cube.mi`;
   const own = (gamePath: string) => (req.archive ? onDisk(req.archive, gamePath) : undefined);
   // The files the setup names that its project has of its own: the game has no such file, or another version of it.
-  for (const p of new Set(req.setup.layers.flatMap((l) => [l.material, l.microblend]))) {
+  // A surface made from a picture brings its textures too (newSurface.ts).
+  const textures = req.setup.layers.flatMap((l) => (isOwnTemplate(l.material) ? Object.values(findTemplate(undefined, l.material)?.textures ?? {}) : []));
+  for (const p of new Set([...req.setup.layers.flatMap((l) => [l.material, l.microblend]), ...textures])) {
     const file = p && own(p);
     if (file && fs.existsSync(file)) fs.copyFileSync(file, place(p));
   }
