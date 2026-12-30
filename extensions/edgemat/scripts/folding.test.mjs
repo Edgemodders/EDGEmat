@@ -179,7 +179,7 @@ test("a view says its search and filter in full above the rows, in a word in the
   view.query = "dumpster";
   view.roots = [{ kind: "group", label: "Meshes", children: [{ kind: "meshFile", path: "base\\a.mesh" }] }];
   view.setFilter("lid");
-  assert.equal(view.stateLine(), 'Search: "dumpster", 0 items, 1 meshes · Filter: "lid"');
+  assert.equal(view.stateLine(), 'Search: "dumpster", 0 items, 1 mesh · Filter: "lid"');
   assert.equal(view.header(), "searched, filtered");
   view.clear();
   assert.equal(view.stateLine(), 'Filter: "lid"');

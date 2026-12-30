@@ -61,7 +61,11 @@ export function swatchHex(rgb: Rgb): string {
 }
 
 function hueName(h: number, L: number, C: number): string {
-  if (h >= 350 || h < 40) return L > 0.75 ? "pink" : L < 0.55 && C < 0.13 && h >= 15 ? "brown" : "red";
+  // A dark red keeps less color than a light one, so what tells it from a reddish brown is its color for its
+  // lightness: brick and maroon are red (0.26 and up), mahogany and cocoa brown (0.21 and down). From 35 degrees
+  // a dark one is rust, a brown.
+  if (h >= 350 || h < 15) return L > 0.75 ? "pink" : "red";
+  if (h < 40) return L > 0.75 ? "pink" : L < 0.55 && (h >= 35 ? C < 0.13 : C < 0.23 * L) ? "brown" : "red";
   if (h < 80) return L < 0.6 ? "brown" : "orange";
   if (h < 120) return L < 0.6 ? "olive" : "yellow";
   if (h < 165) return "green";

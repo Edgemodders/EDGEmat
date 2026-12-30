@@ -51,8 +51,9 @@ export class FindView implements vscode.TreeDataProvider<Node> {
 
   /** The line above the rows: the search with what it found, and the filter, in full (the owner's word for every EDGE tool, 2026-12-26). */
   stateLine(): string | undefined {
+    const count = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
     const n = (k: string) => (this.roots.find((r) => r.kind === "group" && r.label.startsWith(k)) as { children: Node[] } | undefined)?.children.length ?? 0;
-    const parts = [this.query ? `Search: "${this.query}", ${n("Items")} items, ${n("Meshes")} meshes` : "", this.filterText ? `Filter: "${this.filterText}"` : ""].filter(Boolean);
+    const parts = [this.query ? `Search: "${this.query}", ${count(n("Items"), "item", "items")}, ${count(n("Meshes"), "mesh", "meshes")}` : "", this.filterText ? `Filter: "${this.filterText}"` : ""].filter(Boolean);
     return parts.length ? parts.join(" · ") : undefined;
   }
 
