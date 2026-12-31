@@ -42,7 +42,8 @@ The view called **Find** in the older steps and results below is **Game Items** 
 | [Wardrobe Designer W2 pattern fixes](#wardrobe-designer-w2-pattern-fixes) | By hand, in the game with REDnode, REDagent and a Gemini key | W2 | 2026-11-02 | **Passed** (owner, in the game): the same picture kept at a new size and shine, no Gemini call; a picture that tiled across only shows faded dots in bands where it was blended down. Built 2026-11-01; checked outside the game on V's Pants with two saved Gemini pictures: the same words at a new repeat, then a new shine, made no image call and left only the new repeat's files; a picture that tiles across only was blended down only. Smoke: tiling, and the `IMAGE_RECITATION` retry against a stand-in |
 | [Wardrobe Designer Reshape and keys](#wardrobe-designer-reshape-and-keys) | By hand, in the game with REDnode 0.56.1 or later, REDagent, OpenAI and Tripo keys | W3 | 2026-11-03 | **Steps 1 and 2 as expected** (owner): with every key set and allowed already, it opened on the main view. Two fixes the same day, from the log and the owner: Equipment-EX's slots were not read (the app's TweakDB check for them failed with Equipment-EX 1.2.10 installed), and the white pictures clashed with the dark window (now shown on a dark background). Then the owner saw an item Equipment-EX's outfit no longer wore listed as **Outer torso** (still equipped in the base slot, hidden): with the outfit on, the app now reads only its slots. Rerun from step 3 after **Restart**. Since 2026-11-27 the app picks clothing from a **Clothing** dropdown, not buttons: steps 3 and 10 say so. REDnode's log shows Equipment-EX's slots read in every run since 2026-11-11 (6 items in the outfit, 4 of them in Equipment-EX's own slots, on 2026-11-27): [Wardrobe Designer: the Clothing dropdown](#wardrobe-designer-the-clothing-dropdown) checks it |
 | [Wardrobe Designer: the Clothing dropdown](#wardrobe-designer-the-clothing-dropdown) | By hand, in the game with REDnode 0.68.0 or later, Equipment-EX and REDagent | W3 | 2026-11-27 | **Passed** (owner: every step works; REDnode 0.76.2, Equipment-EX 1.3.3). Two findings from a Reshape the owner tried after it, both in [Wardrobe Designer: window fixes](#wardrobe-designer-window-fixes): **Back** after **Make it** left the made cap on V (it took the change away from the pictures only; the log, 14:29:11), and the app's own key (F11) showed the closed picture window "As it is" again (REDnode shows a Node mod's closed windows again with its key, as documented; the window fixes show the picture in the main window, so the app has one window) |
-| [Wardrobe Designer: window fixes](#wardrobe-designer-window-fixes) | By hand, in the game with REDnode 0.68.0 or later and an OpenAI key | W3 | | **Not run yet.** Built 2026-11-27 (owner's ask): the Reshape test's other faults (the window's size, following V's clothes, the larger picture in the window, the see-through lower part), and from the dropdown test's day: **Back** takes a made change off V, one window for the app's key, a progress bar while it works; built into the app 2026-11-27. 2026-11-28: the list follows V's clothes again after the window is closed and shown with F11, and a **Refresh the list** button (owner's finding; steps 10 and 11) |
+| [Wardrobe Designer: window fixes](#wardrobe-designer-window-fixes) | By hand, in the game with REDnode 0.68.0 or later and an OpenAI key | W3 | 2026-12-30 | **Partly run** (EDGEweb by script): steps 2 and 3 passed; step 1 found the log cut off, fixed the same evening; the rest is in the owner's sitting below. Built 2026-11-27 (owner's ask): the Reshape test's other faults (the window's size, following V's clothes, the larger picture in the window, the see-through lower part), and from the dropdown test's day: **Back** takes a made change off V, one window for the app's key, a progress bar while it works; built into the app 2026-11-27. 2026-11-28: the list follows V's clothes again after the window is closed and shown with F11, and a **Refresh the list** button (owner's finding; steps 10 and 11) |
+| [Wardrobe Designer: the owner's sitting](#wardrobe-designer-the-owners-sitting) | By hand, in the game | What is left of the two tests above it, for Wardrobe Designer's first release (EM8) | | **Not run yet** (the owner: seven free steps, three paid ones) |
 | [Wardrobe Designer patterns with GPT Image](#wardrobe-designer-patterns-with-gpt-image) | By hand, in the game with REDnode, REDagent and an OpenAI key | W2 | 2026-11-02 | **Passed** (owner, in the game): sharp, even dots front and back, none faded ("much better than Gemini"); REDnode asked for the OpenAI key once; the switch works and is saved. Not seen: a restart with Gemini chosen |
 | [Parts check](#parts-check) | From `node scripts/parts-check.mjs` | #12 | 2026-11-18 | **Passed** (Claude, outside the game, on a copy of EDGEfab's vending machine): 9 parts listed; red car paint on one (a one-layer setup, nothing embedded, tiling 5.9 from the part's size); 331 of the game's 10,660 materials suit any shape (read in 9 s); bulletproof glass on another; a decal refused; a third back on the model's texture; packed |
 | [Game materials on a prop's parts](#game-materials-on-a-props-parts) | By hand, F5, with REDcode; then in the game with EDGEbuilder | #12, before EDGEfab 0.1.0 | 2026-11-18 | **Passed**, all 11 steps (owner) |
@@ -798,7 +799,11 @@ Added 2026-11-27 (owner: fix the Reshape test's other faults). The faults the Re
 
 Built 2026-11-27 after "Wardrobe Designer: the Clothing dropdown", so as not to change the app during that test; built into the app the same day, at 14:36, once that test had passed. Needs a hat or helmet V wears for steps 5 and 6 (one GPT Image change, a few tens of US cents) and for step 8 (one **Make it**, about 60 Tripo credits).
 
-**Who runs what** (2026-12-30): steps 1 to 5, 7 and 9 to 11 cost nothing, so a script can run them in a throwaway test session, never saving. Step 6 is a paid picture change. **Step 8 is the owner's**: it spends Tripo credits and rewrites `WardrobeDesigner.archive` in the game.
+**Who runs what** (2026-12-30, corrected the same evening): REDnode refuses every script press in a window whose app may use API keys ("only the player may change it, in any test session"), so a script can only look: steps 1 to 3. The rest is the owner's, made shorter in [Wardrobe Designer: the owner's sitting](#wardrobe-designer-the-owners-sitting).
+
+| Run | Result |
+|---|---|
+| 2026-12-30, EDGEweb by script, REDnode 0.107.0, the app's build of 2026-11-28 | **Step 1: one fault.** The window is whole on the screen, with its icons and the three buttons in one row, but the log was cut off: about four lines, and the window had a scroll bar, since **Refresh the list** had made its content taller than the window. Fixed the same evening (no empty picture boxes, smaller pictures, no line that repeats another); to look at again. Restart leaves a window the player had closed closed: press F11. **Step 2 passed**: the lower part is solid; faintly through the whole window shows REDnode's 90 % opacity. **Step 3 passed**: the hat off through Equipment-EX at 20:29:10, the log at 20:29:11, 5 pieces; on again at 20:29:19, 6 pieces at 20:29:20 (the log read by Claude). Nothing saved, nothing spent |
 
 | Step | Do | Expect |
 |---|---|---|
@@ -2295,6 +2300,34 @@ Added 2026-11-17 (owner: Reshape changes the shape, Restyle the material). Resha
 | 5 | Other looks of the same hat: `addItem("Items.Hat_02_old_02")` (**Modified snake-skin cowboy hat**) and `addItem("Items.Hat_02_basic_02")` (**Reinforced Cyan cowboy hat**), each worn in turn | The same wide brim in that item's own colors and surface (snake skin, the cyan one). Unverified: that both wear this same mesh on V's body; if one shows the old narrow brim, it wears another mesh, which is not a failure |
 | 6 | Optional: restyle the wide hat with Wardrobe Designer ("dark red leather") | The wide hat changes color like any other item. Then **Restore** |
 | 7 | Close the game and delete `EDGEmat_ReshapeGame.archive` from `archive\pc\mod` | |
+
+### Wardrobe Designer: the owner's sitting
+
+Added 2026-12-30: what is left of "window fixes" (EM8) and "Reshape and keys" (EM2) in one short sitting. REDnode lets no script press anything in a window whose app may use API keys, so these clicks are the owner's. Load a save with a hat on V. When you are done, tell Claude, who reads the log.
+
+**Free, about two minutes**
+
+| # | Do | Expect |
+|---|---|---|
+| WS1 | **F10** › **REDNODE** tab › **Mod Manager** › **Wardrobe Designer** › **Restart** (it loads the fixed window). Open the inventory (**I**). If the window is not there, press **F11** | The whole window is on the screen, with no scroll bar of its own. No empty picture boxes. The log fills it down to the bottom edge, more than four lines of it |
+| WS2 | Press the round arrow in the window's title bar, then **Refresh the list** under **Clothing** | Each time the log says "V (... body) wears N item(s)" at once |
+| WS3 | In **Clothing** pick the hat, press **Reshape**, then click the left picture, then **Back** | Two pictures of the hat, light and in its own colors (they may show before you press Reshape). The click shows one larger in the same window, with **Back**, which brings the main view again |
+| WS4 | In **Clothing** pick the pants (**Legs ...**), press **Reshape** | The pants drawn from four sides. The line says they can be changed in pictures but not made yet; **Make it** cannot be pressed |
+| WS5 | Press the key in the title bar, then **Continue** | **your keys**, both **Ready**, then the main view, in the same place |
+| WS6 | Close the window with its **✕**. Take the hat off V in the inventory, press **F11**, wait about 5 s | Only this one window comes back, and the hat goes from **Clothing** by itself |
+| WS7 | Close it with its **✕** again and load a save. Then open **Wardrobe Designer** from REDnode's launcher | It stays closed after the load; from the launcher it opens on the main view |
+
+**Paid, when you like**
+
+| # | Do | Expect |
+|---|---|---|
+| WS8 | With the hat on V: pick it in **Clothing**, press **Reshape**, type `make the crown much taller` in **Change its shape**, press **Change** (a few tens of US cents). Click the right picture when it is done, then **Back** | A bar under the top line slides, and its label counts the seconds. Then the right picture shows the taller crown, also when larger |
+| WS9 | Press **Make it** twice (about 60 Tripo credits, 4 to 5 minutes). Look at V, then press the **Back** beside **Make it** | The bar fills with a percentage, twice. V wears the hat with the tall crown. After **Back** V wears the hat as it was before Make it |
+| WS10 | Only if you want the game's own hat back, since it drops the reshape and the red leather you gave it: press **Restore** | V wears the game's hat, and its entry in **Clothing** has no \* |
+
+| Run | Result |
+|---|---|
+| | Not run yet. WS1's look can be checked by a script too: it takes no press in the window |
 
 ### Wardrobe Designer install
 

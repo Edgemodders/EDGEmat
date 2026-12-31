@@ -184,8 +184,8 @@ function shown(sheet: string): string {
     return sheet;
   }
 }
-const beforeImage = canShow ? ui.image!(blank, { width: 190, alt: "As it is, from four sides", onClick: () => showLarger("before") }) : undefined;
-const afterImage = canShow ? ui.image!(blank, { width: 190, alt: "Changed, from four sides", onClick: () => showLarger("after") }) : undefined;
+const beforeImage = canShow ? ui.image!(blank, { width: 150, alt: "As it is, from four sides", onClick: () => showLarger("before") }) : undefined;
+const afterImage = canShow ? ui.image!(blank, { width: 150, alt: "Changed, from four sides", onClick: () => showLarger("after") }) : undefined;
 const largerImage = canShow ? ui.image!(blank, { width: 440, alt: "Larger", onClick: () => openMain(true) }) : undefined;
 const largerText = ui.text("", { tone: "dim" });
 
@@ -221,19 +221,27 @@ const mainTitleButtons = (): TitleButton[] => [
   { id: "keys", label: "Your keys", icon: "key", onClick: () => void openKeys() },
 ];
 
-/** The main view: the dropdown of what V wears, then Restyle and Reshape, then the log. */
+/** Whether the main view shows the two pictures: only once there are some (showShape). */
+let pictures = false;
+
+/**
+ * The main view: the dropdown of what V wears, then Restyle and Reshape, then the log. The log takes at
+ * least 160 px, and past the window's height the whole window scrolls and cuts it off (EDGEweb's run,
+ * 2026-12-30). So nothing is shown that says nothing: no empty picture boxes, with the pictures no line
+ * that repeats the piece's name, and no refresh button while it could not be pressed.
+ */
 function mainView() {
   return [
     status,
     ...(busy ? [working] : []),
     slotSelect,
-    ui.row(refreshButton),
-    picked,
+    ...(busy ? [] : [ui.row(refreshButton)]),
+    ...(pictures ? [] : [picked]),
     wordsInput,
     ui.row(restyleButton, restoreButton, patternsButton),
-    ui.heading("Reshape"),
+    ...(pictures ? [] : [ui.heading("Reshape")]),
     shapeText,
-    ...(beforeImage && afterImage ? [ui.row(beforeImage, afterImage)] : []),
+    ...(pictures && beforeImage && afterImage ? [ui.row(beforeImage, afterImage)] : []),
     shapeInput,
     ui.row(reshapeButton, changeButton, backButton, makeButton),
     log,
@@ -495,7 +503,7 @@ async function readWorn(soon = false): Promise<void> {
     else if (was) unpick();
     say(`V (${body} body) wears ${worn.length} item(s)${outfit ? ", in Equipment-EX's outfit (the base slots it hides left out)" : ex ? ", with Equipment-EX's slots" : ""}, read in ${seconds(t)}`);
     for (const w of worn) say(`  ${w.label}: ${w.item ? `${w.item.name ?? "(no name)"}, ${w.item.id}${restyled[w.item.id] ? `, restyled: ${restyled[w.item.id].words.join(", then ")}` : ""}` : `${w.hash}, not in EDGEmat's item index`}`);
-    status.set({ text: "Pick a piece of clothing, then say how it should look. * marks one you restyled.", tone: "normal" });
+    status.set({ text: "Pick a piece. * marks one you restyled.", tone: "normal" });
     labelSlots();
   } catch (e) {
     if (soon && e instanceof NotReady) throw e;
@@ -619,7 +627,7 @@ async function pick(i: number, quiet = false): Promise<void> {
     shape = loadReshape(reshapeWork(look));
     showShape();
     const restyled = readState().restyles[item.id];
-    picked.set({ text: `${item.name ?? item.id}: ${look.materials.length} layered material(s)${restyled ? `, restyled (${restyled.words.join(", then ")})` : ""}, read in ${seconds(t)}`, tone: "normal" });
+    picked.set({ text: `${item.name ?? item.id}: ${look.materials.length} layered material(s)${restyled ? `, restyled${restyled.words.length > 1 ? ` ${restyled.words.length} times, last` : ""}: ${restyled.words.at(-1)}` : ""}, read in ${seconds(t)}`, tone: "normal" });
     say(`Read in ${seconds(t)}`);
     restyleButton.set({ disabled: busy || !look.materials.length });
     restoreButton.set({ disabled: busy || !restyled });
@@ -891,6 +899,12 @@ function showShape(): void {
     // A path set again shows the file as it is now (REDnode serves it by its time and size).
     beforeImage?.set({ src: shown(v.sheet) });
     afterImage?.set({ src: shown(last?.sheet ?? v.sheet) });
+  }
+  // The pictures come and go with the main view made again; typed words stay.
+  const has = !!v && !!current && canShow;
+  if (has !== pictures) {
+    pictures = has;
+    openMain();
   }
   shapeButtons();
 }
