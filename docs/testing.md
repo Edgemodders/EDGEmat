@@ -80,7 +80,7 @@ The view called **Find** in the older steps and results below is **Game Items** 
 | [Match a picture in the game](#match-a-picture-in-the-game) | `scripts/game-build-check.mjs --project`, then in the game's Shadow Box | Match a picture, T2's last check | 2026-12-22 | **As expected** (Claude in the owner's game, after the relief and fine wear fixes: the same paint, rust, pale wear and dark metal, in the same places) |
 | [Match a Picture](#match-a-picture) | By hand, Ctrl+F5, the game folder set | Match a picture, T1 and T2 (after 0.5.0) | 2026-12-26 | **Passed**: MP1 to MP11 (EDGEweb by script; MP7's look is the owner's yes to MO7, 2026-12-23), MP12 by script 2026-12-26 |
 | [Match a Picture by the owner](#match-a-picture-by-the-owner) | By hand, F5 or Ctrl+F5 | Match a picture, before 0.6.0 (EM19) | 2026-12-23 | **Passed** (the owner, all 7) |
-| [Match a Picture reads a sign](#match-a-picture-reads-a-sign) | By hand, F5 or Ctrl+F5 | Thin lettering, before 0.6.0 | | **Not run yet** (EDGEweb's script) |
+| [Match a Picture reads a sign](#match-a-picture-reads-a-sign) | By hand, F5 or Ctrl+F5 | Thin lettering, before 0.6.0 | 2026-12-30 | **Passed**, MS1 to MS4 (passed by EDGEweb's run) |
 | [A new surface in the game](#a-new-surface-in-the-game) | `scripts/game-surface-check.mjs --project`, then in the game's Shadow Box | Match a picture, T3's first step | 2026-12-30 | **Partly run**: as expected outside the game; not in the game yet |
 | [View in Shadow Box](#view-in-shadow-box) | By hand, F5 or Ctrl+F5, with the game running | The owner's ask, before 0.6.0 (EM20) | 2026-12-23 | **Passed** (the owner, all 5) |
 | [Width check](#width-check) | From `npm run width-check`, needs Chrome or Edge | The owner's finding in EM20, before 0.6.0 | 2026-12-23 | **Passed** (Claude, both pages at all 6 widths) |
@@ -1584,13 +1584,14 @@ Added 2026-12-30 (the owner asked for it: signs first). Lettering in the editor;
 | # | Do | Expect |
 |---|---|---|
 | MS1 | EDGEmat's side bar › **Game Items** › the magnifier › `medium_dumpster_a`, Enter. On the line `medium_dumpster_a.mesh`, its **+**. On the **Desk**, open that line, then the look `appearance_4` | The dumpster's materials under `appearance_4`; the body is `ml_medium_dumpsters_masksset_all` |
-| MS2 | Right-click the body › **Match a Picture...** › **Choose a picture...** › `E:\Modding\Cyberpunk 2077\Projects\EDGEmat_MatchTest\kowloon_sign.png` › **Laid out for this part** › type `painted metal`, Enter | A list titled "Match a Picture on ...: 6 colors": **Build it**, then **yellow, 53%**, **cool black, 15%** (the dark letters and bands), **greyish olive, 14%**, **warm grey, 13%**, **light greyish orange, 3%** (the cream letters) and **dark red, 1%** |
+| MS2 | Right-click the body › **Match a Picture...** (this part has no texture of its own, so the file dialog opens at once) › `E:\Modding\Cyberpunk 2077\Projects\EDGEmat_MatchTest\kowloon_sign.png` › **Laid out for this part** › type `painted metal`, Enter | A list titled "Match a Picture on ...: 6 colors": **Build it**, then **yellow, 53%**, **cool black, 15%** (the dark letters and bands), **greyish olive, 14%**, **warm grey, 13%**, **light greyish orange, 3%** (the cream letters) and **dark red, 1%** |
 | MS3 | **Build it** | A message that the body now wears the six surfaces, with **Show the Comparison** and **Open Setup** |
 | MS4 | **Show the Comparison** | **Look:** the picture on the left, the result on the right. Can you read `CITY` and the Chinese characters on the right as well as on the left? |
 
 | Run | Result |
 |---|---|
-| | Not run yet. Through the core (2026-12-30): the six colors as above, 0.053 from the picture, every letter readable |
+| 2026-12-30, through the core | The six colors as above, 0.053 from the picture, every letter readable |
+| 2026-12-30, EDGEweb by script, `edgemat-main-2c8572f.vsix` | **Passed**, all four: exactly the six colors and shares, after 2.6 s. `CITY` reads as well as on the left; the Chinese characters can all be read, their thinnest strokes a little broken. MS2 reworded: no **Choose a picture...** list comes first on this part |
 
 ### A new surface in the game
 
