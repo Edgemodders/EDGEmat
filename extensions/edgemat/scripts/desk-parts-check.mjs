@@ -4,7 +4,8 @@
 // 1. The mesh on the Desk and its copy. 2. A game surface on one material (files in <mesh folder>\edgemat\<mesh
 // name>, not counted as an edited setup). 3. A game material on another, then back to the game's. 4. Add to
 // Project: the changed mesh and the surface's files go in. 5. A second change on the Desk is a conflict with
-// the project's copy. Run `npm run build` first. Steps: docs/testing.md, "Desk parts check".
+// the project's copy. 6. A surface made from a picture on a material: its textures and its record go in with it,
+// by Add to Project and by Save to Project. Run `npm run build` first. Steps: docs/testing.md, "Desk parts check".
 //
 //   node scripts/desk-parts-check.mjs [--mesh <game path>] [--surface "concrete"] [--keep]
 
@@ -127,6 +128,26 @@ try {
   const replaced = await desk.toProject(bridge, project, "check", { ids: [entry.id], replace: true });
   const now = await show("   Replaced", project.archive);
   check(replaced.written.some((f) => lower(f) === lower(mesh)) && lower(now.find((p) => p.name === first)?.wears.mi) === lower(other.path), `with replace, the project's ${first} wears ${path.basename(other.path)}`);
+
+  // 6. A surface made from a picture: the game has nothing to draw without its textures.
+  const img = { width: 128, height: 128, data: new Uint8Array(128 * 128 * 4).fill(255) };
+  for (let i = 0; i < 128 * 128; i++) img.data.set(i % 32 < 16 ? [150, 100, 60] : [110, 70, 40], i * 4);
+  const made = await core.writeSurface(bridge, archive, { name: "desk check boards", image: core.writePng(img) });
+  const worn = await core.useSurface(bridge, lib, archive, mesh, first, { surface: made.surface }, folder);
+  desk.markPart(entry.id, first, true);
+  const base = made.surface.replace(/\.mltemplate$/, "");
+  const want = [made.surface, `${base}_d.xbm`, `${base}_n.xbm`, `${base}_r.xbm`];
+  const whole = (to) => want.every((f) => fs.existsSync(core.onDisk(to, f))) && ["_d.png", "_n.png", "_r.png", ".edgemat.json"].every((f) => fs.existsSync(core.onDisk(path.resolve(to, "..", "raw"), base + f)));
+  console.log(`6. ${path.basename(made.surface)} on ${first}`);
+  check(core.parseSetup(JSON.parse((await bridge.fileToJson(core.onDisk(archive, worn.setup))).json)).layers[0].material === made.surface, "the material's setup uses it");
+  const added = await desk.toProject(bridge, project, "check", { ids: [entry.id], replace: true });
+  check(want.every((f) => added.written.includes(f)) && whole(project.archive), "Add to Project brings the surface, its three textures and its record");
+  const again = await desk.toProject(bridge, project, "check", { ids: [entry.id], replace: true });
+  check(!want.some((f) => again.written.includes(f)), "added again, they are left as they are");
+  const elsewhere = path.join(scratch, "second", "source", "archive");
+  fs.mkdirSync(elsewhere, { recursive: true });
+  const saved = await core.saveToProject(bridge, { setup: core.parseSetup(JSON.parse((await bridge.fileToJson(core.onDisk(archive, worn.setup))).json)), archive: elsewhere, target: "edgemat\\check\\boards.mlsetup", surfacesFrom: archive });
+  check(want.every((f) => saved.written.includes(f)) && whole(elsewhere) && !saved.notes.length, "Save to Project brings them too");
 } catch (e) {
   check(false, e instanceof Error ? e.stack ?? e.message : String(e));
 } finally {

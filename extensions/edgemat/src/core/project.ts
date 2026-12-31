@@ -9,7 +9,7 @@ import * as path from "node:path";
 import type { BridgeClient } from "./bridgeClient";
 import { setupToJson } from "./edit";
 import { jsonValue } from "./library";
-import { isOwnSurfacePath, mergeOwnSurface } from "./newColor";
+import { bringSurface, isOwnSurfacePath } from "./newColor";
 import type { Setup } from "./setup";
 
 type Json = Record<string, any>;
@@ -230,14 +230,14 @@ export async function saveToProject(bridge: BridgeClient, req: SaveRequest): Pro
   const result: SaveResult = { written: [], meshes: [], notes: [] };
   await writeJson(bridge, req.archive, target, setupToJson(req.setup));
   result.written.push(target);
-  // Surfaces copied with a new color (New colors) the setup uses: brought over, or said missing (the game would draw those layers white).
+  // Surfaces of the mod's own the setup uses (with a new color, or made from a picture): brought over, or said missing (the game would draw those layers white).
   for (const s of new Set(req.setup.layers.map((l) => l.material).filter(isOwnSurfacePath))) {
     const there = onDisk(req.archive, s);
     const from = req.surfacesFrom && !same(req.surfacesFrom, req.archive) ? onDisk(req.surfacesFrom, s) : undefined;
     if (from && fs.existsSync(from)) {
-      if (await mergeOwnSurface(bridge, from, there)) result.written.push(s);
+      result.written.push(...(await bringSurface(bridge, req.surfacesFrom!, req.archive, s)));
     } else if (!fs.existsSync(there)) {
-      result.notes.push(`${s}, a surface with a new color, is not in the project, so the game draws its layers white: add the color again in this project.`);
+      result.notes.push(`${s}, a surface with a new color or made from a picture, is not in the project, so the game draws its layers white: make it again in this project.`);
     }
   }
 

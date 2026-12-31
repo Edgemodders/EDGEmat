@@ -189,5 +189,29 @@ export async function mergeOwnSurface(bridge: BridgeClient, from: string, to: st
   return true;
 }
 
+/** What writeSurface puts beside a made surface: its textures, and in source\raw their pictures and the record. */
+const Beside = { archive: ["_d.xbm", "_n.xbm", "_r.xbm"], raw: ["_d.png", "_n.png", "_r.png", ".edgemat.json"] };
+
+/**
+ * Brings a surface of the mod's own from one source\archive folder into another: mergeOwnSurface, and for one
+ * made from a picture (newSurface.ts) the textures it reads, without which the game has nothing to draw, and
+ * its pictures and record in source\raw. Files the other folder has are kept: a made surface's name carries
+ * what it was made from. Returns the game paths written into the archive folder.
+ */
+export async function bringSurface(bridge: BridgeClient, from: string, to: string, surface: string): Promise<string[]> {
+  const written = (await mergeOwnSurface(bridge, onDisk(from, surface), onDisk(to, surface))) ? [surface] : [];
+  const base = surface.replace(/\.mltemplate$/i, "");
+  const copy = (a: string, b: string): boolean => {
+    if (!fs.existsSync(a) || fs.existsSync(b)) return false;
+    fs.mkdirSync(path.dirname(b), { recursive: true });
+    fs.copyFileSync(a, b);
+    return true;
+  };
+  for (const s of Beside.archive) if (copy(onDisk(from, base + s), onDisk(to, base + s))) written.push(base + s);
+  const raw = (archive: string) => onDisk(path.resolve(archive, "..", "raw"), base);
+  for (const s of Beside.raw) copy(raw(from) + s, raw(to) + s);
+  return written;
+}
+
 /** Whether a surface path is a project's copy made by addSurfaceColor (it lives in an edgemat folder). */
 export const isOwnSurfacePath = (p: string) => /\\edgemat\\[^\\]+\.mltemplate$/i.test(p.replace(/\//g, "\\")) || isOwnTemplate(p);

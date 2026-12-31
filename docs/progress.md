@@ -76,6 +76,7 @@ Last updated 2026-12-30.
 
 | What | Detail |
 |---|---|
+| **2026-12-30: a made surface goes along whole** | T3: Add to Project and Save to Project took the surface's file but not its textures, so the game would have had nothing to draw. Now the textures, the pictures and the record go too. Checked outside the game (`npm run desk-parts-check`). What comes after waits on the check in your game |
 | **2026-12-30: New Material works on a prop's part (#37)** | EDGEfactory found it: a part of a prop EDGEfab made has its own normal map in the project, and EDGEmat looked for it in the game's files only, so New Material stopped half way. Fixed, and a part keeps the model's bumps whatever it wore before. `npm run new-part-check` passed; three steps in the editor go to EDGEweb's script |
 | **2026-12-30: Wardrobe Designer's log was cut off** | EDGEweb's script looked at the window in the game: only four lines of the log showed. Fixed: no empty picture boxes, so the log fills the window again (seen in the game the same evening). A script may not press in this window (REDnode's rule for apps that use keys), so the steps left are yours, now nine in one sitting |
 | **2026-12-30: a new surface from a picture, first half** | Your word, after the signs. The core that writes a surface of the mod's own (color, bumps and shine from a picture) is built, with a check project for the game. It holds outside the game; the game's answer comes next, then the UI and the MCP tool |

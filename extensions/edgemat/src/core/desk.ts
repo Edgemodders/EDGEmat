@@ -12,7 +12,7 @@ import * as path from "node:path";
 import type { BridgeClient } from "./bridgeClient";
 import { sameSetup, setupToJson } from "./edit";
 import { isFilePath } from "./find";
-import { isOwnSurfacePath, mergeOwnSurface } from "./newColor";
+import { bringSurface, isOwnSurfacePath } from "./newColor";
 import { readSetup } from "./openSetup";
 import { jsonValue } from "./library";
 import { appearanceName, deskPartFolder, materialOf } from "./parts";
@@ -515,11 +515,11 @@ export class Desk {
       if (x.entry.kind === "setup") result.notes.push(`${x.gamePath} is on the Desk alone, so it was saved at its own path: over the game's setup, it shows in the game only with the Material Texture Override mod.`);
       result.setups.push({ entry: x.entry.id, from: x.gamePath, to: x.target, meshes: saved.meshes.map((m) => m.mesh) });
     }
-    // Surfaces copied with a new color (New colors) come along, so the setups that use them find them.
+    // Surfaces copied with a new color, or made from a picture, come along with what they read, so the setups that use them find them.
     for (const e of entries.filter((x) => !result.kept.includes(x.id))) {
       for (const f of this.files(e, (full) => isOwnSurfacePath(full))) {
         try {
-          if (await mergeOwnSurface(bridge, onDisk(this.archiveOf(e), f), into(f)) && !result.written.includes(f)) result.written.push(f);
+          for (const w of await bringSurface(bridge, this.archiveOf(e), project.archive, f)) if (!result.written.includes(w)) result.written.push(w);
         } catch (err) {
           result.notes.push(`${f}: ${err instanceof Error ? err.message : String(err)}`);
         }
