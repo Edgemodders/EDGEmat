@@ -228,11 +228,15 @@ export class MaterialPage {
     this.host.log(`New Material: ${result.written.length} files into ${project.name} in ${((Date.now() - started) / 1000).toFixed(1)} s`);
     for (const f of result.written) this.host.log(`  ${f}`);
     for (const a of result.applied) this.host.log(`  ${a.mesh} › ${a.material}: ${a.mi} (${a.how})`);
+    for (const o of result.others) this.host.log(`  ${o.mesh} › ${o.material}: made again, it wore ${materialSlug(name)}`);
+    for (const u of result.unread) this.host.log(`  ${u} could not be read: a part of it that wears ${materialSlug(name)} keeps its old bumps`);
+    const too = result.others.length ? `, and changed ${result.others.length} other part${result.others.length === 1 ? "" : "s"} that wear${result.others.length === 1 ? "s" : ""} it` : "";
     const where = result.applied.length ? ` and put on ${result.applied.length} mesh material${result.applied.length === 1 ? "" : "s"}` : "";
-    if (result.applied.length) this.host.materialsChanged(project.archive, [...new Set(result.applied.map((a) => a.mesh))]);
+    const changed = [...new Set([...result.applied, ...result.others].map((a) => a.mesh))];
+    if (changed.length) this.host.materialsChanged(project.archive, changed);
     const pack = this.host.packAndPlay(project);
     const actions = [...(pack ? ["Pack and Play"] : []), "Reveal in File Explorer"];
-    void vscode.window.showInformationMessage(`EDGEmat: Saved ${materialSlug(name)} into ${project.name}${where}.`, ...actions).then(async (pick) => {
+    void vscode.window.showInformationMessage(`EDGEmat: Saved ${materialSlug(name)} into ${project.name}${where}${too}.`, ...actions).then(async (pick) => {
       if (pick === "Pack and Play") await pack?.();
       else if (pick === "Reveal in File Explorer") await revealInFileExplorer(onDisk(project.archive, result.mi));
     });

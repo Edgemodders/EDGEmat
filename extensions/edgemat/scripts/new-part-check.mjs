@@ -2,7 +2,8 @@
 // prop EDGEfab made, whose own normal map is a file in the project and not in the game. 1. On the model's own
 // texture. 2. A second material over the first. 3. Over a game surface. Each keeps the model's bumps. 4. A part
 // whose normal map cannot be read stops before anything is written. 5. A name the project has for another
-// picture's material gives the next free name. Run `npm run build` first. Steps:
+// picture's material gives the next free name. 6. Replacing a material two parts wear, at two repeats, makes both
+// again, each with its own bumps. 7. A copy of the mesh with no record keeps its bumps through a second material. Run `npm run build` first. Steps:
 // docs/testing.md, "New material on a prop's part".
 //
 //   node scripts/new-part-check.mjs <project folder> [--mesh <game path>]
@@ -113,10 +114,12 @@ try {
 
   // 4. A map that is nowhere.
   await core.backToModel(bridge, archive, mesh, parts[1].name);
-  fs.rmSync(core.onDisk(archive, parts[1].folds));
+  const foldsFile = core.onDisk(archive, parts[1].folds), foldsBytes = fs.readFileSync(foldsFile);
+  fs.rmSync(foldsFile);
   const why = await core.makeMaterial(bridge, archive, { name: "check gone", image: plain }, [{ mesh, material: parts[1].name }]).then(() => "", (e) => String(e.message ?? e));
   console.log(`4. without its map: ${why || "no error"}`);
   check(!!why && !fs.existsSync(core.onDisk(archive, "edgemat\\materials\\check_gone")), "it stops before anything is written");
+  fs.writeFileSync(foldsFile, foldsBytes);
 
   // 5. The same name with another picture.
   const named = (name, image) => `${core.materialNamed(archive, name, image)}, ${core.freeMaterialName(archive, name, image)}`;
@@ -127,6 +130,36 @@ try {
   await core.makeMaterial(bridge, archive, { name: long, image: plain }, []);
   const next = core.freeMaterialName(archive, long, stripes);
   check(next.endsWith("_2") && next.length <= 40 && core.materialSlug(next) === next, `a long name keeps its number: ${next}`);
+
+  // 6. Replace, with the same material on two parts.
+  const put = (name, image, part, repeat, at = mesh) => core.makeMaterial(bridge, archive, { name, image, bumps: 1, repeat }, [{ mesh: at, material: part.name }]);
+  const middle = async (gamePath) => {
+    const i = await read(gamePath);
+    return [...i.data.slice(4 * (128 * 256 + 128), 4 * (128 * 256 + 128) + 3)];
+  };
+  await put("check shared", stripes, parts[0], 4);
+  await put("check shared", stripes, parts[1], 2);
+  const before = await wears(parts[1].name), old = apart(await read(before.normal), parts[1].map);
+  const r = await put("check shared", plain, parts[0], 4);
+  const after = await wears(parts[1].name), off = apart(await read(after.normal), parts[1].map), color = await middle(after.baseColor);
+  console.log(`6. replaced on ${parts[0].name}: ${parts[1].name} too, at its own repeat (${path.win32.basename(after.baseColor)}), its bumps ${old.toFixed(1)} from the model's before, ${off.toFixed(1)} after, its color ${color.join(" ")}`);
+  check(r.applied.length === 1 && r.others.length === 1 && r.others[0].material === parts[1].name && !r.unread.length, "the other part that wears it is named");
+  check(old > 2 && off < 2 && /_x2_d01\.xbm$/i.test(after.baseColor) && after.instances[0] === before.instances[0], "its bumps are made again over the model's own, its repeat kept");
+  check(color.every((c, i) => Math.abs(c - [150, 90, 40][i]) < 8), "its color is the new picture's");
+  const again = await put("check shared", plain, parts[0], 8);
+  check(!again.others.length, "the same picture again changes only the part it is put on");
+
+  // 7. A mesh EDGEfab did not make: its folds are the project's own texture, and it is not in the game.
+  const other = "edgemat\\tests\\no_record.mesh";
+  await core.backToModel(bridge, archive, mesh, parts[0].name);
+  fs.mkdirSync(path.dirname(core.onDisk(archive, other)), { recursive: true });
+  fs.copyFileSync(core.onDisk(archive, mesh), core.onDisk(archive, other));
+  await put("check first", stripes, parts[0], 4, other);
+  await put("check second", plain, parts[0], 4, other);
+  const own = (await core.namedMaterials(bridge, core.onDisk(archive, other), [parts[0].name], archive))[0];
+  const far = apart(await read(own.normal), parts[0].map);
+  console.log(`7. a mesh with no record, the second material: ${path.win32.basename(own.normal)}, its bumps ${far.toFixed(1)} from the model's`);
+  check(/check_second_x4_/i.test(own.normal) && far < 2, "its bumps are still its own");
 } catch (e) {
   console.error(`FAIL: ${e.stack ?? e}`);
   failed = true;

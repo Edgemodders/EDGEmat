@@ -77,6 +77,7 @@ Last updated 2026-12-31.
 
 | What | Detail |
 |---|---|
+| **2026-12-31: Replace changes every part it says it does** | EDGEweb's script passed the two steps on names. It found that when two parts wear one material, **Replace** gave the second part the new color but the old bumps. Mended the same night; one step for it goes to the script |
 | **2026-12-31: Match a picture as a REDnode service (T4)** | The service method you asked for on 2026-12-22: another REDnode app hands over a picture and gets the closest game materials, or a layered material built from it on a mesh. Built, and passed outside the game. It is not loaded in your game: that waits for you. REDagent gets the same through EDGEmat's own tools once REDnode carries 0.6.0 |
 | **2026-12-31: #37 passed in the editor; names no longer collide** | EDGEweb's script ran the three steps: all passed. It also found that a second picture kept the first one's name, and adding it would have overwritten the first material on every part that wears it. EDGEmat asks now; two steps for that go to the script |
 | **2026-12-30: a made surface goes along whole** | T3: Add to Project and Save to Project took the surface's file but not its textures, so the game would have had nothing to draw. Now the textures, the pictures and the record go too. Checked outside the game (`npm run desk-parts-check`). What comes after waits on the check in your game |

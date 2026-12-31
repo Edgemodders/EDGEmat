@@ -663,7 +663,7 @@ function projectFor(project: string | undefined) {
 }
 
 const materialOutResult = (r: MaterialResult, project: string) => ({
-  saved: { project, material: r.mi, folder: r.folder, applied: r.applied, files: r.written, image: r.raw[0], record: r.raw[1] },
+  saved: { project, material: r.mi, folder: r.folder, applied: r.applied, ...(r.others.length ? { alsoChanged: r.others } : {}), ...(r.unread.length ? { unreadMeshes: r.unread } : {}), files: r.written, image: r.raw[0], record: r.raw[1] },
   next: r.applied.length
     ? "Pack the project and install it (REDcode: Pack and Play, or Pack and Install with the game closed), then look at the garment in the game."
     : "Not put on any mesh: pass targets (mat_find lists meshes and material names), or mat_apply the .mi later.",
