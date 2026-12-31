@@ -79,7 +79,7 @@ The view called **Find** in the older steps and results below is **Game Items** 
 | [Match a picture in the game](#match-a-picture-in-the-game) | `scripts/game-build-check.mjs --project`, then in the game's Shadow Box | Match a picture, T2's last check | 2026-12-22 | **As expected** (Claude in the owner's game, after the relief and fine wear fixes: the same paint, rust, pale wear and dark metal, in the same places) |
 | [Match a Picture](#match-a-picture) | By hand, Ctrl+F5, the game folder set | Match a picture, T1 and T2 (after 0.5.0) | 2026-12-26 | **Passed**: MP1 to MP11 (EDGEweb by script; MP7's look is the owner's yes to MO7, 2026-12-23), MP12 by script 2026-12-26 |
 | [Match a Picture by the owner](#match-a-picture-by-the-owner) | By hand, F5 or Ctrl+F5 | Match a picture, before 0.6.0 (EM19) | 2026-12-23 | **Passed** (the owner, all 7) |
-| [Match a Picture reads a sign](#match-a-picture-reads-a-sign) | By hand, F5 or Ctrl+F5 | Thin lettering, before 0.6.0 (EM22) | | **Not run yet** (the owner) |
+| [Match a Picture reads a sign](#match-a-picture-reads-a-sign) | By hand, F5 or Ctrl+F5 | Thin lettering, before 0.6.0 | | **Not run yet** (EDGEweb's script) |
 | [A new surface in the game](#a-new-surface-in-the-game) | `scripts/game-surface-check.mjs --project`, then in the game's Shadow Box | Match a picture, T3's first step | 2026-12-30 | **Partly run**: as expected outside the game; not in the game yet |
 | [View in Shadow Box](#view-in-shadow-box) | By hand, F5 or Ctrl+F5, with the game running | The owner's ask, before 0.6.0 (EM20) | 2026-12-23 | **Passed** (the owner, all 5) |
 | [Width check](#width-check) | From `npm run width-check`, needs Chrome or Edge | The owner's finding in EM20, before 0.6.0 | 2026-12-23 | **Passed** (Claude, both pages at all 6 widths) |
@@ -797,6 +797,8 @@ Added 2026-11-27 (owner: fix the Reshape test's other faults). The faults the Re
 | After the window was closed and shown again with F11, **Clothing** kept a hat and a chest holster V no longer wore and missed the bomber V put on (owner, 2026-11-28; Claude found the game's slots right, the Rocker's Heart crystaljock bomber in Torso outer) | The app forgot its window when the player closed it, so its watch of V's clothes stopped for good; F11 shows the same window again without telling the app. It now keeps the window, and the watch goes on once the window shows again. A **Refresh the list** button under **Clothing** too (the owner did not find the title bar's icon). Checked after a restart of the app the same day: the list read the bomber, no hat, no holster |
 
 Built 2026-11-27 after "Wardrobe Designer: the Clothing dropdown", so as not to change the app during that test; built into the app the same day, at 14:36, once that test had passed. Needs a hat or helmet V wears for steps 5 and 6 (one GPT Image change, a few tens of US cents) and for step 8 (one **Make it**, about 60 Tripo credits).
+
+**Who runs what** (2026-12-30): steps 1 to 5, 7 and 9 to 11 cost nothing, so a script can run them in a throwaway test session, never saving. Step 6 is a paid picture change. **Step 8 is the owner's**: it spends Tripo credits and rewrites `WardrobeDesigner.archive` in the game.
 
 | Step | Do | Expect |
 |---|---|---|
@@ -1572,7 +1574,7 @@ Added 2026-12-23 (the owner asked for it; EM19). The feature as a modder meets i
 
 ### Match a Picture reads a sign
 
-Added 2026-12-30 (the owner asked for it: signs first; EM22). Lettering in the F5 window. Before: `npm run build` in `extensions\edgemat` (Claude does it), then in VS Code on the EDGEmat repo, F5 or Ctrl+F5 with **Run EDGEmat**. The picture is a generated sign, cut in pieces as a model's texture is. The game is not needed.
+Added 2026-12-30 (the owner asked for it: signs first). Lettering in the editor; a script can run it, the owner's word of 2026-12-30 through EDGEweb. It costs nothing. Before: `npm run build` in `extensions\edgemat` (Claude does it), then in VS Code on the EDGEmat repo, F5 or Ctrl+F5 with **Run EDGEmat**. The picture is a generated sign, cut in pieces as a model's texture is. The game is not needed.
 
 | # | Do | Expect |
 |---|---|---|
