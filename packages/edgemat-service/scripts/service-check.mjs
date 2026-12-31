@@ -5,12 +5,14 @@
 // is not REDnode: how the service runs in the game is a test of its own (docs/testing.md, "Match service").
 //
 //   npm run check     (from packages/edgemat-service; reads the game's files, writes only a temporary folder)
+//   node scripts/service-check.mjs --project <new folder>     only makes the project the test in the game builds into
 
 import * as fs from "node:fs";
 import { createRequire } from "node:module";
 import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { freshOwnFolder } from "../../../extensions/edgemat/scripts/ownFolder.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.resolve(here, "..");
 const core = createRequire(import.meta.url)("../../../extensions/edgemat/dist/core.js");
@@ -27,6 +29,44 @@ const check = (ok, line) => {
   console.log(`${ok ? "ok  " : "FAIL"} ${line}`);
   if (!ok) failed = true;
 };
+/** A picture: green paint with a rust-brown patch. */
+function picture() {
+  const img = { width: 256, height: 256, data: new Uint8Array(256 * 256 * 4) };
+  for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
+    const n = ((x * 7919 + y * 104729) % 13) - 6;
+    const c = x > 160 && y > 90 ? [112, 62, 34] : [58, 96, 66];
+    img.data.set([...c.map((v) => v + n), 255], (y * 256 + x) * 4);
+  }
+  return core.writePng(img);
+}
+const mesh = "edgemat\\tests\\service\\dumpster.mesh";
+async function dumpster(archive) {
+  const at = core.onDisk(archive, mesh);
+  fs.mkdirSync(path.dirname(at), { recursive: true });
+  await bridge.extract("base\\environment\\decoration\\garbage\\bins\\medium_dumpster\\medium_dumpster_a.mesh", at);
+}
+
+const projectAt = process.argv.indexOf("--project");
+if (projectAt >= 0) {
+  const dir = path.resolve(process.argv[projectAt + 1] ?? "");
+  let code = 0;
+  try {
+    freshOwnFolder(dir);
+    for (const d of ["archive", "raw", "resources"]) fs.mkdirSync(path.join(dir, "source", d), { recursive: true });
+    const name = path.basename(dir);
+    fs.writeFileSync(path.join(dir, `${name}.cpmodproj`), `<?xml version="1.0" encoding="utf-8"?>\r\n<CP77Mod xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">\r\n  <Name>${name}</Name>\r\n</CP77Mod>\r\n`);
+    fs.writeFileSync(path.join(dir, "picture.png"), picture());
+    await dumpster(path.join(dir, "source", "archive"));
+    const { parts } = await core.partsOf(bridge, undefined, path.join(dir, "source", "archive"), mesh);
+    console.log(`Made ${dir}: ${mesh}, its parts ${parts.map((p) => p.name).join(", ")}`);
+  } catch (e) {
+    console.error(`FAIL: ${e.message}`);
+    code = 1;
+  }
+  bridge.stop();
+  process.exit(code);
+}
+
 const work = fs.mkdtempSync(path.join(os.tmpdir(), "edgemat-service-"));
 try {
   // The service beside a stand-in "rednode" package.
@@ -39,15 +79,8 @@ try {
   const service = await import(pathToFileURL(path.join(work, "service.mjs")).href);
   check(Object.keys(service).sort().join() === "build,match", `it offers ${Object.keys(service).sort().join(" and ")}`);
 
-  // A picture: green paint with a rust-brown patch.
-  const img = { width: 256, height: 256, data: new Uint8Array(256 * 256 * 4) };
-  for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
-    const n = ((x * 7919 + y * 104729) % 13) - 6;
-    const c = x > 160 && y > 90 ? [112, 62, 34] : [58, 96, 66];
-    img.data.set([...c.map((v) => v + n), 255], (y * 256 + x) * 4);
-  }
   const file = path.join(work, "picture.png");
-  fs.writeFileSync(file, core.writePng(img));
+  fs.writeFileSync(file, picture());
 
   let t = Date.now();
   const m = await service.match({ file, words: "metal painted", candidates: 3 });
@@ -55,10 +88,8 @@ try {
   check(m.regions.length === 2 && m.regions[0].region === 1 && m.regions.every((r) => r.surfaces.length === 3 && /\.mltemplate$/.test(r.surfaces[0].surface)), "two colors, three surfaces each, numbered from 1");
   check(JSON.stringify(JSON.parse(JSON.stringify(m))) === JSON.stringify(m), "the answer is plain JSON");
 
-  const project = path.join(work, "Project"), archive = path.join(project, "source", "archive"), mesh = "edgemat\\tests\\service\\dumpster.mesh";
-  const at = core.onDisk(archive, mesh);
-  fs.mkdirSync(path.dirname(at), { recursive: true });
-  await bridge.extract("base\\environment\\decoration\\garbage\\bins\\medium_dumpster\\medium_dumpster_a.mesh", at);
+  const project = path.join(work, "Project"), archive = path.join(project, "source", "archive");
+  await dumpster(archive);
   const { parts } = await core.partsOf(bridge, undefined, archive, mesh);
   const part = parts.find((p) => /^ml_/i.test(p.name)) ?? parts[0];
   t = Date.now();

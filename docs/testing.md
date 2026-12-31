@@ -82,8 +82,8 @@ The view called **Find** in the older steps and results below is **Game Items** 
 | [Match a Picture](#match-a-picture) | By hand, Ctrl+F5, the game folder set | Match a picture, T1 and T2 (after 0.5.0) | 2026-12-26 | **Passed**: MP1 to MP11 (EDGEweb by script; MP7's look is the owner's yes to MO7, 2026-12-23), MP12 by script 2026-12-26 |
 | [Match a Picture by the owner](#match-a-picture-by-the-owner) | By hand, F5 or Ctrl+F5 | Match a picture, before 0.6.0 (EM19) | 2026-12-23 | **Passed** (the owner, all 7) |
 | [Match a Picture reads a sign](#match-a-picture-reads-a-sign) | By hand, F5 or Ctrl+F5 | Thin lettering, before 0.6.0 | 2026-12-30 | **Passed**, MS1 to MS4 (passed by EDGEweb's run) |
-| [A new surface in the game](#a-new-surface-in-the-game) | `scripts/game-surface-check.mjs --project`, then in the game's Shadow Box | Match a picture, T3's first step | 2026-12-30 | **Partly run**: as expected outside the game; not in the game yet |
-| [Match service](#match-service) | From `npm run check` in `packages\edgemat-service`, then in the game | Match a picture, T4 (not a gate for 0.6.0) | 2026-12-31 | **Partly run**: passed outside the game; not in the game yet |
+| [A new surface in the game](#a-new-surface-in-the-game) | `scripts/game-surface-check.mjs --project`, then in the game's Shadow Box | Match a picture, T3's first step | 2026-12-30 | **Partly run**: as expected outside the game; its run in the game is ready: [one sitting](#a-new-surface-and-the-match-service-one-sitting) (EM23) |
+| [Match service](#match-service) | From `npm run check` in `packages\edgemat-service`, then in the game | Match a picture, T4 (not a gate for 0.6.0) | 2026-12-31 | **Partly run**: passed outside the game; its run in the game is ready: [one sitting](#a-new-surface-and-the-match-service-one-sitting) (EM23) |
 | [View in Shadow Box](#view-in-shadow-box) | By hand, F5 or Ctrl+F5, with the game running | The owner's ask, before 0.6.0 (EM20) | 2026-12-23 | **Passed** (the owner, all 5) |
 | [Width check](#width-check) | From `npm run width-check`, needs Chrome or Edge | The owner's finding in EM20, before 0.6.0 | 2026-12-23 | **Passed** (Claude, both pages at all 6 widths) |
 | [Cube check](#cube-check) | From `npm run cube-check` | View in Shadow Box, before 0.6.0 | 2026-12-23 | **Passed** (Claude, all 7) |
@@ -1626,7 +1626,7 @@ Added 2026-12-30 (design, "Match a picture", T3's first step). Does the game dra
 | B | The surface made from the picture (`writeSurface`), one layer |
 | C | The same surface with a new color added (red) and its glossiest preset |
 
-In the Shadow Box, A at x −1.05, B at 0, C at +1.05, one lamp straight overhead. **B like A** (the same browns, the L the same way round, the same number of boards) says yes. C red with a sharper highlight says the presets work on it. White, black or missing boards on B say no.
+In the Shadow Box, A at x −1.05, B at 0, C at +1.05, one lamp straight overhead. **B like A** (the same browns, the L the same way round, the same number of boards) says yes. C red with a sharper highlight says the presets work on it. White, black or missing boards on B say no. The steps: [one sitting](#a-new-surface-and-the-match-service-one-sitting).
 
 | Run | Result |
 |---|---|
@@ -1637,11 +1637,38 @@ In the Shadow Box, A at x −1.05, B at 0, C at +1.05, one lamp straight overhea
 
 Added 2026-12-31 (design, "Match a picture", T4): Match a picture as a REDnode service for other packages. `npm run build` in `extensions\edgemat`, then `npm run check` in `packages\edgemat-service`: the built service with a stand-in for REDnode's `rednode` package, a small green picture with a rust-brown patch, and a copy of the game's dumpster in a temporary project. After a change to the service's comments, `npm run describe` writes `service.json` again (it needs REDnode's checkout beside this one).
 
-In the game, later: the folder `packages\edgemat-service` added to REDnode's development folders, its `bridge` permission allowed in the Mod Manager, and one call from another package. Not set up yet.
+In the game a small test package makes the calls, `packages\edgemat-service-check` (EDGEmat Match check, never shipped, asks for no permission). It builds into a project of its own, made first: `node scripts/service-check.mjs --project "E:\Modding\Cyberpunk 2077\Projects\EDGEmat_ServiceCheck"` in `packages\edgemat-service` (the folder must be new). The steps: [one sitting](#a-new-surface-and-the-match-service-one-sitting).
 
 | Run | Result |
 |---|---|
 | 2026-12-31, Claude, outside the game | **Passed.** `match`: two colors, three surfaces each, in 3.4 s. `build`: two layers on the dumpster's body in 1.8 s, 0.012 from the picture, all five files there and worn by the part. A missing picture, a path that is not whole, a folder that is no project and a missing part are each answered with why. A caller that gives up stops the work, and the next call runs |
+| | Not run in the game yet |
+
+### A new surface and the Match service, one sitting
+
+Added 2026-12-31 (EM23): the game half of the two tests above. About 10 minutes. Neither holds 0.6.0. A script runs steps 4 to 6 in a test session; the rest are the owner's.
+
+Before: the owner's yes to both of these, then the game running with REDnode and a save loaded.
+
+| What goes in | From | How | Comes out |
+|---|---|---|---|
+| `EDGEmat_SurfaceCheck.archive` (3.2 MB, three floor panels) | `E:\Modding\Cyberpunk 2077\Projects\EDGEmat_SurfaceCheck\packed\archive\pc\mod` | The Shadow Box puts it into the running game (`show` with `files`), as on 2026-12-22. Not through EDGEdeck, no deploy. It lands in the game's `archive\pc\mod` | Step 8, with the game closed |
+| EDGEmat Match and EDGEmat Match check | `E:\Modding\Cyberpunk 2077\EDGEmat\packages` | A development folder in REDnode. Nothing is copied into the game | Step 7 |
+
+| # | Who | Do | Expect |
+|---|---|---|---|
+| 1 | Owner | Press **F10**, open the launcher's settings (the gear at the right of the Theme row) and switch on **Developer mode**. Under **Development folders** paste `E:\Modding\Cyberpunk 2077\EDGEmat\packages` and press **Enter** | The Mod Manager lists **EDGEmat Match** and **EDGEmat Match check**, both marked **DEV** |
+| 2 | Owner | In the Mod Manager open **EDGEmat Match** and allow its one permission, REDbridge | It asks for nothing else. **EDGEmat Match check** asks for no permission |
+| 3 | Owner | When the test session window opens, tick only **Tools and assistants call mods**, then press **Allow** | The launcher's **TEST** line shows the minutes left |
+| 4 | Script | `test_call` with the tool `edgemat-match-check__run` | `ok: true`: two colors, two layers, files written into `Projects\EDGEmat_ServiceCheck`, and the wrong path refused. The Mod log has a line `EDGEmat Match check: ok` |
+| 5 | Script | Shadow Box `show` with the three panels, A at x −1.05, B at 0, C at +1.05, the archive in `files`, one lamp straight overhead; then pictures | B like A: the same browns, the L the same way round, the same number of boards. C red with a sharper highlight. No panel white or black |
+| 6 | Script | Close the Shadow Box and end the test session | The game is back as it was |
+| 7 | Owner | In the launcher's settings, under **Development folders**, press **Remove** beside the folder | Both packages are gone from the Mod Manager |
+| 8 | Owner | Close the game and say so | With the owner's yes, Claude deletes that one archive from the game's `archive\pc\mod` |
+
+| Run | Result |
+|---|---|
+| 2026-12-31, step 4 outside the game | As expected with a stand-in for REDnode, on a copy of the project: two colors, two layers, the wrong path refused |
 | | Not run in the game yet |
 
 ### View in Shadow Box

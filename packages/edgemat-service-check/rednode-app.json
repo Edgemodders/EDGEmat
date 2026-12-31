@@ -1,0 +1,12 @@
+{
+  "id": "edgemat-match-check",
+  "name": "EDGEmat Match check",
+  "version": "0.1.0",
+  "author": "Edgemodders",
+  "description": "A test, never shipped: calls EDGEmat Match as another package would, once with a picture and once to build a material into the test project EDGEmat_ServiceCheck, and answers with what came back.",
+  "service": "service.mjs",
+  "open": false,
+  "requires": {
+    "edgemat-match": ">=0.1"
+  }
+}
