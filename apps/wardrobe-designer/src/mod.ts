@@ -184,8 +184,8 @@ function shown(sheet: string): string {
     return sheet;
   }
 }
-const beforeImage = canShow ? ui.image!(blank, { width: 150, alt: "As it is, from four sides", onClick: () => showLarger("before") }) : undefined;
-const afterImage = canShow ? ui.image!(blank, { width: 150, alt: "Changed, from four sides", onClick: () => showLarger("after") }) : undefined;
+const beforeImage = canShow ? ui.image!(blank, { width: 136, alt: "As it is, from four sides", onClick: () => showLarger("before") }) : undefined;
+const afterImage = canShow ? ui.image!(blank, { width: 136, alt: "Changed, from four sides", onClick: () => showLarger("after") }) : undefined;
 const largerImage = canShow ? ui.image!(blank, { width: 440, alt: "Larger", onClick: () => openMain(true) }) : undefined;
 const largerText = ui.text("", { tone: "dim" });
 
