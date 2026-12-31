@@ -1107,6 +1107,7 @@
     "cover-check": "node scripts/cover-check.mjs",
     "desk-parts-check": "node scripts/desk-parts-check.mjs",
     "keep-check": "node scripts/keep-check.mjs",
+    "new-part-check": "node scripts/new-part-check.mjs",
     "normal-check": "node scripts/normal-check.mjs",
     "shine-check": "node scripts/shine-check.mjs",
     "size-check": "node scripts/size-check.mjs",

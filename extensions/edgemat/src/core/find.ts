@@ -548,6 +548,10 @@ export async function namedMaterials(bridge: BridgeClient, meshPath: string, nam
   return materialsOf(read, data.RootChunk, new Map(names.map((n) => [n, 0])), data.EmbeddedFiles);
 }
 
+/** A material file (.mi, a game path) resolved as a mesh's entry on it would be; `root` as namedMaterials takes it. */
+export const materialFile = (bridge: BridgeClient, mi: string, root?: string | (string | undefined)[]): Promise<MaterialUse> =>
+  resolveMaterial(new Reader(bridge, root), { baseMaterial: { DepotPath: { $value: mi } } }, path.win32.basename(mi, ".mi"), 0);
+
 /** A mesh's materials in one appearance, or in every appearance when none is given. */
 export async function meshMaterials(bridge: BridgeClient, meshPath: string, appearance?: string, root?: string | (string | undefined)[]): Promise<MeshLook[]> {
   const read = new Reader(bridge, root);

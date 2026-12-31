@@ -46,6 +46,7 @@ The view called **Find** in the older steps and results below is **Game Items** 
 | [Wardrobe Designer: the owner's sitting](#wardrobe-designer-the-owners-sitting) | By hand, in the game | What is left of the two tests above it, for Wardrobe Designer's first release (EM8) | 2026-12-30 | **Partly run** (left for the owner: six free steps, three paid ones). WS1 passed by EDGEweb's run, 2026-12-30 |
 | [Wardrobe Designer patterns with GPT Image](#wardrobe-designer-patterns-with-gpt-image) | By hand, in the game with REDnode, REDagent and an OpenAI key | W2 | 2026-11-02 | **Passed** (owner, in the game): sharp, even dots front and back, none faded ("much better than Gemini"); REDnode asked for the OpenAI key once; the switch works and is saved. Not seen: a restart with Gemini chosen |
 | [Parts check](#parts-check) | From `node scripts/parts-check.mjs` | #12 | 2026-11-18 | **Passed** (Claude, outside the game, on a copy of EDGEfab's vending machine): 9 parts listed; red car paint on one (a one-layer setup, nothing embedded, tiling 5.9 from the part's size); 331 of the game's 10,660 materials suit any shape (read in 9 s); bulletproof glass on another; a decal refused; a third back on the model's texture; packed |
+| [New material on a prop's part](#new-material-on-a-props-part) | From `npm run new-part-check -- <project>`, then by hand, F5 or Ctrl+F5, with REDcode | #37, before 0.6.0 | 2026-12-30 | **Partly run**: the check passed; the three steps in the editor are for a script |
 | [Game materials on a prop's parts](#game-materials-on-a-props-parts) | By hand, F5, with REDcode; then in the game with EDGEbuilder | #12, before EDGEfab 0.1.0 | 2026-11-18 | **Passed**, all 11 steps (owner) |
 | [Desk parts check](#desk-parts-check) | From `npm run desk-parts-check` | Desk part commands | 2026-11-25 | **Passed** (Claude, outside the game, on the s1_055 sneakers with a scratch Desk and project) |
 | [Keep check](#keep-check) | From `npm run keep-check` | #13 | 2026-11-25 | **Passed** (Claude, outside the game, on EDGEfab's `neon_vending_box2` Tripo model: 70 materials; a new glow with every slot kept in 0.1 s against 60.7 s, no texture written) |
@@ -891,6 +892,22 @@ Added 2026-11-18 (EDGEmat #12): the core of game materials on a prop's parts (`p
 | Run | Result |
 |---|---|
 | 2026-11-18, Claude, on `Projects\EDGEmat_PartsCheck` (a copy of EDGEfab's `EDGEfab_PartMaterials`) | **Passed.** 9 parts. `..._wit_front`: car paint metallic 01, red (`1a5c5f_null`), tiling 5.9 (the part spans about 5.9 m of its UV square), its `.mi` naming its own setup with nothing embedded. 331 of 10,660 game materials suit any shape, read in 8.9 s ("glass" 112, "glow blue" 4, "wood" 6, "concrete" 1). `..._wit_body`: `glass_bulletproof_tileable_a.mi`. A decal (`asphalt_pothole_02_a.mi`, `decal_parallax.mt`) refused. `..._wit_back`: back on the model's texture. 53 files packed |
+
+### New material on a prop's part
+
+Added 2026-12-30 (EDGEmat #37, from EDGEfactory). A part of a prop EDGEfab made has its own normal map in the project, not in the game. The check: `npm run build` in `extensions\edgemat`, then `npm run new-part-check -- "E:\Modding\Cyberpunk 2077\Projects\EDGEmat_PropParts"`. It only reads the project: the prop is copied to a temporary folder. It makes a material from a picture and puts it on a part on the model's own texture, again over that material, and over a game surface; each time the part's bumps must be the model's, with the picture's over them. A part whose map is missing must stop before anything is written.
+
+In the editor (a script can run it; it costs nothing; the game is not needed). Before: a copy of `EDGEmat_PropParts`, since the steps change it, open in VS Code with REDcode; `vending_parts.mesh` opened from REDcode's **Project** view with **Open in EDGEmat**.
+
+| # | Do | Expect |
+|---|---|---|
+| NP1 | On the **Desk**, right-click the part `a_battered_cyberpunk_vending_machine_wit_front` › **Back to the Model's Texture**, then right-click it again › **New Material Here...** › **From an image file** › **Choose an image...**, any picture. Leave **Bumps** as it is and add it to the project | A message that it is made, no message about the loaded archives. The part's line names the new material |
+| NP2 | The same part again › **New Material Here...** with another picture and another name | As NP1. `source\archive\edgemat\materials\<the second name>` holds an `.xbm` whose name ends in `a_battered_cyberpunk_vending_machine_wit_n01` |
+| NP3 | **View in 3D** on the mesh | The front in the second picture, repeated, with the model's own relief still on it |
+
+| Run | Result |
+|---|---|
+| 2026-12-30, Claude, the check on `EDGEmat_PropParts` | **Passed.** The part's bumps 1.4 of 255 from the model's with a plain picture (a flat map is 4.3 away), the same after a second and a third material; 1.8 over a game surface (flat: 9.8); striped bumps over them with a striped picture. Without its map: stopped, nothing written |
 
 ### Game materials on a prop's parts
 

@@ -32,6 +32,7 @@ How to keep it (the same way as [REDnode's](https://edgemodders.github.io/REDnod
 
 **Fixed**
 
+- **New Material works on a prop's part.** A new material on a part of a prop EDGEfab made keeps the model's own bumps under the material's, also when the part wears another material or a game surface already. Before, it stopped with a message that the part's normal map is not in the loaded archives (#37).
 - **A change made while a setup is being saved is kept.** Before, a color picked in the moment a save took was shown but never written, and the tab said it was saved. Now it stays, the tab stays unsaved, and closing it asks (#35).
 - After a save, a setup's page stays where you had scrolled it, instead of jumping to its top.
 - On a setup's page, a layer's list of colors keeps its place after you pick a color or save, and opens at the layer's color. Before, it jumped to its top each time.

@@ -10,8 +10,9 @@ import * as os from "node:os";
 import * as path from "node:path";
 import type { BridgeClient } from "./bridgeClient";
 import { applyMaterial, writeTexture, writeTexturedMaterial } from "./apply";
-import { namedMaterials } from "./find";
+import { materialFile, namedMaterials, type MaterialUse } from "./find";
 import { blendNormals, makeSeamless, normalMap, readPng, repeat, resize, roughnessMap, squareCrop, tiling, writePng, type Image } from "./maps";
+import { propRecord } from "./parts";
 import { onDisk } from "./project";
 
 export type Shine = "matte" | "satin" | "glossy";
@@ -94,29 +95,36 @@ export async function imageAsPng(bridge: BridgeClient, bytes: Buffer, ext = ".jp
 const stem = (p: string) => path.win32.basename(p).replace(/\.[^.]+$/, "");
 const ownMap = (p: string) => /^edgemat\\materials\\/i.test(p);
 
+const normalOf = (use: MaterialUse | undefined) => (use?.multilayered ? use.globalNormal : use?.normal);
+
 /**
  * The garment's own normal map (its folds), a game path, or undefined when the material has none. A map
  * EDGEmat made (a material applied before: plain bumps, or folds with bumps over them) is not the folds:
- * then the folds are read from the game's own copy of the mesh, when it has one.
+ * then the folds are read from the game's own copy of the mesh, when it has one. A part of a prop EDGEfab
+ * made always keeps the model's own map, whatever it wears now: its record names the model's material (#37).
  */
-async function garmentFolds(bridge: BridgeClient, t: MaterialTarget, own: string | undefined): Promise<string | undefined> {
+async function garmentFolds(bridge: BridgeClient, archive: string, t: MaterialTarget, own: string | undefined): Promise<string | undefined> {
+  const model = propRecord(archive, t.mesh)?.materials.find((m) => m.name.toLowerCase() === t.material.toLowerCase())?.mi;
+  if (model && fs.existsSync(onDisk(archive, model))) return normalOf(await materialFile(bridge, model, archive));
   if (!own) return undefined;
   if (!ownMap(own)) return own;
   try {
     const game = (await namedMaterials(bridge, t.mesh, [t.material]))[0];
-    const folds = game && (game.multilayered ? game.globalNormal : game.normal);
+    const folds = normalOf(game);
     return folds && !ownMap(folds) ? folds : undefined;
   } catch {
     return undefined;
   }
 }
 
-/** A texture from the game, read as an image. */
-async function gameTexture(bridge: BridgeClient, gamePath: string): Promise<Image> {
+/** A texture read as an image: the project's own file when it has one (a prop's), else the game's. */
+async function readTexture(bridge: BridgeClient, archive: string, gamePath: string): Promise<Image> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "edgemat-texture-"));
   try {
     const png = path.join(dir, "texture.png");
-    await bridge.toPng(gamePath, png);
+    const own = onDisk(archive, gamePath);
+    if (fs.existsSync(own)) await bridge.fileToPng(own, png);
+    else await bridge.toPng(gamePath, png);
     return readPng(fs.readFileSync(png));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -133,6 +141,17 @@ export async function makeMaterial(bridge: BridgeClient, archive: string, m: New
   const n = Math.min(32, Math.max(1, Math.round(m.repeat ?? 4)));
   const shine = ShineValues[m.shine ?? "satin"];
   const result: MaterialResult = { folder, mi: `${folder}\\${slug}.mi`, applied: [], written: [], raw: [], blended: [] };
+
+  // What each target wears now, its folds read, before anything is written: one that cannot be read stops here.
+  const planned: { t: MaterialTarget; folds?: string }[] = [];
+  const foldsMaps = new Map<string, Image>();
+  for (const t of targets) {
+    const use = (await namedMaterials(bridge, t.mesh, [t.material], archive))[0];
+    if (!use) throw new Error(`${t.mesh} has no material named ${t.material}.`);
+    const folds = await garmentFolds(bridge, archive, t, normalOf(use));
+    if (folds && (m.bumps ?? 1) > 0 && !foldsMaps.has(folds)) foldsMaps.set(folds, resize(await readTexture(bridge, archive, folds), 2048, 2048, false));
+    planned.push({ t, folds });
+  }
 
   // The image, square and seamless, at 1024 px for the maps. Only the directions it does not tile in
   // already are blended: blending fades shifted copies of a sharp pattern (dots) into each other.
@@ -156,10 +175,7 @@ export async function makeMaterial(bridge: BridgeClient, archive: string, m: New
   // own normal map is kept for its folds, with the material's bumps, repeated the same way, laid over it
   // (Bumps Flat keeps the folds alone).
   let baked = false;
-  for (const t of targets) {
-    const use = (await namedMaterials(bridge, t.mesh, [t.material], archive))[0];
-    if (!use) throw new Error(`${t.mesh} has no material named ${t.material}.`);
-    const folds = await garmentFolds(bridge, t, use.multilayered ? use.globalNormal : use.normal);
+  for (const { t, folds } of planned) {
     let mi = result.mi;
     let how: "repeat in the texture" | "LayerTile" = "LayerTile";
     if (folds) {
@@ -174,8 +190,7 @@ export async function makeMaterial(bridge: BridgeClient, archive: string, m: New
       if ((m.bumps ?? 1) > 0) {
         normal = `${folder}\\${slug}_x${n}_${stem(folds)}.xbm`;
         if (!result.written.includes(normal)) {
-          const foldsMap = resize(await gameTexture(bridge, folds), 2048, 2048, false);
-          result.written.push(...(await writeTexture(bridge, archive, normal, writePng(blendNormals(foldsMap, repeat(bumps, n, 2048))), "normal")));
+          result.written.push(...(await writeTexture(bridge, archive, normal, writePng(blendNormals(foldsMaps.get(folds)!, repeat(bumps, n, 2048))), "normal")));
         }
       }
       if (!result.written.includes(mi)) result.written.push(...(await writeTexturedMaterial(bridge, archive, mi, { baseColor: color, normal, roughness: roughX, layerTile: 1, ...common })));
