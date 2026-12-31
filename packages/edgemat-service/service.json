@@ -1,0 +1,314 @@
+{
+  "format": 1,
+  "functions": {
+    "match": {
+      "name": "match",
+      "description": "Matches a picture of a texture to the game's surfaces. The picture is split into its main colors, and each color gets the surfaces that look most like it, the best first. It writes nothing into a project. The first call after a game update reads every surface's textures: a minute or two.",
+      "params": [
+        {
+          "name": "request",
+          "type": "{ file: string, words?: string, regionWords?: { region: number, words: string }[], normal?: string, used?: string, given?: { mask: string, words?: string, kind?: 'paint' | 'wear' }[], regions?: integer, candidates?: integer, roughness?: number, metal?: number, tile?: number, pictures?: boolean }",
+          "description": "file: the picture's full path (PNG, JPG, TGA or DDS). words: what it is made of, such as \"metal painted\". regionWords: words for one color, such as rust. normal: the texture's own normal map. used: a PNG, white where the picture is used. given: regions you found yourself, each a PNG mask, the base first. regions: the most colors, 1 to 6. candidates: surfaces per color, 1 to 12. roughness, metal: the model's own, 0 to 1. tile: how often a surface repeats across the picture. pictures: also write pictures to compare.",
+          "optional": false,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "words": {
+                "type": "string"
+              },
+              "regionWords": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "region": {
+                      "type": "number"
+                    },
+                    "words": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "region",
+                    "words"
+                  ]
+                }
+              },
+              "normal": {
+                "type": "string"
+              },
+              "used": {
+                "type": "string"
+              },
+              "given": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "mask": {
+                      "type": "string"
+                    },
+                    "words": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "paint",
+                        "wear"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "mask"
+                  ]
+                }
+              },
+              "regions": {
+                "type": "integer"
+              },
+              "candidates": {
+                "type": "integer"
+              },
+              "roughness": {
+                "type": "number"
+              },
+              "metal": {
+                "type": "number"
+              },
+              "tile": {
+                "type": "number"
+              },
+              "pictures": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "file"
+            ]
+          }
+        }
+      ],
+      "checked": true,
+      "returns": {
+        "type": "{ regions: object[], regionMap?: string, notes: string[] }",
+        "description": "Each color with its share (0 to 1) and its surfaces: a game path, a color preset, roughness, metal, a score (lower is closer) and why. With pictures, the paths of a map of the colors and a strip per color.",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "regions": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            },
+            "regionMap": {
+              "type": "string"
+            },
+            "notes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "regions",
+            "notes"
+          ]
+        }
+      },
+      "tool": false,
+      "readonly": true,
+      "timeoutMs": 300000,
+      "deprecated": null
+    },
+    "build": {
+      "name": "build",
+      "description": "Builds a layered material from a picture and puts it on one part of a mesh in a mod project: matches the picture, makes a layer of each color with the picture's shapes as masks, and writes the setup, its masks and the material into the project. Nothing in the game changes until the project is packed and installed.",
+      "params": [
+        {
+          "name": "request",
+          "type": "{ project: string, mesh: string, part: string, file: string, onPart?: boolean, appearance?: string, from?: string, words?: string, regionWords?: { region: number, words: string }[], choices?: object[], normal?: string, used?: string, given?: { mask: string, words?: string, kind?: 'paint' | 'wear' }[], regions?: integer, roughness?: number, metal?: number, newColors?: boolean, tile?: number, tries?: integer, layout?: 'mesh' | 'tile' }",
+          "description": "project: a WolvenKit project's folder. mesh: the mesh's game path. part: the material entry it wears now. file: the picture, laid out for the part (layout mesh, the default) or one that repeats (layout tile). onPart: change the part in every look that wears it; else name appearance, a new look, copied from from. choices: { region, surface, color } to take another surface than the best, as match numbers and names them. newColors: false keeps to the game's own colors. tries: surfaces tried for a color that comes out far off, 1 to 4 (3 when left out). The rest as for match.",
+          "optional": false,
+          "schema": {
+            "type": "object",
+            "properties": {
+              "project": {
+                "type": "string"
+              },
+              "mesh": {
+                "type": "string"
+              },
+              "part": {
+                "type": "string"
+              },
+              "file": {
+                "type": "string"
+              },
+              "onPart": {
+                "type": "boolean"
+              },
+              "appearance": {
+                "type": "string"
+              },
+              "from": {
+                "type": "string"
+              },
+              "words": {
+                "type": "string"
+              },
+              "regionWords": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "region": {
+                      "type": "number"
+                    },
+                    "words": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "region",
+                    "words"
+                  ]
+                }
+              },
+              "choices": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "normal": {
+                "type": "string"
+              },
+              "used": {
+                "type": "string"
+              },
+              "given": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "mask": {
+                      "type": "string"
+                    },
+                    "words": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "paint",
+                        "wear"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "mask"
+                  ]
+                }
+              },
+              "regions": {
+                "type": "integer"
+              },
+              "roughness": {
+                "type": "number"
+              },
+              "metal": {
+                "type": "number"
+              },
+              "newColors": {
+                "type": "boolean"
+              },
+              "tile": {
+                "type": "number"
+              },
+              "tries": {
+                "type": "integer"
+              },
+              "layout": {
+                "enum": [
+                  "mesh",
+                  "tile"
+                ]
+              }
+            },
+            "required": [
+              "project",
+              "mesh",
+              "part",
+              "file"
+            ]
+          }
+        }
+      ],
+      "checked": true,
+      "returns": {
+        "type": "{ setup?: string, mask?: string, material: string, entry: string, appearance?: string, written: string[], layers: object[], difference?: object, compare?: string, notes: string[] }",
+        "description": "The files written, as game paths; each layer's surface and color; how far the result is from the picture (under 0.02 looks the same, over 0.1 clearly differs); compare, a picture of both side by side.",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "setup": {
+              "type": "string"
+            },
+            "mask": {
+              "type": "string"
+            },
+            "material": {
+              "type": "string"
+            },
+            "entry": {
+              "type": "string"
+            },
+            "appearance": {
+              "type": "string"
+            },
+            "written": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "layers": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            },
+            "difference": {
+              "type": "object"
+            },
+            "compare": {
+              "type": "string"
+            },
+            "notes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "material",
+            "entry",
+            "written",
+            "layers",
+            "notes"
+          ]
+        }
+      },
+      "tool": false,
+      "readonly": false,
+      "timeoutMs": 600000,
+      "deprecated": null
+    }
+  },
+  "events": {}
+}

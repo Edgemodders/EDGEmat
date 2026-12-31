@@ -1,0 +1,14 @@
+{
+  "id": "edgemat-match",
+  "name": "EDGEmat Match",
+  "version": "0.1.0",
+  "author": "Edgemodders",
+  "description": "A service for other packages, with no window: give it a picture of a texture, and it answers with the game's materials that look most like it, or builds a layered material from them on a mesh in a mod project.",
+  "service": "dist/service.mjs",
+  "open": false,
+  "permissions": ["bridge"],
+  "requires": {
+    "rednode": ">=0.68.0",
+    "redbridge": ">=0.10"
+  }
+}

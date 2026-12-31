@@ -1,0 +1,13 @@
+{
+  "name": "edgemat-service",
+  "version": "0.1.0",
+  "private": true,
+  "description": "EDGEmat's Match a picture as a REDnode service, for other REDnode packages (design, \"Match a picture\", T4).",
+  "license": "MIT",
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "describe": "node ../../../REDnode/packages/rednode/bin/rednode.mjs describe src/service.ts",
+    "check": "node esbuild.mjs && node scripts/service-check.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}

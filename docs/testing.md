@@ -83,6 +83,7 @@ The view called **Find** in the older steps and results below is **Game Items** 
 | [Match a Picture by the owner](#match-a-picture-by-the-owner) | By hand, F5 or Ctrl+F5 | Match a picture, before 0.6.0 (EM19) | 2026-12-23 | **Passed** (the owner, all 7) |
 | [Match a Picture reads a sign](#match-a-picture-reads-a-sign) | By hand, F5 or Ctrl+F5 | Thin lettering, before 0.6.0 | 2026-12-30 | **Passed**, MS1 to MS4 (passed by EDGEweb's run) |
 | [A new surface in the game](#a-new-surface-in-the-game) | `scripts/game-surface-check.mjs --project`, then in the game's Shadow Box | Match a picture, T3's first step | 2026-12-30 | **Partly run**: as expected outside the game; not in the game yet |
+| [Match service](#match-service) | From `npm run check` in `packages\edgemat-service`, then in the game | Match a picture, T4 (not a gate for 0.6.0) | 2026-12-31 | **Partly run**: passed outside the game; not in the game yet |
 | [View in Shadow Box](#view-in-shadow-box) | By hand, F5 or Ctrl+F5, with the game running | The owner's ask, before 0.6.0 (EM20) | 2026-12-23 | **Passed** (the owner, all 5) |
 | [Width check](#width-check) | From `npm run width-check`, needs Chrome or Edge | The owner's finding in EM20, before 0.6.0 | 2026-12-23 | **Passed** (Claude, both pages at all 6 widths) |
 | [Cube check](#cube-check) | From `npm run cube-check` | View in Shadow Box, before 0.6.0 | 2026-12-23 | **Passed** (Claude, all 7) |
@@ -1630,6 +1631,17 @@ In the Shadow Box, A at x −1.05, B at 0, C at +1.05, one lamp straight overhea
 | Run | Result |
 |---|---|
 | 2026-12-30, outside the game | **As expected**: the textures in the game's own groups for surfaces, every preset read back, the bake of B 1.4 of 255 from the picture, packed |
+| | Not run in the game yet |
+
+### Match service
+
+Added 2026-12-31 (design, "Match a picture", T4): Match a picture as a REDnode service for other packages. `npm run build` in `extensions\edgemat`, then `npm run check` in `packages\edgemat-service`: the built service with a stand-in for REDnode's `rednode` package, a small green picture with a rust-brown patch, and a copy of the game's dumpster in a temporary project. After a change to the service's comments, `npm run describe` writes `service.json` again (it needs REDnode's checkout beside this one).
+
+In the game, later: the folder `packages\edgemat-service` added to REDnode's development folders, its `bridge` permission allowed in the Mod Manager, and one call from another package. Not set up yet.
+
+| Run | Result |
+|---|---|
+| 2026-12-31, Claude, outside the game | **Passed.** `match`: two colors, three surfaces each, in 3.4 s. `build`: two layers on the dumpster's body in 1.8 s, 0.012 from the picture, all five files there and worn by the part. A missing picture, a path that is not whole, a folder that is no project and a missing part are each answered with why. A caller that gives up stops the work, and the next call runs |
 | | Not run in the game yet |
 
 ### View in Shadow Box
