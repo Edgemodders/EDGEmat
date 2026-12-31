@@ -1,7 +1,8 @@
 // The new material check on a prop's parts (EDGEmat #37): a material made from a picture, put on a part of a
 // prop EDGEfab made, whose own normal map is a file in the project and not in the game. 1. On the model's own
 // texture. 2. A second material over the first. 3. Over a game surface. Each keeps the model's bumps. 4. A part
-// whose normal map cannot be read stops before anything is written. Run `npm run build` first. Steps:
+// whose normal map cannot be read stops before anything is written. 5. A name the project has for another
+// picture's material gives the next free name. Run `npm run build` first. Steps:
 // docs/testing.md, "New material on a prop's part".
 //
 //   node scripts/new-part-check.mjs <project folder> [--mesh <game path>]
@@ -116,6 +117,16 @@ try {
   const why = await core.makeMaterial(bridge, archive, { name: "check gone", image: plain }, [{ mesh, material: parts[1].name }]).then(() => "", (e) => String(e.message ?? e));
   console.log(`4. without its map: ${why || "no error"}`);
   check(!!why && !fs.existsSync(core.onDisk(archive, "edgemat\\materials\\check_gone")), "it stops before anything is written");
+
+  // 5. The same name with another picture.
+  const named = (name, image) => `${core.materialNamed(archive, name, image)}, ${core.freeMaterialName(archive, name, image)}`;
+  const names = [named("check plain", plain), named("check plain", stripes), named("not there", plain)];
+  console.log(`5. the same picture: ${names[0]}; another picture: ${names[1]}; a new name: ${names[2]}`);
+  check(names.join("|") === "same, check plain|other, check_plain_2|none, not there", "another picture's material is not replaced unasked");
+  const long = "a very long name for a material that goes on and on";
+  await core.makeMaterial(bridge, archive, { name: long, image: plain }, []);
+  const next = core.freeMaterialName(archive, long, stripes);
+  check(next.endsWith("_2") && next.length <= 40 && core.materialSlug(next) === next, `a long name keeps its number: ${next}`);
 } catch (e) {
   console.error(`FAIL: ${e.stack ?? e}`);
   failed = true;

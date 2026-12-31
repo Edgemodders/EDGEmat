@@ -282,9 +282,11 @@ add.onclick = () => {
     if (r.cancelled) return say("");
     done.replaceChildren(el("div", { class: "done" },
       el("p", {}, `Saved into ${r.project}: ${r.written} files in `, el("code", {}, r.folder), "."),
-      ...r.applied.map((a) => el("p", { class: "help" }, `${a.mesh.split("\\").pop()} › ${a.material}: ${a.how === "LayerTile" ? "repeats through the material" : "repeat in the texture, garment folds kept"}`)),
+      ...r.applied.map((a) => el("p", { class: "help" }, `${a.mesh.split("\\").pop()} › ${a.material}: ${a.how === "LayerTile" ? "repeats through the material" : "repeat in the texture, its own bumps kept"}`)),
       el("p", { class: "help" }, "Next: REDcode's Pack and Play (or Pack and Install with the game closed), then look at it in the game."),
     ));
+    // The next picture brings its own name.
+    nameBox.dataset.auto = "1";
     say("Added.");
   });
 };

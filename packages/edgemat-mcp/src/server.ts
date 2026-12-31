@@ -20,7 +20,7 @@ import { z } from "zod";
 import {
   addSurfaceColor, CloseColor, composeMaterial, findTemplate, addToInventory, applyLayerEdit, BridgeClient, buildLibrary, defaultCacheDir, Desk, deskLabel, describeSurface, findSurface, gamePathInProject, isGameFile, itemMaterials, itemsWearing, loadItems, meshesToPoint, meshesUsing, meshMaterials, newPathFor, openSetup, patchFromWords, projectAt,
   saveToProject, searchItems, isCurrent, isGameFolder, loadLibrary, loadMicroblends, nearestColors, parseColor, plainColorName, resolveBridge, resolveGame, searchMicroblends, searchTemplates, suffixFor, vscodeUserSettings, withSetup,
-  applyMaterial, materialsFromModel, applyPatterns, applyRecipe, describeLook, RestyleBrief, generateTexture, envKey, imageAsPng, keysBridgeExe, KeysBridge, McpKeyCaller, type KeyService, makeMaterial, materialSlug, texturePrompt, Services,
+  applyMaterial, materialsFromModel, applyPatterns, applyRecipe, describeLook, RestyleBrief, generateTexture, envKey, imageAsPng, keysBridgeExe, KeysBridge, McpKeyCaller, type KeyService, freeMaterialName, makeMaterial, materialSlug, texturePrompt, Services,
   bridgeOver, loadReshape, readPng, reshapeBack, reshapeChange, reshapeFit, reshapeModel, reshapeViews, resize, Tripo, writePng,
   addLook, changedLooks, hidePart, ownMaterial, readLooks, removeLook, renameLook, setLookMaterial, type LookResult,
   backToGame, backToModel, deskPartFolder, dropPartFiles, gameMaterials, layerPart, partsOf, searchGameMaterials, useGameMaterial, useSurface, meshDecal, matchPicture, loadSurfaceMeans, buildFromPicture, packCube, packMesh, readSetup, surfaceSetup, type Preview, projectArchive, inOwnArchive,
@@ -651,6 +651,7 @@ const MaterialOptions = {
   bumps: z.number().min(0).max(2).default(1).describe("0 flat, 0.5 light, 1 moderate, 2 strong; made from the image's light and dark"),
   shine: z.enum(["matte", "satin", "glossy"]).default("satin"),
   metal: z.boolean().default(false),
+  replace: z.boolean().default(false).describe("When the project has a material of this name made from another picture: true replaces it, on every part that wears it; otherwise this one gets the next free name (leather_2)"),
   targets: z.array(TargetSchema).optional().describe("Mesh materials to put it on. For a garment, list the same material on each body's mesh (mat_find's looks). On a garment the repeat is baked into the texture and the garment keeps its own folds"),
 };
 
@@ -733,7 +734,7 @@ server.registerTool(
       ...MaterialOptions,
     },
   },
-  async ({ words, detail, service, model, quality, prompt, imageOnly, project, name, repeat, bumps, shine, metal, targets }) => {
+  async ({ words, detail, service, model, quality, prompt, imageOnly, project, name, repeat, bumps, shine, metal, replace, targets }) => {
     try {
       const { service: s, key } = await imageKey(service);
       const p = imageOnly ? undefined : projectFor(project);
@@ -753,7 +754,8 @@ server.registerTool(
         fs.writeFileSync(file.replace(/\.png$/, ".json"), JSON.stringify({ made: new Date().toISOString(), ...made }, null, 2));
         return text({ image: file, ...made, next: "Look at the image; then mat_from_image with this file, a project and targets." });
       }
-      const r = await makeMaterial(b, p.archive, { name: name ?? words, image: png, repeat, bumps, shine, metal, made }, targets ?? []);
+      const asked = name ?? words;
+      const r = await makeMaterial(b, p.archive, { name: replace ? asked : freeMaterialName(p.archive, asked, png), image: png, repeat, bumps, shine, metal, made }, targets ?? []);
       return text({ ...made, ...materialOutResult(r, p.dir) });
     } catch (e) {
       return failure(e);
@@ -770,7 +772,7 @@ server.registerTool(
       "as textures and a textured .mi (metal_base), and put on the target mesh materials. Also the second step after mat_generate with imageOnly.",
     inputSchema: { file: z.string(), project: z.string(), ...MaterialOptions },
   },
-  async ({ file, project, name, repeat, bumps, shine, metal, targets }) => {
+  async ({ file, project, name, repeat, bumps, shine, metal, replace, targets }) => {
     try {
       if (!fs.existsSync(file)) return failure(new Error(`No file at ${file}.`));
       const p = projectFor(project);
@@ -779,7 +781,8 @@ server.registerTool(
       // An image from mat_generate keeps its record.
       const record = file.replace(/\.[^.]+$/, ".json");
       const made = fs.existsSync(record) ? { ...JSON.parse(fs.readFileSync(record, "utf8")), file } : { file };
-      const r = await makeMaterial(b, p.archive, { name: name ?? path.basename(file, path.extname(file)).replace(/-\d{4}-\d\d-\d\dT.*$/, "").replace(/[_-]+/g, " "), image: png, repeat, bumps, shine, metal, made }, targets ?? []);
+      const asked = name ?? path.basename(file, path.extname(file)).replace(/-\d{4}-\d\d-\d\dT.*$/, "").replace(/[_-]+/g, " ");
+      const r = await makeMaterial(b, p.archive, { name: replace ? asked : freeMaterialName(p.archive, asked, png), image: png, repeat, bumps, shine, metal, made }, targets ?? []);
       return text(materialOutResult(r, p.dir));
     } catch (e) {
       return failure(e);

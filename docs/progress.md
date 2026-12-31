@@ -2,7 +2,7 @@
 
 What has been done on EDGEmat, what was decided and why, and what is open. Newest first within each section. Read this to catch up without asking. The [design](design.html) and the [behavior spec](design/behavior.html) hold the full detail.
 
-Last updated 2026-12-30.
+Last updated 2026-12-31.
 
 ## At a glance
 
@@ -76,6 +76,7 @@ Last updated 2026-12-30.
 
 | What | Detail |
 |---|---|
+| **2026-12-31: #37 passed in the editor; names no longer collide** | EDGEweb's script ran the three steps: all passed. It also found that a second picture kept the first one's name, and adding it would have overwritten the first material on every part that wears it. EDGEmat asks now; two steps for that go to the script |
 | **2026-12-30: a made surface goes along whole** | T3: Add to Project and Save to Project took the surface's file but not its textures, so the game would have had nothing to draw. Now the textures, the pictures and the record go too. Checked outside the game (`npm run desk-parts-check`). What comes after waits on the check in your game |
 | **2026-12-30: New Material works on a prop's part (#37)** | EDGEfactory found it: a part of a prop EDGEfab made has its own normal map in the project, and EDGEmat looked for it in the game's files only, so New Material stopped half way. Fixed, and a part keeps the model's bumps whatever it wore before. `npm run new-part-check` passed; three steps in the editor go to EDGEweb's script |
 | **2026-12-30: Wardrobe Designer's log was cut off** | EDGEweb's script looked at the window in the game: only four lines of the log showed. Fixed: no empty picture boxes, so the log fills the window again (seen in the game the same evening). A script may not press in this window (REDnode's rule for apps that use keys), so the steps left are yours, now nine in one sitting |

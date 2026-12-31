@@ -76,6 +76,30 @@ export function materialSlug(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40).replace(/_+$/, "") || "material";
 }
 
+const folderOf = (slug: string) => `edgemat\\materials\\${slug}`;
+const sourceOf = (archive: string, slug: string) => path.join(onDisk(path.resolve(archive, "..", "raw"), folderOf(slug)), `${slug}_source.png`);
+
+/**
+ * What a project has under a new material's name: nothing, one made from this very picture (making it again
+ * changes its settings), or another, which making this one would replace, on every part that wears it.
+ */
+export function materialNamed(archive: string, name: string, image: Buffer): "none" | "same" | "other" {
+  const slug = materialSlug(name);
+  if (!fs.existsSync(onDisk(archive, `${folderOf(slug)}\\${slug}.mi`))) return "none";
+  const source = sourceOf(archive, slug);
+  return fs.existsSync(source) && fs.readFileSync(source).equals(image) ? "same" : "other";
+}
+
+/** The name, or the first of `name_2`, `name_3` and so on that the project has no other material under. */
+export function freeMaterialName(archive: string, name: string, image: Buffer): string {
+  if (materialNamed(archive, name, image) !== "other") return name;
+  const slug = materialSlug(name);
+  for (let i = 2; ; i++) {
+    const next = `${slug.slice(0, 39 - String(i).length)}_${i}`;
+    if (materialNamed(archive, next, image) !== "other") return materialSlug(next);
+  }
+}
+
 const isPng = (b: Buffer) => b.length > 8 && b.readUInt32BE(0) === 0x89504e47;
 
 /** Any image REDbridge reads (PNG, JPG, TGA, DDS, BMP, TIFF) as PNG bytes. */
@@ -137,7 +161,7 @@ async function readTexture(bridge: BridgeClient, archive: string, gamePath: stri
  */
 export async function makeMaterial(bridge: BridgeClient, archive: string, m: NewMaterial, targets: MaterialTarget[] = []): Promise<MaterialResult> {
   const slug = materialSlug(m.name);
-  const folder = `edgemat\\materials\\${slug}`;
+  const folder = folderOf(slug);
   const n = Math.min(32, Math.max(1, Math.round(m.repeat ?? 4)));
   const shine = ShineValues[m.shine ?? "satin"];
   const result: MaterialResult = { folder, mi: `${folder}\\${slug}.mi`, applied: [], written: [], raw: [], blended: [] };
@@ -203,7 +227,7 @@ export async function makeMaterial(bridge: BridgeClient, archive: string, m: New
   // The image and the record, in source\raw: not packed, kept with the project.
   const rawDir = onDisk(path.resolve(archive, "..", "raw"), folder);
   fs.mkdirSync(rawDir, { recursive: true });
-  const source = path.join(rawDir, `${slug}_source.png`), record = path.join(rawDir, `${slug}.edgemat.json`);
+  const source = sourceOf(archive, slug), record = path.join(rawDir, `${slug}.edgemat.json`);
   fs.writeFileSync(source, m.image);
   const made = { made: new Date().toISOString(), tool: "EDGEmat", name: m.name, ...m.made, repeat: n, bumps: m.bumps ?? 1, shine: m.shine ?? "satin", metal: !!m.metal, blended: result.blended, material: result.mi, applied: result.applied, files: result.written };
   fs.writeFileSync(record, JSON.stringify(made, null, 2));

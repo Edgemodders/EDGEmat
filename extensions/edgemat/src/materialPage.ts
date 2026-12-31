@@ -11,7 +11,7 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 import { revealInFileExplorer } from "./reveal";
 import {
-  generateImage, imageAsPng, listModels, makeMaterial, makeSeamless, materialSlug, onDisk, readPng, resize, squareCrop, tiling, writePng, Services,
+  freeMaterialName, generateImage, imageAsPng, listModels, makeMaterial, makeSeamless, materialNamed, materialSlug, onDisk, readPng, resize, squareCrop, tiling, writePng, Services,
   type BridgeClient, type DetailSize, type MadeBy, type MaterialTarget, type Project, type Quality, type ServiceId, type Shine,
 } from "./core";
 import type { Keys } from "./keys";
@@ -212,10 +212,18 @@ export class MaterialPage {
     if (!bridge) throw new Error("EDGEmat needs the game folder and REDbridge to write the material.");
     const project = await this.host.project();
     if (!project) return { cancelled: true };
+    // A material of this name made from another picture: the parts that wear it would change too, so it is asked.
+    let name = req.name;
+    if (materialNamed(project.archive, name, t.png) === "other") {
+      const free = freeMaterialName(project.archive, name, t.png);
+      const pick = await vscode.window.showWarningMessage(`${project.name} has a material named ${materialSlug(name)} already, made from another picture.`, { modal: true, detail: `Keep Both adds this one as ${free}. Replace changes every part that wears the first one.` }, "Keep Both", "Replace");
+      if (!pick) return { cancelled: true };
+      if (pick === "Keep Both") name = free;
+    }
     const targets = this.target?.targets ?? [];
     const started = Date.now();
-    const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `EDGEmat: writing ${materialSlug(req.name)} into ${project.name}...` }, () =>
-      makeMaterial(bridge, project.archive, { name: req.name, image: t.png, repeat: req.repeat, bumps: req.bumps, shine: req.shine, metal: req.metal, made: t.made }, targets),
+    const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `EDGEmat: writing ${materialSlug(name)} into ${project.name}...` }, () =>
+      makeMaterial(bridge, project.archive, { name, image: t.png, repeat: req.repeat, bumps: req.bumps, shine: req.shine, metal: req.metal, made: t.made }, targets),
     );
     this.host.log(`New Material: ${result.written.length} files into ${project.name} in ${((Date.now() - started) / 1000).toFixed(1)} s`);
     for (const f of result.written) this.host.log(`  ${f}`);
@@ -224,11 +232,11 @@ export class MaterialPage {
     if (result.applied.length) this.host.materialsChanged(project.archive, [...new Set(result.applied.map((a) => a.mesh))]);
     const pack = this.host.packAndPlay(project);
     const actions = [...(pack ? ["Pack and Play"] : []), "Reveal in File Explorer"];
-    void vscode.window.showInformationMessage(`EDGEmat: Saved ${materialSlug(req.name)} into ${project.name}${where}.`, ...actions).then(async (pick) => {
+    void vscode.window.showInformationMessage(`EDGEmat: Saved ${materialSlug(name)} into ${project.name}${where}.`, ...actions).then(async (pick) => {
       if (pick === "Pack and Play") await pack?.();
       else if (pick === "Reveal in File Explorer") await revealInFileExplorer(onDisk(project.archive, result.mi));
     });
-    return { folder: result.folder, mi: result.mi, applied: result.applied, written: result.written.length, project: project.name };
+    return { folder: result.folder, mi: result.mi, applied: result.applied, written: result.written.filter((f) => f.startsWith(`${result.folder}\\`)).length, project: project.name };
   }
 
   private html(panel: vscode.WebviewPanel, data: MaterialPageData): string {
