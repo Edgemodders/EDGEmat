@@ -1742,7 +1742,7 @@ In the game a small test package makes the calls, `packages\edgemat-service-chec
 
 ### A new surface and the Match service, one sitting
 
-Added 2026-12-31 (EM23): the game half of the two tests above. Neither holds 0.6.0. **Steps 5 and 6 are done** (EDGEweb's run, 2027-01-01). Left: the Match service, steps 1 to 4 and 7, about 5 minutes. A script runs step 4; the rest are the owner's.
+Added 2026-12-31 (EM23): the game half of the two tests above. Neither holds 0.6.0. **Steps 5, 6 and 8 are done** (EDGEweb's run, 2027-01-01). Left: the Match service, steps 1 to 4 and 7, about 5 minutes. A script runs step 4; the rest are the owner's.
 
 The owner's yes to both of these came on 2026-12-31 (EDGEweb's morning page: during a test session). Before: the game running with REDnode and a save loaded. EDGEweb says when to start.
 
@@ -1766,7 +1766,8 @@ The owner's yes to both of these came on 2026-12-31 (EDGEweb's morning page: dur
 |---|---|
 | 2026-12-31, step 4 outside the game | As expected with a stand-in for REDnode, on a copy of the project: two colors, two layers, the wrong path refused |
 | 2027-01-01, steps 5 and 6, EDGEweb | **Passed**: see [A new surface in the game](#a-new-surface-in-the-game). The box closed again |
-| | Steps 1 to 4 and 7 not run yet; step 8 waits for the game to be closed |
+| 2027-01-01, step 8, EDGEweb, the game closed | **Done**: that one file deleted |
+| | Steps 1 to 4 and 7 not run yet |
 
 ### View in Shadow Box
 
