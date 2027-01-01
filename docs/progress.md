@@ -10,7 +10,7 @@ Last updated 2027-01-01.
 |---|---|
 | Released | **0.5.0, 2026-12-20**: the VS Code Marketplace, Open VSX, GitHub, Nexus and npm (the MCP server and the core package) |
 | On main, for 0.6.0 | The Looks editor, Match a Picture, View in Shadow Box, actions on a part in REDcode's 3D view, Search and Filter in every view, Connect an Assistant for more apps |
-| 0.6.0 waits on | Your test EM21 (Connect an Assistant), three script steps for #38, REDcode's release with its #57, and your go |
+| 0.6.0 waits on | Your test EM21 (Connect an Assistant), three script steps each for #38 and #39, REDcode's release with its #57, and your go |
 | Phases | M0 to M3 done. **M4 Make**, **M5 Preview** and **M6 Beyond mlsetup** in progress. M7 Ship planned, with the stores, npm and Nexus done early |
 | Wardrobe Designer | W0 to W2 done, **W3 Reshape** in progress. Its first release (0.1.0) waits on EM8, EM2, then its install test |
 | Next up | Making a new surface when no game surface fits (T3): its core and its check project are built; the check in the game is next. Match a Picture reads thin lettering since 2026-12-30 |
@@ -77,6 +77,7 @@ Last updated 2027-01-01.
 
 | What | Detail |
 |---|---|
+| **2027-01-01: other tools find EDGEmat (#39)** | A game file shown in EDGEdb or REDcode's Game Assets can open in the tool made for it. EDGEmat now says it opens setups, surfaces and meshes. Three steps in an editor go to the script |
 | **2027-01-01: an unused REDbridge ends (#38)** | Each one holds about 1 GB, and 54 of them held 59 GB on your PC. EDGEmat's own now end after a while without use, start again by themselves, and answer REDcode's **Stop REDbridge**. Checked with the real REDbridge; three steps in an editor go to the script |
 | **2026-12-31: Replace changes every part it says it does** | EDGEweb's script passed the two steps on names. It found that when two parts wear one material, **Replace** gave the second part the new color but the old bumps. Mended the same night, and its step passed by EDGEweb's script too |
 | **2026-12-31: Match a picture as a REDnode service (T4)** | The service method you asked for on 2026-12-22: another REDnode app hands over a picture and gets the closest game materials, or a layered material built from it on a mesh. Built, and passed outside the game. It is not loaded in your game: that waits for you. REDagent gets the same through EDGEmat's own tools once REDnode carries 0.6.0 |

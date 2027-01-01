@@ -52,6 +52,7 @@ How to keep it (the same way as [REDnode's](https://edgemodders.github.io/REDnod
 
 **Other**
 
+- **Open In... finds EDGEmat.** REDcode's Game Assets (from its next release) and EDGEdb list EDGEmat for a layered setup, a surface or a mesh (#39).
 - **EDGEmat gives memory back.** A REDbridge of EDGEmat's own, about 1 GB, ends when it has not been used for a while (30 minutes in an editor window, 15 for an assistant) and starts again by itself when you need it. REDcode's **Stop REDbridge** ends it at once when it is not in use (#38).
 - For other tools: `renderMaterials` takes a `size` (1024 as before, 2048 or 4096), for sharp pictures of a part as large as a building's wall (#34).
 

@@ -57,6 +57,22 @@
     "onCommand:edgemat.openMesh",
     "workspaceContains:*.cpmodproj"
   ],
+  "edgemodders": {
+    "opens": [
+      {
+        "files": {
+          "ext": [
+            "mlsetup",
+            "mltemplate"
+          ],
+          "also": [
+            "mesh"
+          ]
+        },
+        "command": "edgemat.openMesh"
+      }
+    ]
+  },
   "contributes": {
     "viewsContainers": {
       "activitybar": [
