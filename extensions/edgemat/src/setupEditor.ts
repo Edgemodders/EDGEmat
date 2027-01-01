@@ -15,6 +15,7 @@ import {
   type BridgeClient, type LayerPatch, type Library, type MeshSearch, type OpenedSetup, type Project, type Setup, type SetupSource, type SetupWords, type WornBy,
 } from "./core";
 import type { SetupPageData, SurfaceChoices } from "./webview/setup";
+import { makeSurface, surfaceItems } from "./makeSurface";
 import ButtonCss from "../media/buttons.css";
 
 export const GameScheme = "edgemat-game";
@@ -735,12 +736,14 @@ export class SetupEditor implements vscode.CustomEditorProvider<SetupDocument> {
       void vscode.window.showInformationMessage("EDGEmat: Game Materials is not built yet.");
       return undefined;
     }
-    const current = doc.setup?.layers[index]?.material.toLowerCase();
+    // One made from a picture is written beside the setup, so a game file opened alone has nowhere for it.
+    const archive = this.surfacesArchive(doc), bridge = archive ? await this.host.bridge() : undefined;
     const pick = await vscode.window.showQuickPick(
-      lib.templates.map((t) => ({ label: t.title, description: [t.category, t.group].filter(Boolean).join(" · ") + (t.path.toLowerCase() === current ? " · in use" : ""), detail: t.path })),
+      surfaceItems(lib, bridge, archive, doc.setup?.layers[index]?.material),
       { title: `Layer ${index}: a new surface`, placeHolder: "Type to search: leather, denim, chrome. Its colors and finish reset to the new surface's defaults.", matchOnDescription: true, matchOnDetail: true },
     );
-    return pick?.detail;
+    if (pick?.make && bridge && archive) return (await makeSurface(bridge, archive, (line) => this.host.log(line)))?.surface;
+    return pick?.template?.path;
   }
 
   private async pickMicroblend(doc: SetupDocument, index: number): Promise<string | undefined> {

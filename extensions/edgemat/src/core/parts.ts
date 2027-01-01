@@ -5,15 +5,17 @@
 // back to the model's own texture (the .mi EDGEfab keeps for it). The swap lives only on the part's
 // material entry: EDGEfab reads that entry when it adds the prop again, and keeps it.
 
+import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { PNG } from "pngjs";
 import { applyMaterial, restoreMaterial } from "./apply";
 import type { BridgeClient } from "./bridgeClient";
 import { defaultCacheDir } from "./config";
 import { applyLayerEdit, DefaultMicroblend, patchFromWords, setupToJson, type LayerWords } from "./edit";
 import { namedMaterials } from "./find";
 import { findTemplate, gameKey, jsonValue, type Library, type Template } from "./library";
-import { colorOrNew } from "./newColor";
+import { colorOrNew, ownSurfaceFiles, readOwnTemplates } from "./newColor";
 import { asGamePath, localMaterial, onDisk, readJson, writeJson } from "./project";
 import { layerDefault, LayerFields, parseSetup, type Setup, type SetupLayer } from "./setup";
 import { primitives, readGlb } from "./glb";
@@ -280,6 +282,8 @@ export function addExternal(root: Json, name: string, mi: string): Json {
  */
 export async function useSurface(bridge: BridgeClient, lib: Library, archive: string, mesh: string, material: string, choice: SurfaceChoice, folder = partFolder(mesh), dir = defaultCacheDir()): Promise<PartResult> {
   const notes: string[] = [];
+  // A surface of the project's own (made from a picture, or with colors added), named by its path.
+  if (!findTemplate(lib, choice.surface)) await readOwnTemplates(bridge, archive, [choice.surface]);
   const words: LayerWords = { surface: choice.surface, color: choice.color, roughness: choice.roughness, metal: choice.metal, bumps: choice.bumps, microblend: choice.microblend };
   let setup = oneLayer();
   let copy: string | undefined;
@@ -310,7 +314,8 @@ export async function useSurface(bridge: BridgeClient, lib: Library, archive: st
   await writeJson(bridge, archive, mi, layeredMaterialJson(setupPath));
   // A composed material the part wore before (composeMaterial's onPart) left its mask here: nothing names it now.
   fs.rmSync(onDisk(archive, `${base}.mlmask`), { force: true });
-  const written = [setupPath, mi, ...(copy ? [copy] : [])];
+  const written = [setupPath, mi, ...ownSurfaceFiles(archive, setup.layers[0].material)];
+  if (copy && !written.includes(copy)) written.push(copy);
   for (const f of await applyMaterial(bridge, archive, mesh, material, mi)) if (!written.includes(f)) written.push(f);
   return { written, mi, setup: setupPath, surface: t, color: setup.layers[0].colorScale, tile, notes };
 }
@@ -323,20 +328,31 @@ export async function partTile(bridge: BridgeClient, archive: string, mesh: stri
   return { tile, known: true, note: `Tiling ${tile}: the part spans about ${size.toFixed(2)} m of its UV square, one repeat a ${SurfaceRepeat} m (change it in the setup editor).` };
 }
 
+/** A part's own triangles: the metres it spans across its UV square, and the texels of that square it shows (UvSide a side, all its LODs). */
+interface PartShape { metres?: number; used: Uint8Array; share: number }
+
+const UvSide = 1024;
+
+/** The last few read, by mesh file and part: a match, its build and its tiling each ask. */
+const shapes = new Map<string, PartShape>();
+
 /**
- * How many metres a part spans across its UV square: the square root of its surface area over its UV
- * area, from WolvenKit's export of the mesh (the part's submeshes, by the material names of the first
- * appearance that wears it: a part can be worn by a later one only, as each of the game dumpster's paints is).
+ * Read from WolvenKit's export of the mesh: the part's submeshes, by the material names of the first appearance that
+ * wears it (a part can be worn by a later one only, as each of the game dumpster's paints is). The metres are the
+ * square root of its surface area over its UV area, on its most detailed LOD.
  */
-async function partSize(bridge: BridgeClient, archive: string, mesh: string, material: string): Promise<number | undefined> {
+async function partShape(bridge: BridgeClient, archive: string, mesh: string, material: string): Promise<PartShape | undefined> {
+  const src = onDisk(archive, mesh);
+  if (!fs.existsSync(src)) return undefined;
+  const stat = fs.statSync(src), key = `${src}|${stat.size}|${stat.mtimeMs}|${material}`.toLowerCase();
+  const known = shapes.get(key);
+  if (known) return known;
   const root = (await readJson(bridge, archive, mesh)).json.Data.RootChunk;
   const chunkMaterials: string[] | undefined = (root.appearances ?? [])
     .map((a: Json) => ((a.Data ?? a).chunkMaterials ?? []).map((n: Json) => String(jsonValue(n))))
     .find((names: string[]) => names.some((n) => n.toLowerCase() === material.toLowerCase()));
   if (!chunkMaterials) return undefined;
   const scratch = path.join(path.dirname(archive), "raw", "edgemat", "parts", "export");
-  const src = onDisk(archive, mesh);
-  if (!fs.existsSync(src)) return undefined;
   const out = await bridge.exportFile(src, archive, scratch, { meshMaterials: false });
   const rel = out.written.find((f) => /\.glb$/i.test(f));
   if (!out.ok || !rel) return undefined;
@@ -344,18 +360,70 @@ async function partSize(bridge: BridgeClient, archive: string, mesh: string, mat
   const g = readGlb(fs.readFileSync(glbFile));
   fs.rmSync(glbFile, { force: true });
   let area = 0, uvArea = 0;
+  const used = new Uint8Array(UvSide * UvSide);
   for (const p of primitives(g)) {
     const chunk = Number(/submesh_(\d+)/i.exec(p.mesh)?.[1] ?? -1);
     if (chunkMaterials[chunk]?.toLowerCase() !== material.toLowerCase() || !p.uv) continue;
-    if (!/lod_?1\b/i.test(p.mesh) && /lod_?\d/i.test(p.mesh)) continue;
+    const detailed = /lod_?1\b/i.test(p.mesh) || !/lod_?\d/i.test(p.mesh);
     for (let t = 0; t < p.idx.length; t += 3) {
       const [a, b, c] = [p.idx[t], p.idx[t + 1], p.idx[t + 2]];
+      drawUv(used, p.uv[a * 2], p.uv[a * 2 + 1], p.uv[b * 2], p.uv[b * 2 + 1], p.uv[c * 2], p.uv[c * 2 + 1]);
+      if (!detailed) continue;
       const e1 = [0, 1, 2].map((k) => p.pos[b * 3 + k] - p.pos[a * 3 + k]), e2 = [0, 1, 2].map((k) => p.pos[c * 3 + k] - p.pos[a * 3 + k]);
       area += Math.hypot(e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]) / 2;
       uvArea += Math.abs((p.uv[b * 2] - p.uv[a * 2]) * (p.uv[c * 2 + 1] - p.uv[a * 2 + 1]) - (p.uv[c * 2] - p.uv[a * 2]) * (p.uv[b * 2 + 1] - p.uv[a * 2 + 1])) / 2;
     }
   }
-  return area > 0 && uvArea > 0 ? Math.sqrt(area / uvArea) : undefined;
+  let n = 0;
+  for (const v of used) n += v;
+  const shape: PartShape = { metres: area > 0 && uvArea > 0 ? Math.sqrt(area / uvArea) : undefined, used, share: n / used.length };
+  if (shapes.size >= 8) shapes.delete(shapes.keys().next().value!);
+  shapes.set(key, shape);
+  return shape;
+}
+
+/** Marks the texels of one triangle (by their centres, and its corners' own, so a tiny one still counts); UVs past the square wrap, as the game repeats a texture. */
+function drawUv(used: Uint8Array, u0: number, v0: number, u1: number, v1: number, u2: number, v2: number): void {
+  const S = UvSide, wrap = (n: number) => ((n % S) + S) % S;
+  const x = [u0 * S, u1 * S, u2 * S], y = [v0 * S, v1 * S, v2 * S];
+  if (![...x, ...y].every(Number.isFinite)) return;
+  for (let k = 0; k < 3; k++) used[wrap(Math.floor(y[k])) * S + wrap(Math.floor(x[k]))] = 1;
+  const d = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0]);
+  if (!d) return;
+  const left = Math.floor(Math.min(...x)), right = Math.ceil(Math.max(...x)), top = Math.floor(Math.min(...y)), bottom = Math.ceil(Math.max(...y));
+  // One that spans the square several times over covers all of it: no need to walk each repeat.
+  if (right - left > 4 * S || bottom - top > 4 * S) { used.fill(1); return; }
+  for (let py = top; py < bottom; py++) for (let px = left; px < right; px++) {
+    const cx = px + 0.5 - x[0], cy = py + 0.5 - y[0];
+    const a = (cx * (y[2] - y[0]) - cy * (x[2] - x[0])) / d, b = (cy * (x[1] - x[0]) - cx * (y[1] - y[0])) / d;
+    if (a >= 0 && b >= 0 && a + b <= 1) used[wrap(py) * S + wrap(px)] = 1;
+  }
+}
+
+const partSize = async (bridge: BridgeClient, archive: string, mesh: string, material: string) => (await partShape(bridge, archive, mesh, material))?.metres;
+
+/**
+ * Which of a texture's texels a part shows, as a PNG in the cache (`dir`), white where it does: a picture laid out for
+ * the part is matched there only (MatchRequest.used). A generated model's texture is often half empty, and the empty
+ * part is no material. Undefined when the part shows all of it, or its UVs cannot be read.
+ */
+export async function partUsed(bridge: BridgeClient, dir: string, archive: string, mesh: string, material: string): Promise<{ file: string; share: number } | undefined> {
+  const shape = await partShape(bridge, archive, mesh, material).catch(() => undefined);
+  if (!shape || shape.share < 0.001 || shape.share > 0.98) return undefined;
+  const png = new PNG({ width: UvSide, height: UvSide });
+  for (let i = 0; i < shape.used.length; i++) { const v = shape.used[i] ? 255 : 0; png.data.set([v, v, v, 255], i * 4); }
+  const file = path.join(dir, "match", `used-${crypto.createHash("sha1").update(shape.used).digest("hex").slice(0, 12)}.png`);
+  if (!fs.existsSync(file)) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, PNG.sync.write(png));
+  }
+  return { file, share: shape.share };
+}
+
+/** What buildFromPicture reads from a part, for a match of its own before it (matchPicture's `used` and `tile`): the same regions, by the same numbers. */
+export async function partFit(bridge: BridgeClient, dir: string, archive: string, mesh: string, material: string): Promise<{ used?: string; tile?: number }> {
+  const used = await partUsed(bridge, dir, archive, mesh, material), own = await partTile(bridge, archive, mesh, material);
+  return { ...(used ? { used: used.file } : {}), ...(own.known ? { tile: own.tile } : {}) };
 }
 
 // ---------- layers through a mask, as a new appearance (EDGEmat #22, for EDGEfab's FM) ----------
@@ -457,6 +525,7 @@ export async function layerPart(bridge: BridgeClient, lib: Library, archive: str
   const notes: string[] = [];
   if (!fs.existsSync(onDisk(archive, mask))) notes.push(`The mask ${mask} is not in the project: the game must have it, or the appearance shows no layers but the base.`);
 
+  await readOwnTemplates(bridge, archive, [...(req.base ? [req.base.surface] : []), ...req.layers.map((l) => l.surface)].filter((s) => !findTemplate(lib, s)));
   const { json } = await readJson(bridge, archive, mesh);
   const root = json.Data.RootChunk;
   const entries: Json[] = (root.materialEntries ??= []);

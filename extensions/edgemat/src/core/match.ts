@@ -32,6 +32,7 @@ import { PNG } from "pngjs";
 import type { BridgeClient } from "./bridgeClient";
 import { isFlatNormal, levelPreset, loadSurfaceTextures, normalStrength, surfaceTextureFile } from "./bake";
 import { fromLab, plainColorName, swatchHex, toLab, type Lab, type Rgb } from "./colors";
+import { hasPiece } from "./patch";
 import { searchTemplates, type LevelPreset, type Library, type Progress, type Template } from "./library";
 import { imageAsPng } from "./material";
 import { presetFor, SameColor } from "./newColor";
@@ -149,6 +150,11 @@ export interface MatchRegion {
   /** Other colors in thin strokes (lettering) under a mask the caller gave: this region has one color, so they are lost unless they get a mask of their own. */
   alsoCovers?: { hex: string; plain: string; share: number }[];
   candidates: MatchCandidate[];
+  /**
+   * It has a pattern that shows (planks, a weave), and no surface listed has one like it: the best of them gives its
+   * color without its pattern. A surface made from the picture has it (mat_surface; buildFromPicture's `make`).
+   */
+  ownPattern?: true;
   /** With pictures: the region's own sample, then each candidate, in one strip. */
   strip?: string;
 }
@@ -272,6 +278,9 @@ const ReliefCell = { cloth: 0.03, hard: 0.01 };
 export const ReliefSeen = 0.04;
 const ReliefFull = 0.1;
 
+/** Detail this strong is a pattern to the eye, and a surface this far from it has another (**unverified**; the crate's planks: 0.025, and 0.9 to the nearest). */
+const PatternSeen = 0.015, PatternUnlike = 0.8;
+
 /** Slopes this small are a flat map's noise (1.5 degrees; a Tripo part's flat sheet reads 0.7 to 1.7). */
 const FlatSlope = 0.026;
 /** A surface may add this much slope more than the part calls for before it counts as bumpier (**unverified**). */
@@ -311,7 +320,7 @@ function closestBumps(t: Template, b: BumpMeasure, add: number): { name: string;
 
 /** The bumps preset for a surface a match did not list (the caller's own choice), or undefined when it has no bumps, or none measured yet. */
 export function bumpsFor(dir: string, t: Template, wanted: RegionBumps): string | undefined {
-  const key = bumpsOf(t), b = key ? readLooks(dir).bumps[key] : undefined;
+  const key = bumpsOf(t), b = key ? readLooks(dir).bumps[key] ?? measureBumps(dir, key) : undefined;
   return b && t.normalStrength.length ? closestBumps(t, b, wanted.add).name || undefined : undefined;
 }
 
@@ -881,6 +890,18 @@ export function surfacesFor(lib: Library, words: string): Template[] {
   return rest ? searchTemplates({ ...lib, templates: pool }, rest) : pool;
 }
 
+/** Surfaces with a printed or woven motif of several colors. */
+const Motif = /camo|neon|che(?:ck|qu)er|houndstooth|plaid|tie_dye|leopard|zebra|sticker|wallpaper|graphics|logos|duct_tape_characters|player_wa_shirt/i;
+
+/** What a motif costs as one of several colors of a picture: it can win when it is clearly the one (a real camo), not by a hair (**unverified**). */
+const MotifCost = 0.15;
+
+/** A motif the words do not name ("denim camo" names it). */
+const unaskedMotif = (t: Template, words = ""): boolean => {
+  const m = Motif.exec(t.name)?.[0].toLowerCase();
+  return !!m && !words.toLowerCase().split(/[\s_]+/).some((w) => w.length > 2 && m.includes(w));
+};
+
 /** A color this near is enough for wear: rust's own hues say more than its mean (**unverified**). */
 export const WearColor = 0.06;
 
@@ -961,6 +982,11 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
       if (full.data[o] <= 6 && full.data[o + 1] <= 6 && full.data[o + 2] <= 6) full.data[o + 3] = 0;
     }
     if (padding) notes.push(`${Math.round((black / (full.width * full.height)) * 100)}% of the picture is pure black, taken as the padding between a texture's islands and left out. Give a used mask to count it.`);
+  }
+  // See-through outside the used part too, for the same reason.
+  if (usedMask) for (let y = 0; y < full.height; y++) for (let x = 0; x < full.width; x++) {
+    const ux = Math.min(usedMask.width - 1, Math.floor((x * usedMask.width) / full.width)), uy = Math.min(usedMask.height - 1, Math.floor((y * usedMask.height) / full.height));
+    if (usedMask.data[(uy * usedMask.width + ux) * 4] < 128) full.data[(y * full.width + x) * 4 + 3] = 0;
   }
   const isUsed = (img: Rgba, x: number, y: number): boolean => {
     const o = (y * img.width + x) * 4;
@@ -1269,7 +1295,9 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
       const tintExtra = m && !wear ? Math.max(0, m.tint - r.tint - 0.002) / TintFull : 0;
       // Wear the other way round: a surface plainer than the painted wear is less like it; and a painting's detail says little of a real rust's.
       const tintShort = wear ? 0.5 * clamp01((Math.min(r.tint, TintFull) - (m?.tint ?? 0)) / TintFull) : 0;
-      const score = r3(colorTerm + (wear ? 0.4 * Math.min(1.5, ld) : m?.inBumps ? 0.4 * Math.min(1, ld) : 0.8 * ld) + reliefTerm + bumpTerm + Math.min(1.5, tintExtra) + tintShort + shineTerm);
+      // One region can be a motif (a plaid); one of several is most likely a plain color.
+      const motifTerm = regions.length > 1 && unaskedMotif(t, `${req.words ?? ""} ${req.regionWords?.find((w) => w.region === index + 1)?.words ?? ""} ${given?.[index].words ?? ""}`) ? MotifCost : 0;
+      const score = r3(colorTerm + (wear ? 0.4 * Math.min(1.5, ld) : m?.inBumps ? 0.4 * Math.min(1, ld) : 0.8 * ld) + reliefTerm + bumpTerm + Math.min(1.5, tintExtra) + tintShort + shineTerm + motifTerm);
       return { t, m, relief, best, bd, look, ld, ro, me, bu, extra, tintExtra, newColor, score };
     });
     scored.sort((a, b) => a.score - b.score);
@@ -1307,7 +1335,10 @@ export async function matchPicture(bridge: BridgeClient, lib: Library, dir: stri
         look: s.look, lookDistance: s.ld, relief: s.relief, score: s.score, why,
       };
     });
-    return { index, share: r3(r.share), color: { hex: swatchHex(r.rgb), plain: plainColorName(r.rgb), rgb: r.rgb.map(r3) as Rgb }, look: r.look, ...(given ? { kind: given[index].kind ?? "paint" } : {}), ...(r.bumps ? { bumps: r.bumps } : {}), ...(others?.[index].length ? { alsoCovers: others[index] } : {}), candidates };
+    const ownPattern = !wear && r.look.strength >= PatternSeen && candidates.every((c) => lookDistance(r.look, c.look) >= PatternUnlike)
+      // Slivers of painted edges and shadow have strong detail too, but no pattern, and no piece to make a surface from.
+      && hasPiece(r.inside, bw, bh);
+    return { index, share: r3(r.share), ...(ownPattern ? { ownPattern } : {}), color: { hex: swatchHex(r.rgb), plain: plainColorName(r.rgb), rgb: r.rgb.map(r3) as Rgb }, look: r.look, ...(given ? { kind: given[index].kind ?? "paint" } : {}), ...(r.bumps ? { bumps: r.bumps } : {}), ...(others?.[index].length ? { alsoCovers: others[index] } : {}), candidates };
   });
 
   const out: MatchResult = { picture: { file: req.file, width: full.width, height: full.height }, regions: result, surfaces: templates.length, notes };

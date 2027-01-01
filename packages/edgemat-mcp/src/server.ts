@@ -20,10 +20,10 @@ import { z } from "zod";
 import {
   addSurfaceColor, CloseColor, composeMaterial, findTemplate, addToInventory, applyLayerEdit, BridgeClient, buildLibrary, defaultCacheDir, Desk, deskLabel, describeSurface, findSurface, gamePathInProject, isGameFile, itemMaterials, itemsWearing, loadItems, meshesToPoint, meshesUsing, meshMaterials, newPathFor, openSetup, patchFromWords, projectAt,
   saveToProject, searchItems, isCurrent, isGameFolder, loadLibrary, loadMicroblends, nearestColors, parseColor, plainColorName, resolveBridge, resolveGame, searchMicroblends, searchTemplates, suffixFor, vscodeUserSettings, withSetup,
-  answerFree, IdleMs, applyMaterial, materialsFromModel, applyPatterns, applyRecipe, describeLook, RestyleBrief, generateTexture, envKey, imageAsPng, keysBridgeExe, KeysBridge, McpKeyCaller, type KeyService, freeMaterialName, makeMaterial, materialSlug, texturePrompt, Services,
+  readOwnTemplates, writeSurface, answerFree, IdleMs, applyMaterial, materialsFromModel, applyPatterns, applyRecipe, describeLook, RestyleBrief, generateTexture, envKey, imageAsPng, keysBridgeExe, KeysBridge, McpKeyCaller, type KeyService, freeMaterialName, makeMaterial, materialSlug, texturePrompt, Services,
   bridgeOver, loadReshape, readPng, reshapeBack, reshapeChange, reshapeFit, reshapeModel, reshapeViews, resize, Tripo, writePng,
   addLook, changedLooks, hidePart, ownMaterial, readLooks, removeLook, renameLook, setLookMaterial, type LookResult,
-  backToGame, backToModel, deskPartFolder, dropPartFiles, gameMaterials, layerPart, partsOf, searchGameMaterials, useGameMaterial, useSurface, meshDecal, matchPicture, loadSurfaceMeans, buildFromPicture, packCube, packMesh, readSetup, surfaceSetup, type Preview, projectArchive, inOwnArchive,
+  backToGame, backToModel, deskPartFolder, dropPartFiles, gameMaterials, layerPart, partFit, partsOf, searchGameMaterials, useGameMaterial, useSurface, meshDecal, matchPicture, loadSurfaceMeans, buildFromPicture, packCube, packMesh, readSetup, surfaceSetup, type Preview, projectArchive, inOwnArchive,
   type ColorInfo, type DeskEntry, type LayerInfo, type Library, type MaterialResult, type PatternImage, type MaterialUse, type MeshLook, type MeshSearch, type ServiceId, type SettingsReader, type Template,
 } from "../../../extensions/edgemat/src/core";
 
@@ -365,6 +365,9 @@ server.registerTool(
       const notes: string[] = [];
       for (const e of edits) {
         const { layer, newColor, ...words } = e;
+        // A surface of the project's own (mat_surface made it, or it has colors added), by its path.
+        const home = save === "desk" ? entry && desk.archiveOf(entry) : project ? projectAt(project)?.archive : undefined;
+        if (home && words.surface && !findTemplate(lib, words.surface)) await readOwnTemplates(b, home, [words.surface]);
         if (newColor && words.color !== undefined) {
           // New colors: the layer's surface (or the one asked for) copied with the exact color, when it has nothing close.
           if (preview) return failure(new Error("newColor writes a copy of the surface into the project or the Desk: run it without preview."));
@@ -900,6 +903,54 @@ server.registerTool(
   },
 );
 
+server.registerTool(
+  "mat_surface",
+  {
+    annotations: Annotations.local,
+    description:
+      "Makes a new surface from a picture, for a material the game has none like (old planks, a weave, a tile pattern): the picture cropped square and made seamless, its bumps and shine derived, written into the project (or a Desk entry) as an .mltemplate of its own with three textures. " +
+      "It is then a surface like the game's: give its path as `surface` to mat_apply, mat_edit, mat_compose, mat_layer_part or mat_match_build, in the same project or Desk entry; its default color shows the picture as it is, and newColor tints it. " +
+      "Look with mat_match first: a game surface in the right color is smaller and matches the game's look; make one when mat_match says ownPattern, or its strips show nothing alike. " +
+      "With mesh and part it also goes on that part, as one layer (tile: repeats across the part's UV square, default one a metre). " +
+      "A pattern with a direction (planks, brick) breaks up on a part whose UVs are cut into many small pieces at different angles, as on a generated model; an even one (rust, plaster, leather) does not. " +
+      "A picture of a flat piece of the material in even light works best; the same picture with the same settings is the same surface, not written twice. For one color region of a texture laid out for a mesh, use make in mat_match_build's choices instead.",
+    inputSchema: {
+      file: z.string().describe("The picture: PNG, JPG, TGA, DDS, BMP or TIFF"),
+      project: z.string().optional().describe("The WolvenKit project folder; or desk_id"),
+      desk_id: z.string().optional().describe("A game mesh's Desk entry (mat_desk list), in place of project"),
+      name: z.string().optional().describe("In a few words ('old planks'); default from the file's name"),
+      bumps: z.number().min(0).max(2).default(1).describe("Read from the picture's light and dark: 0 flat, 1 moderate, 2 strong"),
+      shine: z.enum(["matte", "satin", "glossy"]).default("satin"),
+      metal: z.boolean().default(false),
+      mesh: z.string().optional().describe("With part: the mesh to put it on, a game path"),
+      part: z.string().optional().describe("With mesh: the material entry (mat_parts)"),
+      tile: z.number().min(0.01).max(1000).optional().describe("With mesh: repeats across the part's UV square"),
+    },
+  },
+  async ({ file, project, desk_id, name, bumps, shine, metal, mesh, part, tile }) => {
+    try {
+      if (!fs.existsSync(file)) throw new Error(`No file at ${file}.`);
+      if (!mesh !== !part) throw new Error("Give mesh and part together, or neither.");
+      const b = await getBridge();
+      const p = await partPlace(project, desk_id, b);
+      if (mesh && p.entry && p.entry.path.toLowerCase() !== mesh.toLowerCase()) throw new Error(`Desk entry ${p.entry.id} is ${p.entry.path}, not ${mesh}.`);
+      const s = await writeSurface(b, p.archive, { name: name ?? path.basename(file, path.extname(file)).replace(/[_-]+/g, " "), image: await imageAsPng(b, fs.readFileSync(file), path.extname(file)), bumps, shine, metal, made: { file } });
+      const on = mesh && part ? await useSurface(b, await library(), p.archive, mesh, part, { surface: s.surface, tile }, p.entry ? deskPartFolder(mesh) : undefined, cacheDir) : undefined;
+      if (on && p.entry) desk.markPart(p.entry.id, part!, true);
+      return text({
+        surface: s.surface,
+        saved: { ...(p.entry ? { desk: p.entry.id } : {}), where: p.where, files: on ? [...new Set([...s.written, ...on.written])] : s.written, ...(s.existed ? { already: "this picture was made into this surface before" } : {}) },
+        ...(s.blended.length ? { seamless: `the picture did not repeat ${s.blended.join(" and ")}: its edges were blended` } : {}),
+        presets: { color: s.template.colors.map((c) => c.name), roughness: s.template.roughLevelsOut.map((c) => c.name), metal: s.template.metalLevelsOut.map((c) => c.name), bumps: s.template.normalStrength.map((c) => c.name) },
+        ...(on ? { on: { mesh, part, setup: on.setup, mi: on.mi, tile: on.tile, notes: on.notes } } : {}),
+        next: on ? "View in 3D shows it; pack the project to see it in the game." : "Put it on with mat_apply (surface: this path), or on a layer with mat_edit or mat_compose.",
+      });
+    } catch (e) {
+      return failure(e);
+    }
+  },
+);
+
 const PartLayerSchema = z.object({
   surface: z.string().describe("A game surface: its path, name or words ('rust thick flaky', 'dirt universal')"),
   color: z.string().optional().describe("A color preset name or words; default the surface's own"),
@@ -1024,6 +1075,7 @@ server.registerTool(
       "Colors are compared as the game draws them (a preset times its surface texture, in linear light), so a surface's `color.hex` here can differ from mat_colors' swatch. newColor: no preset is close (over 0.03); mat_apply's newColor adds the region's color to a copy of the surface. " +
       "Look compares how strong, how fine and how directional the detail is, at three scales; it is rough on a texture laid out for a mesh (Tripo's), where the islands' painted shading counts as detail, so pass `words` for the material (a category such as 'metal', 'fabric', 'concrete' keeps to it) and the model's own roughness and metal (0 to 1) when known. " +
       "Pure black over 5% of the picture is taken as the padding between a texture's islands and left out; `used` (a PNG, white where the picture is used) says it exactly. " +
+      "For a picture laid out for a mesh's part (a generated model's texture, often half empty), give mesh, part and project (or desk_id): only the texels the part shows count, at the tiling it will wear, and the regions then have mat_match_build's numbers. " +
       "With pictures (default true): the regions painted in their colors, then one strip per region: the region's own sample first, then each surface in its chosen color, in rank order. Look at them before choosing. " +
       "The first call reads every surface's textures through REDbridge (a minute or two, kept after).",
     inputSchema: {
@@ -1037,19 +1089,26 @@ server.registerTool(
       regions: z.number().int().min(1).max(6).optional().describe("Most regions; default 6. 1 for one material"),
       candidates: z.number().int().min(1).max(12).optional().describe("Surfaces kept per region; default 5"),
       tile: z.number().positive().optional().describe("The tiling the part will wear (about its width in metres across the picture): each surface's detail is then compared at that size. Default: at the size that fits best. mat_match_build reads it from the part"),
-      used: z.string().optional().describe("A PNG, white where the picture is used (a part's UV islands)"),
+      used: z.string().optional().describe("A PNG, white where the picture is used (a part's UV islands); read from the part when mesh and part are given"),
+      project: z.string().optional().describe("With mesh and part: the WolvenKit project folder; or desk_id"),
+      desk_id: z.string().optional().describe("With mesh and part: a Desk entry (mat_desk list), in place of project"),
+      mesh: z.string().optional().describe("The mesh the picture is laid out for, a game path, as mat_match_build takes it"),
+      part: z.string().optional().describe("With mesh: the material entry (mat_parts)"),
       pictures: z.boolean().optional().describe("Return the region map and a strip per region; default true"),
     },
   },
-  async ({ file, given, normal, words, region_words, roughness, metal, regions, candidates, tile, used, pictures }) => {
+  async ({ file, given, normal, words, region_words, roughness, metal, regions, candidates, tile, used, project, desk_id, mesh, part, pictures }) => {
     try {
       const withPictures = pictures !== false;
-      const r = await matchPicture(await getBridge(), await library(), cacheDir, { file, given, normal, words, regionWords: region_words, roughness, metal, regions, candidates, tile, used, pictures: withPictures }, (m, d, t) => t && d && d % 100 === 0 && log(`${m} ${d}/${t}`));
+      if (!mesh !== !part) throw new Error("Give mesh and part together, or neither.");
+      const b = await getBridge();
+      const fit = mesh && part ? await partFit(b, cacheDir, (await partPlace(project, desk_id, b)).archive, mesh, part) : {};
+      const r = await matchPicture(b, await library(), cacheDir, { file, given, normal, words, regionWords: region_words, roughness, metal, regions, candidates, tile: tile ?? fit.tile, used: used ?? fit.used, pictures: withPictures }, (m, d, t) => t && d && d % 100 === 0 && log(`${m} ${d}/${t}`));
       const answer = text({
         picture: r.picture,
         surfacesScored: r.surfaces,
         regions: r.regions.map((g) => ({
-          region: g.index + 1, share: `${Math.round(g.share * 100)}%`, color: g.color.plain, hex: g.color.hex, look: g.look, ...(g.kind ? { kind: g.kind } : {}), ...(g.bumps ? { bumps: g.bumps } : {}), ...(g.alsoCovers ? { alsoCovers: g.alsoCovers } : {}),
+          region: g.index + 1, share: `${Math.round(g.share * 100)}%`, color: g.color.plain, hex: g.color.hex, look: g.look, ...(g.kind ? { kind: g.kind } : {}), ...(g.ownPattern ? { ownPattern: "it has a pattern no surface here has (planks, a weave): a surface gives its color without the pattern; make one from the picture (mat_surface, or make in mat_match_build's choices)" } : {}), ...(g.bumps ? { bumps: g.bumps } : {}), ...(g.alsoCovers ? { alsoCovers: g.alsoCovers } : {}),
           surfaces: g.candidates.map((c) => ({
             surface: c.surface, title: c.title, category: c.category, color: { name: c.color.name, plain: c.color.plain, hex: c.color.hex, distance: c.color.distance },
             newColor: c.newColor || undefined, ...(c.newColorReached === false ? { newColorReached: false } : {}),
@@ -1069,8 +1128,9 @@ server.registerTool(
 );
 
 const ChoiceSchema = z.object({
-  region: z.number().int().min(1).describe("The region, as mat_match numbers them (1 the largest)"),
-  surface: z.string().describe("The surface: a path from mat_match, or words"),
+  region: z.number().int().min(1).describe("The region, as mat_match numbers them when given the same mesh and part (1 the largest)"),
+  surface: z.string().optional().describe("The surface: a path from mat_match, or words. Or make"),
+  make: z.boolean().optional().describe("In place of surface: make a surface from this region of the picture (its largest piece, evened out and made seamless), for a pattern no game surface has (mat_match's ownPattern); its colors are the picture's. Not with layout tile"),
   color: z.string().optional().describe("A preset's name, words or #rrggbb; default the match's color for that region on that surface"),
   roughness: z.string().optional(),
   metal: z.string().optional(),
@@ -1099,13 +1159,13 @@ server.registerTool(
       onPart: z.boolean().optional().describe("On the part itself, in every appearance that uses it; else give appearance"),
       appearance: z.string().optional().describe("A new appearance's name, copied from `from`"),
       from: z.string().optional(),
-      choices: z.array(ChoiceSchema).optional().describe("Per region, a surface other than the best"),
+      choices: z.array(ChoiceSchema).optional().describe("Per region, a surface other than the best, or make: one made from the picture"),
       words: z.string().optional(),
       region_words: z.array(z.object({ region: z.number().int().min(1), words: z.string() })).optional().describe("Words for single regions in place of words there, such as rust for the brown in painted metal"),
       roughness: z.number().min(0).max(1).optional(),
       metal: z.number().min(0).max(1).optional(),
       regions: z.number().int().min(1).max(6).optional(),
-      used: z.string().optional().describe("A PNG, white where the picture is used"),
+      used: z.string().optional().describe("A PNG, white where the picture is used; default: read from the part's UVs"),
       newColors: z.boolean().optional().describe("Make a color no preset has close on a copy of the surface; default true"),
       tile: z.number().positive().optional().describe("Repeats of each surface across the part's UV square; default from the part's size"),
       tries: z.number().int().min(1).max(4).optional().describe("Surfaces tried per region that comes out far from the picture (over 0.06), the closest kept; default 3. 1 builds the best only (quicker)"),
@@ -1121,7 +1181,7 @@ server.registerTool(
       if (p.entry) desk.markPart(p.entry.id, r.materialEntry, true);
       const answer = text({
         saved: { ...(p.entry ? { desk: p.entry.id } : {}), where: p.where, ...(r.appearance ? { appearance: r.appearance } : {}), materialEntry: r.materialEntry, setup: r.setup, mi: r.mi, mask: r.mask || undefined, files: r.written },
-        layers: r.layerList.map((l) => ({ layer: l.index, region: l.region, share: `${Math.round(l.share * 100)}%`, surface: l.surface, color: l.color, newColor: l.newColor, microblend: l.microblend })),
+        layers: r.layerList.map((l) => ({ layer: l.index, region: l.region, share: `${Math.round(l.share * 100)}%`, surface: l.surface, color: l.color, newColor: l.newColor, madeFromPicture: l.made, microblend: l.microblend })),
         difference: r.difference,
         notes: r.notes.length ? r.notes : undefined,
         next: "Look at the picture (left the original, right the bake). A region far off: call again with a choice for it (mat_match lists more), or words. View in 3D shows it; pack the project to see it in the game.",

@@ -17,8 +17,9 @@ export function imageFile(dir: string, name: string): string {
 /**
  * An image of a game texture, `size` pixels square, in the cache's images folder. Returns its file
  * name, or undefined when the texture is flat (one tone, nothing to show). Cached, flat results too.
+ * `from`: the file it is read from, for a made surface's own (its path changes with its content).
  */
-export async function textureImage(bridge: BridgeClient, dir: string, texture: string, size: number, source: ThumbnailSource, contrast: ThumbnailContrast = "full"): Promise<string | undefined> {
+export async function textureImage(bridge: BridgeClient, dir: string, texture: string, size: number, source: ThumbnailSource, contrast: ThumbnailContrast = "full", from?: string): Promise<string | undefined> {
   const name = crypto.createHash("sha1").update(`${source}:${size}:${contrast}:${texture}`).digest("hex").slice(0, 20) + ".png";
   const out = imageFile(dir, name);
   if (fs.existsSync(out)) return name;
@@ -27,7 +28,8 @@ export async function textureImage(bridge: BridgeClient, dir: string, texture: s
     fs.mkdirSync(path.dirname(out), { recursive: true });
     const png = tempBeside(out, ".png"), made = tempBeside(out);
     try {
-      await bridge.toPng(texture, png);
+      if (from) await bridge.fileToPng(from, png);
+      else await bridge.toPng(texture, png);
       if (writeThumbnail(png, made, size, source, contrast)) {
         putInPlace(made, out);
         return name;

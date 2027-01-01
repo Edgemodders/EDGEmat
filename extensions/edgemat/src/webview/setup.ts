@@ -385,7 +385,7 @@ function render(d: Extract<SetupPageData, { kind: "setup" }>): void {
       paint();
       drawn = list();
       const newColor = button("New Color...", () => vscode.postMessage({ type: "newColor", index: i, text: filter.value.trim() }), "small", "A color this surface does not offer: EDGEmat adds it to a copy of the surface in your project or Desk entry, keeping its grain, finish and wear");
-      colorPick = el("div", { class: "colorpick" }, filter, el("span", { class: "note" }, ` ${s.colors.length} colors on this surface `), newColor, grid);
+      colorPick = el("div", { class: "colorpick" }, filter, el("span", { class: "note" }, ` ${s.colors.length === 1 ? "1 color" : `${s.colors.length} colors`} on this surface `), newColor, grid);
     }
 
     return el("div", { class: "details" },

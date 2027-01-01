@@ -11,10 +11,10 @@ import { PNG } from "pngjs";
 import type { BridgeClient } from "./bridgeClient";
 import { DefaultMicroblend, patchFromWords } from "./edit";
 import { importMaskSet } from "./importImage";
-import { searchMicroblends, type Library } from "./library";
+import { findTemplate, searchMicroblends, type Library } from "./library";
 import { microblendCover } from "./masks";
 import { loadMicroblends, readMicroblend, type MicroblendMask } from "./microblend";
-import { colorOrNew } from "./newColor";
+import { colorOrNew, ownSurfaceFiles, readOwnTemplates } from "./newColor";
 import { layeredFileName, layerPart, oneLayer, partFolder, type LayerPartResult, type PartLayer } from "./parts";
 import { onDisk } from "./project";
 
@@ -144,6 +144,7 @@ export async function composeMaterial(bridge: BridgeClient, lib: Library, dir: s
 
   // Each layer's surface as a game path, and a color no surface has close made on a copy of the surface.
   const resolved: (PartLayer & { coverage?: string | number })[] = [];
+  await readOwnTemplates(bridge, archive, all.map((l) => l.surface).filter((s) => !findTemplate(lib, s)));
   for (const [i, l] of all.entries()) {
     const surface = patchFromWords(oneLayer(), 0, { surface: l.surface }, lib).patch.material ?? l.surface;
     if (newColors && l.color) {
@@ -186,6 +187,6 @@ export async function composeMaterial(bridge: BridgeClient, lib: Library, dir: s
   }), onDisk(archive, mask));
 
   const r = await layerPart(bridge, lib, archive, { mesh: req.mesh, part: req.part, appearance: req.appearance, onPart: req.onPart, from: req.from, base: resolved[0], layers: resolved.slice(1), mask }, folder);
-  const copies = resolved.map((l) => l.surface).filter((s) => /\\edgemat\\[^\\]+\.mltemplate$/i.test(s) && fs.existsSync(onDisk(archive, s)));
+  const copies = resolved.flatMap((l) => ownSurfaceFiles(archive, l.surface));
   return { ...r, written: [...new Set([mask, ...r.written, ...copies])], mask, layerList, notes: [...notes, ...r.notes] };
 }

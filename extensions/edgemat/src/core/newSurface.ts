@@ -13,7 +13,9 @@ import { writeTexture } from "./apply";
 import type { BridgeClient } from "./bridgeClient";
 import { addOwnTemplate, parseTemplate, type Template } from "./library";
 import { makeSeamless, normalMap, readPng, resize, roughnessMap, squareCrop, tiling, writePng } from "./maps";
+import { setSurfaceMean } from "./surface";
 import { materialSlug, ShineValues, type MadeBy, type Shine } from "./material";
+import { readOwnTemplates } from "./newColor";
 import { onDisk, writeJson } from "./project";
 
 type Json = Record<string, any>;
@@ -123,8 +125,7 @@ export async function writeSurface(bridge: BridgeClient, archive: string, s: New
 
   if ([surface, ...Object.values(textures)].every((p) => fs.existsSync(onDisk(archive, p)))) {
     // It may carry colors added since: read as it is on disk.
-    const r = await bridge.fileToJson(onDisk(archive, surface));
-    const template = parseTemplate(surface, r.json ? JSON.parse(r.json) : json);
+    const template = (await readOwnTemplates(bridge, archive, [surface]))[0] ?? parseTemplate(surface, json);
     addOwnTemplate(template, archive);
     return { surface, template, written: [], raw: [], blended: [], existed: true };
   }
@@ -133,7 +134,13 @@ export async function writeSurface(bridge: BridgeClient, archive: string, s: New
   const tiles = tiling(square);
   const blended = [...(tiles.across ? [] : ["across" as const]), ...(tiles.down ? [] : ["down" as const])];
   const seamless = blended.length ? makeSeamless(square, undefined, { across: !tiles.across, down: !tiles.down }) : square;
-  const map = resize(seamless, 1024, 1024);
+  // No larger than the picture calls for: a small patch gains nothing at 1024.
+  const side = Math.min(1024, Math.max(256, 2 ** Math.ceil(Math.log2(square.width))));
+  const map = resize(seamless, side, side);
+  const mean = [0, 0, 0];
+  for (let i = 0; i < side * side; i++) for (let k = 0; k < 3; k++) { const c = map.data[i * 4 + k] / 255; mean[k] += c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }
+  for (let k = 0; k < 3; k++) mean[k] = Math.round((mean[k] / (side * side)) * 1e5) / 1e5;
+  setSurfaceMean(textures.color, mean as [number, number, number]);
   const written: string[] = [];
   written.push(...(await writeTexture(bridge, archive, textures.color, writePng(map), "surfaceColor")));
   written.push(...(await writeTexture(bridge, archive, textures.normal, writePng(normalMap(map, bumps || 1)), "surfaceNormal")));
@@ -143,8 +150,22 @@ export async function writeSurface(bridge: BridgeClient, archive: string, s: New
 
   const rawBase = onDisk(path.resolve(archive, "..", "raw"), base);
   const record = `${rawBase}.edgemat.json`;
-  fs.writeFileSync(record, JSON.stringify({ made: new Date().toISOString(), tool: "EDGEmat", name: s.name, ...s.made, bumps, shine, metal: !!s.metal, tiling: repeats, blended, surface, files: written }, null, 2));
+  fs.writeFileSync(record, JSON.stringify({ made: new Date().toISOString(), tool: "EDGEmat", name: s.name, ...s.made, bumps, shine, metal: !!s.metal, tiling: repeats, blended, mean, surface, files: written }, null, 2));
   const template = parseTemplate(surface, json);
   addOwnTemplate(template, archive);
   return { surface, template, written, raw: [`${rawBase}_d.png`, `${rawBase}_n.png`, `${rawBase}_r.png`, record], blended, existed: false };
+}
+
+/** A surface made from a picture, by its path: EDGEmat's own, not a game surface with a color added. */
+export const isMadeSurface = (p: string) => p.replace(/\//g, "\\").toLowerCase().startsWith(`${MadeSurfaces}\\`);
+
+/** The surfaces made from a picture that a project (or a Desk entry) has, read and added to the library's lookups. */
+export async function madeSurfaces(bridge: BridgeClient, archive: string): Promise<Template[]> {
+  let names: string[] = [];
+  try {
+    names = fs.readdirSync(onDisk(archive, MadeSurfaces)).filter((f) => /\.mltemplate$/i.test(f));
+  } catch {
+    return [];
+  }
+  return readOwnTemplates(bridge, archive, names.sort().map((n) => `${MadeSurfaces}\\${n}`));
 }

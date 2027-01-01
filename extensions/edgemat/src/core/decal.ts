@@ -165,6 +165,19 @@ export async function materialChain(bridge: BridgeClient, archive: string | unde
   throw new Error(`${mi}: its chain of base materials is longer than 12.`);
 }
 
+/** The color and normal textures a textured material draws, through its chain: what a prop's part wore as the model made it, when it wears another material now. */
+export async function texturesOf(bridge: BridgeClient, archive: string | undefined, mi: string): Promise<{ color?: string; normal?: string }> {
+  const { values } = await materialChain(bridge, archive, mi);
+  const at = (names: string[]) => {
+    for (const n of names) {
+      const p = texturePath(values.find((v) => valueName(v) === n));
+      if (p) return p;
+    }
+    return undefined;
+  };
+  return { color: at(["BaseColor", "DiffuseTexture", "Albedo", "Diffuse"]), normal: at(["Normal", "NormalTexture", "GlobalNormal"]) };
+}
+
 /** A texture's size in pixels, from the project's copy or the game's. */
 export async function textureSize(bridge: BridgeClient, archive: string | undefined, xbm: string): Promise<{ width: number; height: number } | undefined> {
   const local = archive ? onDisk(archive, xbm) : undefined;

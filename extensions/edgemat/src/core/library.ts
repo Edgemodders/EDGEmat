@@ -126,7 +126,8 @@ export function parseTemplate(gamePath: string, json: Json): Template {
   return {
     path: gamePath,
     name,
-    title: name.replace(/_/g, " "),
+    // One made from a picture (newSurface.ts) ends in a code of its settings: not part of its name.
+    title: (/\\made\\edgemat\\/i.test(gamePath) ? name.replace(/_[0-9a-f]{6}$/i, "") : name).replace(/_/g, " "),
     category,
     group,
     tiling: rc.tilingMultiplier ?? 1,

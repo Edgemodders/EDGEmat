@@ -73,7 +73,11 @@ function renderSurface(d: Extract<PageData, { kind: "surface" }>): void {
   const side = el("div", { class: "side" }, hero, el("label", { class: "toggle" }, tintBox, "Tint with the selected color"), el("p", { class: "note" }, "The surface's detail map tinted with the color: a rough idea. View in Shadow Box shows it as the game draws it."), detail);
 
   const paintTint = () => {
-    tint.style.background = selected && tintBox.checked ? selected.hex : "transparent";
+    // A surface made from a picture is in its own colors already: only what another color changes is laid over them.
+    const own = /\\made\\edgemat\\/i.test(info.path) ? info.colors.find((c) => c.isDefault)?.hex : undefined;
+    const part = (hex: string, k: number) => parseInt(hex.slice(1 + k * 2, 3 + k * 2), 16);
+    const over = (hex: string) => (own ? `rgb(${[0, 1, 2].map((k) => Math.min(255, Math.round((part(hex, k) / Math.max(1, part(own, k))) * 255))).join(", ")})` : hex);
+    tint.style.background = selected && tintBox.checked ? over(selected.hex) : "transparent";
   };
 
   const showDetail = () => {
@@ -104,7 +108,7 @@ function renderSurface(d: Extract<PageData, { kind: "surface" }>): void {
     nearText.classList.toggle("bad", !!nearText.value.trim() && !target);
     let list = info.colors.filter((c) => words.every((w) => c.plain.includes(w) || c.name.toLowerCase().includes(w)));
     if (target) list = list.map((c) => ({ c, d: colorDistance(c.screen ?? c.rgb, target) })).sort((a, b) => a.d - b.d).map((x) => x.c);
-    count.textContent = list.length === info.colors.length ? `${info.colors.length} colors` : `${list.length} of ${info.colors.length} colors`;
+    count.textContent = list.length === info.colors.length ? (info.colors.length === 1 ? "1 color" : `${info.colors.length} colors`) : `${list.length} of ${info.colors.length} colors`;
     grid.replaceChildren(
       ...list.map((c) => {
         const s = el("button", { class: "swatch" + (c === selected ? " selected" : "") + (c.isDefault ? " default" : "") + (c.bright ? " is-bright" : ""), style: `background:${c.hex}`, title: `${c.plain}${c.isDefault ? " (default)" : ""}\n${c.name}` });

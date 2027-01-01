@@ -18,18 +18,26 @@ import { composeMaterial } from "./compose";
 import { DefaultMicroblend } from "./edit";
 import { bumpsFor, extraBumps, lookDistance, UncoveredLabel, WearColor, lookOf, matchPicture, ReliefSeen, type DetailLook, type LabelMap, type MatchRegion, type MatchRequest, type MatchResult } from "./match";
 import { loadMicroblends, readMicroblend } from "./microblend";
+import { readPng, writePng } from "./maps";
 import { imageAsPng } from "./material";
-import { colorOrNew, ownSurfacePath, SameColor } from "./newColor";
+import { colorOrNew, ownSurfaceFiles, ownSurfacePath, SameColor } from "./newColor";
+import { writeSurface } from "./newSurface";
+import { regionPatch, type Patch } from "./patch";
 import { MaskSize } from "./masks";
 import { openSetup, withSetup } from "./openSetup";
-import { layeredFileName, layerPart, partFolder, partTile, useSurface, type LayerPartResult, type PartLayer } from "./parts";
+import { layeredFileName, layerPart, partFolder, partTile, partUsed, useSurface, type LayerPartResult, type PartLayer } from "./parts";
 import { onDisk } from "./project";
 
 export interface RegionChoice {
   /** The region, 1 for the largest (as matchPicture numbers them, from 1). */
   region: number;
-  /** The surface: a game path from the match, or words. */
-  surface: string;
+  /** The surface: a game path from the match, or words. Not with `make`. */
+  surface?: string;
+  /**
+   * A surface made from this region of the picture (writeSurface, on its largest piece), for when no game surface looks
+   * like it. Its colors are the picture's own, so `color` is not used. Only for a picture laid out for the part.
+   */
+  make?: boolean;
   /** A preset's name, words or #rrggbb. Default: the match's color for that region on that surface. */
   color?: string;
   roughness?: string;
@@ -74,6 +82,8 @@ export interface BuiltLayer {
   color?: string;
   /** The color was made on a copy of the surface. */
   newColor?: boolean;
+  /** The surface was made from the picture (writeSurface); it repeats at the picture's own scale. */
+  made?: boolean;
   /** With layout tile: the microblend that scatters the layer. */
   microblend?: string;
 }
@@ -118,6 +128,27 @@ function fillLabels(labels: Int16Array, w: number, h: number): Int16Array {
     frontier = next;
   }
   return out;
+}
+
+/**
+ * The label map for cutting a surface's piece: a picture often goes on where the part shows nothing of it, and that is
+ * as good to cut from, so those pixels take the region nearest in color. Not its padding: black, see-through, or one
+ * even color (a generated model's texture is empty there).
+ */
+function spreadLabels(picture: { width: number; height: number; data: Uint8Array }, map: LabelMap, regions: MatchRegion[]): Int16Array {
+  const { width: w, height: h } = map, labs = regions.map((r) => toLab(r.color.rgb));
+  const at = (x: number, y: number) => (Math.min(picture.height - 1, Math.floor(((y + 0.5) * picture.height) / h)) * picture.width + Math.min(picture.width - 1, Math.floor(((x + 0.5) * picture.width) / w))) * 4;
+  return Int16Array.from(map.labels, (l, i) => {
+    if (l !== -1) return l;
+    const x = i % w, y = (i - x) / w, o = at(x, y), d = picture.data;
+    if (d[o + 3] < 128 || (d[o] <= 6 && d[o + 1] <= 6 && d[o + 2] <= 6)) return -1;
+    const near = [[-4, 0], [4, 0], [0, -4], [0, 4]].map(([dx, dy]) => at(Math.max(0, Math.min(w - 1, x + dx)), Math.max(0, Math.min(h - 1, y + dy))));
+    if (near.every((p) => d[p] === d[o] && d[p + 1] === d[o + 1] && d[p + 2] === d[o + 2])) return -1;
+    const lab = toLab([d[o] / 255, d[o + 1] / 255, d[o + 2] / 255]);
+    let best = -1, bd = Infinity;
+    labs.forEach((c, j) => { const e = Math.hypot(lab[0] - c[0], lab[1] - c[1], lab[2] - c[2]); if (e < bd) { bd = e; best = j; } });
+    return best;
+  });
 }
 
 /** The label map for the caller's masks: where the picture is said not to be used but a mask covers it, that mask's region (a used mask is often coarser than they are). */
@@ -188,15 +219,35 @@ export async function buildFromPicture(bridge: BridgeClient, lib: Library, dir: 
   // The tiling the part will wear, read once: the match compares each surface's detail at that size (#36). Not for a
   // picture that repeats, which is not laid out on the part.
   const laidOut = req.layout !== "tile";
+  for (const c of req.choices ?? []) {
+    if (!c.make && !c.surface) throw new Error(`EDGEmat: the choice for region ${c.region} names no surface.`);
+    if (c.make && !laidOut) throw new Error("EDGEmat: one region of a picture that repeats cannot be made a surface: make one of the whole picture (writeSurface; mat_surface) and put it on the part.");
+  }
   const own = req.tile === undefined && laidOut ? await partTile(bridge, archive, req.mesh, req.part) : undefined;
   if (own?.known) req = { ...req, tile: own.tile };
+  // Only the texels the part shows: a generated model's texture is often half empty, and the empty part is no material.
+  const shown = laidOut && !req.used ? await partUsed(bridge, dir, archive, req.mesh, req.part) : undefined;
+  if (shown) req = { ...req, used: shown.file };
   const match = await matchPicture(bridge, lib, dir, { ...req, tile: laidOut ? req.tile : undefined, labels: true, pictures: false }, progress);
   if (own?.known) match.notes.push(own.note);
+  if (shown) match.notes.push(`The part shows ${Math.round(shown.share * 100)}% of the picture (its UVs): only that was matched and compared.`);
   const map = match.labelMap!;
   delete match.labelMap;
+  // The pieces surfaces are made from, cut before anything is written: a region with none large enough stops here.
+  const patches = new Map<number, Patch>();
+  const makes = (req.choices ?? []).filter((c) => c.make && match.regions[c.region - 1]);
+  if (makes.length) {
+    const picture = readPng(await imageAsPng(bridge, fs.readFileSync(req.file), path.extname(req.file) || ".png"));
+    const labels = spreadLabels(picture, map, match.regions);
+    for (const c of makes) {
+      const r = match.regions[c.region - 1], patch = regionPatch(picture, labels, map.width, map.height, r.index, r.color.rgb);
+      if (!patch) throw new Error(`EDGEmat: region ${c.region} (${r.color.plain}) lies in no piece of the picture large enough to make a surface from. Choose a game surface for it.`);
+      patches.set(c.region, patch);
+    }
+  }
   // The surface copies this build adds to the project, so those of a try that is not kept can go again.
   const made = new Set<string>();
-  let best = await buildOnce(bridge, lib, dir, archive, req, folder, progress, match, map, made);
+  let best = await buildOnce(bridge, lib, dir, archive, req, folder, progress, match, map, made, patches);
   const tries = Math.max(1, Math.min(4, Math.round(req.tries ?? 1)));
   if (tries === 1 || !best.difference || match.regions.length < 1) return best;
 
@@ -218,7 +269,7 @@ export async function buildFromPicture(bridge: BridgeClient, lib: Library, dir: 
     const reliefNow = r.candidates.find((c) => c.surface === surfaceOf(region))?.relief ?? 0;
     for (const alt of r.candidates.filter((c) => c.surface !== surfaceOf(region) && c.relief <= Math.max(ReliefSeen, reliefNow)).slice(0, tries - 1)) {
       progress(`Region ${region}: trying ${alt.title}`);
-      const attempt = await buildOnce(bridge, lib, dir, archive, { ...req, choices: [...[...chosen.values()].filter((c) => c.region !== region), { region, surface: alt.surface }] }, folder, () => undefined, match, map, made);
+      const attempt = await buildOnce(bridge, lib, dir, archive, { ...req, choices: [...[...chosen.values()].filter((c) => c.region !== region), { region, surface: alt.surface }] }, folder, () => undefined, match, map, made, patches);
       last = attempt;
       const at = attempt.difference?.regions[region - 1], d = at && r3(offOf(at));
       tried.push(`region ${region}: ${alt.title} ${d ?? "?"}`);
@@ -230,7 +281,7 @@ export async function buildFromPicture(bridge: BridgeClient, lib: Library, dir: 
     }
   }
   // The files on disk are the last attempt's: write the best again when it was not the last.
-  if (last !== best) best = await buildOnce(bridge, lib, dir, archive, { ...req, choices: [...chosen.values()] }, folder, () => undefined, match, map, made);
+  if (last !== best) best = await buildOnce(bridge, lib, dir, archive, { ...req, choices: [...chosen.values()] }, folder, () => undefined, match, map, made, patches);
   dropUnused(archive, made, best);
   if (tried.length) best.notes.push(`Tried other surfaces where a region came out far from the picture (over ${FarRegion}): ${tried.join("; ")}.`);
   progress("Done");
@@ -254,13 +305,13 @@ function dropUnused(archive: string, made: Set<string>, kept: BuildResult): void
 const FarRegion = 0.06;
 
 /** One build: each region's surface, the masks, the material, and its bake against the picture. */
-async function buildOnce(bridge: BridgeClient, lib: Library, dir: string, archive: string, req: BuildRequest, folder: string, progress: Progress, match: MatchResult, map: LabelMap, made: Set<string>): Promise<BuildResult> {
+async function buildOnce(bridge: BridgeClient, lib: Library, dir: string, archive: string, req: BuildRequest, folder: string, progress: Progress, match: MatchResult, map: LabelMap, made: Set<string>, patches: Map<number, Patch>): Promise<BuildResult> {
   const notes: string[] = [];
   const regions: MatchRegion[] = match.regions;
 
   // Each region's surface: the caller's choice, else the best candidate.
   progress("Choosing a surface per region");
-  const layers: (PartLayer & { region: number; share: number; newColor?: boolean })[] = [];
+  const layers: (PartLayer & { region: number; share: number; newColor?: boolean; made?: boolean })[] = [];
   // A surface of the caller's that the match did not list: its bumps to the part's too.
   const ownBumps = (r: MatchRegion, surface: string) => {
     const t = r.bumps && findTemplate(lib, surface);
@@ -268,9 +319,16 @@ async function buildOnce(bridge: BridgeClient, lib: Library, dir: string, archiv
   };
   for (const r of regions) {
     const pick = req.choices?.find((c) => c.region === r.index + 1);
+    if (pick?.make) {
+      const s = await madeFrom(bridge, lib, dir, archive, req, patches.get(r.index + 1)!, r);
+      notes.push(`Region ${r.index + 1}: a surface made from the picture, ${s.surface}, repeating ${s.tile} times across it.`);
+      layers.push({ region: r.index + 1, share: r.share, surface: s.surface, made: true, roughness: pick.roughness ?? s.roughness, metal: pick.metal, bumps: pick.bumps ?? s.bumps, tile: s.tile });
+      continue;
+    }
     const best = r.candidates[0];
-    const fromMatch = pick ? r.candidates.find((c) => c.surface.toLowerCase() === pick.surface.toLowerCase()) : best;
+    const fromMatch = pick ? r.candidates.find((c) => c.surface.toLowerCase() === pick.surface!.toLowerCase()) : best;
     const surface = pick?.surface ?? best.surface;
+    if (r.ownPattern && fromMatch) notes.push(`Region ${r.index + 1}: its pattern is not on ${fromMatch.title}, nor on any surface listed for it: the color matches, the pattern is missing. A surface made from the picture has it (a choice with make).`);
     // The color: the caller's; else the match's preset for that surface when one is close; else the region's own color.
     const preset = fromMatch && !fromMatch.newColor ? fromMatch.color.name : undefined;
     const color = pick?.color ?? preset ?? r.color.hex;
@@ -295,7 +353,7 @@ async function buildOnce(bridge: BridgeClient, lib: Library, dir: string, archiv
     const one = await useSurface(bridge, lib, archive, req.mesh, req.part, { surface: l.surface, color: l.color, roughness: l.roughness, metal: l.metal, bumps: l.bumps, tile: l.tile }, folder, dir);
     const single: BuildResult = {
       written: one.written, setup: one.setup ?? "", mi: one.mi, materialEntry: req.part, match, mask: "",
-      layerList: [{ index: 0, region: 1, share: r3(l.share), surface: l.surface, ...(l.color ? { color: l.color } : {}), ...(l.newColor ? { newColor: true } : {}) }],
+      layerList: [{ index: 0, region: 1, share: r3(l.share), surface: l.surface, ...(l.color ? { color: l.color } : {}), ...(l.newColor ? { newColor: true } : {}), ...(l.made ? { made: true } : {}) }],
       notes: [...match.notes, ...notes, ...one.notes, `${req.given ? "One region given" : "The picture reads as one material"}: one surface on the part, no layers.`],
     };
     await compare(bridge, lib, dir, archive, req, single, map, regions.length, layers.map((x) => x.surface));
@@ -333,13 +391,13 @@ async function buildOnce(bridge: BridgeClient, lib: Library, dir: string, archiv
   progress("Writing the material");
   const strip = (l: (typeof layers)[number]): PartLayer => ({ surface: l.surface, color: l.color, roughness: l.roughness, metal: l.metal, bumps: l.bumps, tile: l.tile });
   const r = await layerPart(bridge, lib, archive, { mesh: req.mesh, part: req.part, appearance: req.appearance, onPart: req.onPart, from: req.from, base: strip(layers[0]), layers: layers.slice(1).map(strip), mask }, folder);
-  const copies = layers.map((l) => l.surface).filter((s) => /\\edgemat\\[^\\]+\.mltemplate$/i.test(s) && fs.existsSync(onDisk(archive, s)));
+  const copies = layers.flatMap((l) => ownSurfaceFiles(archive, l.surface));
   const result: BuildResult = {
     ...r,
     written: [...new Set([mask, ...r.written, ...copies])],
     match,
     mask,
-    layerList: layers.map((l, index) => ({ index, region: l.region, share: r3(l.share), surface: l.surface, ...(l.color ? { color: l.color } : {}), ...(l.newColor ? { newColor: true } : {}) })),
+    layerList: layers.map((l, index) => ({ index, region: l.region, share: r3(l.share), surface: l.surface, ...(l.color ? { color: l.color } : {}), ...(l.newColor ? { newColor: true } : {}), ...(l.made ? { made: true } : {}) })),
     notes: [...match.notes, ...notes, ...r.notes],
   };
 
@@ -347,6 +405,14 @@ async function buildOnce(bridge: BridgeClient, lib: Library, dir: string, archiv
   await compare(bridge, lib, dir, archive, req, result, map, regions.length, layers.map((l) => l.surface));
   progress("Done");
   return result;
+}
+
+/** A region's surface made from its own piece of the picture, with the finish the model gives and, with the part's normal map, the bumps the part calls for. */
+async function madeFrom(bridge: BridgeClient, lib: Library, dir: string, archive: string, req: BuildRequest, patch: Patch, r: MatchRegion): Promise<{ surface: string; tile: number; roughness?: string; bumps?: string }> {
+  const s = await writeSurface(bridge, archive, { name: `${path.basename(req.file, path.extname(req.file)).replace(/^own-|_d\d*$/gi, "")} ${r.color.plain}`, image: writePng(patch.image), metal: (req.metal ?? 0) >= 0.5, made: { file: req.file } });
+  await loadSurfaceTextures(bridge, lib, dir, [s.surface]);
+  const tens = req.roughness === undefined ? undefined : Math.max(1, Math.min(9, Math.round(req.roughness * 10))) * 10;
+  return { surface: s.surface, tile: Math.round((1 / patch.share) * 100) / 100, ...(tens ? { roughness: `rough_${tens}` } : {}), ...(r.bumps ? { bumps: bumpsFor(dir, s.template, r.bumps) } : {}) };
 }
 
 /** Each game microblend's pattern, measured as a picture's detail is (lookOf on its alpha, at most 128 a side); cached for the session. */
@@ -436,6 +502,8 @@ async function compare(bridge: BridgeClient, lib: Library, dir: string, archive:
         side.data[(y * side.width + x) * 4 + 3] = 255;
         side.data[(y * side.width + w + 8 + x) * 4 + 3] = 255;
         const j = map.labels[i];
+        // Nothing shows what lies outside the part's own pieces: greyed out, so only what counts is looked at.
+        if (j === -1) for (const o of [x, w + 8 + x]) side.data.set([40, 40, 44], (y * side.width + o) * 4);
         if (j < 0) continue;
         const pl = toLab(p), bl = toLab(b);
         const d = Math.hypot(pl[0] - bl[0], pl[1] - bl[1], pl[2] - bl[2]);

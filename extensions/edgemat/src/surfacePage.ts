@@ -2,8 +2,9 @@
 // Game Materials. One tab is reused as the modder clicks around, until "Keep open" detaches it. The page shows
 // the cached thumbnail at once and swaps in larger images as REDbridge makes them.
 
+import * as path from "node:path";
 import * as vscode from "vscode";
-import { describeSurface, imageFile, textureImage, thumbnailFile, type BridgeClient, type Microblend, type Template, packCube, surfaceSetup, type Library } from "./core";
+import { describeSurface, imageFile, textureImage, thumbnailFile, type BridgeClient, type Microblend, type Template, ownTextureFile, wholeTexture, packCube, surfaceSetup, type Library } from "./core";
 import { viewInShadowBox } from "./shadowBoxView";
 import type { PageData } from "./webview/surface";
 import ButtonCss from "../media/buttons.css";
@@ -101,15 +102,19 @@ export class SurfacePages {
         render(images);
         return;
       }
-      const t = describeSurface(subject.template).textures;
+      const t = describeSurface(subject.template).textures, own = (texture: string) => ownTextureFile(subject.template.path, texture);
       const color = t.find((x) => x.kind === "color")!, normal = t.find((x) => x.kind === "normal")!;
       // The main image is tinted on the page, so it keeps light tones (soft contrast).
-      const main = !color.isDefault && color.path ? await textureImage(bridge, dir, color.path, MainSize, "color", "soft") : undefined;
-      images.image = file(main ?? (!normal.isDefault && normal.path ? await textureImage(bridge, dir, normal.path, MainSize, "relief", "soft") : undefined)) ?? images.image;
+      // A surface made from a picture shows the picture as it is.
+      const made = color.path ? own(color.path) : undefined;
+      const main = color.path && made
+        ? path.basename(await wholeTexture(bridge, dir, { gamePath: color.path, from: made }))
+        : !color.isDefault && color.path ? await textureImage(bridge, dir, color.path, MainSize, "color", "soft") : undefined;
+      images.image = file(main ?? (!normal.isDefault && normal.path ? await textureImage(bridge, dir, normal.path, MainSize, "relief", "soft", own(normal.path)) : undefined)) ?? images.image;
       render(images);
       for (const tex of t) {
         if (tex.isDefault || !tex.path || this.shown.get(p) !== id) continue;
-        images.textures[tex.kind] = file(await textureImage(bridge, dir, tex.path, TextureSize, tex.kind === "normal" ? "relief" : "color"));
+        images.textures[tex.kind] = file(await textureImage(bridge, dir, tex.path, TextureSize, tex.kind === "normal" ? "relief" : "color", "full", own(tex.path)));
       }
       images.texturesDone = true;
       render(images);

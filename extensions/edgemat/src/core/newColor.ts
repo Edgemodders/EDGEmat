@@ -9,9 +9,9 @@ import * as path from "node:path";
 import { loadSurfaceTextures, surfaceMeanLinear } from "./bake";
 import type { BridgeClient } from "./bridgeClient";
 import { parseColor, type Rgb } from "./colors";
-import { addOwnTemplate, findTemplate, isOwnTemplate, parseTemplate, type Library, type Template } from "./library";
+import { addOwnTemplate, findTemplate, isOwnTemplate, ownTemplateArchive, parseTemplate, type Library, type Template } from "./library";
 import { onDisk } from "./project";
-import { describeSurface, nearestColors } from "./surface";
+import { describeSurface, nearestColors, setSurfaceMean } from "./surface";
 
 const toLinear = (v: number) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
 const hex2 = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, "0");
@@ -48,6 +48,12 @@ export async function readOwnTemplates(bridge: BridgeClient, archive: string, su
       if (!r.json) continue;
       const t = parseTemplate(s, JSON.parse(r.json));
       addOwnTemplate(t, archive);
+      // One made from a picture (newSurface.ts): its texture's mean, so its color reads as the picture's.
+      const record = `${onDisk(path.resolve(archive, "..", "raw"), s.replace(/\.mltemplate$/i, ""))}.edgemat.json`;
+      if (t.textures.color && fs.existsSync(record)) {
+        const mean = JSON.parse(fs.readFileSync(record, "utf8")).mean;
+        if (Array.isArray(mean) && mean.length === 3) setSurfaceMean(t.textures.color, mean as Rgb);
+      }
       read.push(t);
     } catch {
       // Left to the setup's description, which says the surface is missing.
@@ -190,7 +196,7 @@ export async function mergeOwnSurface(bridge: BridgeClient, from: string, to: st
 }
 
 /** What writeSurface puts beside a made surface: its textures, and in source\raw their pictures and the record. */
-const Beside = { archive: ["_d.xbm", "_n.xbm", "_r.xbm"], raw: ["_d.png", "_n.png", "_r.png", ".edgemat.json"] };
+const MadeFiles = { archive: ["_d.xbm", "_n.xbm", "_r.xbm"], raw: ["_d.png", "_n.png", "_r.png", ".edgemat.json"] };
 
 /**
  * Brings a surface of the mod's own from one source\archive folder into another: mergeOwnSurface, and for one
@@ -207,10 +213,23 @@ export async function bringSurface(bridge: BridgeClient, from: string, to: strin
     fs.copyFileSync(a, b);
     return true;
   };
-  for (const s of Beside.archive) if (copy(onDisk(from, base + s), onDisk(to, base + s))) written.push(base + s);
+  for (const s of MadeFiles.archive) if (copy(onDisk(from, base + s), onDisk(to, base + s))) written.push(base + s);
   const raw = (archive: string) => onDisk(path.resolve(archive, "..", "raw"), base);
-  for (const s of Beside.raw) copy(raw(from) + s, raw(to) + s);
+  for (const s of MadeFiles.raw) copy(raw(from) + s, raw(to) + s);
   return written;
+}
+
+/** The project's own files a surface needs, as game paths: a copy with colors added, or one made from a picture with its textures. None for a game surface. */
+export function ownSurfaceFiles(archive: string, surface: string): string[] {
+  if (!/\.mltemplate$/i.test(surface) || !fs.existsSync(onDisk(archive, surface))) return [];
+  const base = surface.replace(/\.mltemplate$/i, "");
+  return [surface, ...MadeFiles.archive.map((s) => base + s).filter((p) => fs.existsSync(onDisk(archive, p)))];
+}
+
+/** A surface's texture as the project's own file, when it is one (a surface made from a picture); undefined for the game's. */
+export function ownTextureFile(surface: string, texture: string): string | undefined {
+  const archive = ownTemplateArchive(surface), file = archive && onDisk(archive, texture);
+  return file && fs.existsSync(file) ? file : undefined;
 }
 
 /** Whether a surface path is a project's copy made by addSurfaceColor (it lives in an edgemat folder). */

@@ -388,6 +388,12 @@
         "icon": "$(layers)"
       },
       {
+        "command": "edgemat.makeSurface",
+        "title": "Make a Surface from a Picture...",
+        "category": "EDGEmat",
+        "icon": "$(file-media)"
+      },
+      {
         "command": "edgemat.matchPicturePart",
         "title": "Match a Picture...",
         "category": "EDGEmat",
@@ -752,6 +758,11 @@
           "group": "make@5"
         },
         {
+          "command": "edgemat.makeSurface",
+          "when": "view =~ /^edgemat\\.(find|desk)$/ && viewItem =~ /edgemat\\.part /",
+          "group": "make@7"
+        },
+        {
           "command": "edgemat.matchPicturePart",
           "when": "view =~ /^edgemat\\.(find|desk)$/ && viewItem =~ /edgemat\\.part /",
           "group": "make@6"
@@ -930,6 +941,10 @@
         },
         {
           "command": "edgemat.composeMaterial",
+          "when": "false"
+        },
+        {
+          "command": "edgemat.makeSurface",
           "when": "false"
         },
         {
@@ -1140,6 +1155,7 @@
     "compose-check": "node scripts/compose-check.mjs",
     "looks-check": "node scripts/looks-check.mjs",
     "match-check": "node scripts/match-check.mjs",
+    "make-surface-check": "node scripts/make-surface-check.mjs",
     "width-check": "node scripts/width-check.mjs",
     "cube-check": "node scripts/cube-check.mjs",
     "check:wiki": "node scripts/wiki-check.mjs"
