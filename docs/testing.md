@@ -1699,6 +1699,19 @@ Added 2027-01-01 (design, "Match a picture", T3). A script can run it, and it co
 |---|---|
 | 2027-01-01, Claude by script, on the final code, VS Code 1.151.1, REDcode main 385fd3f, REDbridge 0.25.0 | **Passed**, all nine: SF1 to SF3 and SF9 on the dumpster, SF4 to SF8 on EDGEfab's vending machine. Found on the way and fixed: the empty part of a model's texture was matched as material; a part matched once did not offer the model's own texture again; the surface's page tinted the picture with its own color, then showed it too pale. The last change, the Desk's row saying "one surface" in place of "a game surface", was made after this run and not looked at again |
 
+**By the owner** (EM24, when they like; it does not hold 0.6.0). F5 with **Run EDGEmat**, no game.
+
+| # | Do | Expect |
+|---|---|---|
+| SP1 | EDGEmat's side bar › **Game Items** › the magnifier › type `medium_dumpster_a`, Enter. On the line `medium_dumpster_a.mesh` press its **+**. On the **Desk** (top of the side bar), open that line, then the look `default` | Three materials; the body is the first, `ml_medium_dumpsters_masksset_all` |
+| SP2 | Right-click the body › **Make a Surface from a Picture...** › `E:\Modding\Cyberpunk 2077\Projects\EDGEmat_MatchTest\planks.png` › **Satin** › **Strong** › type `old planks`, Enter | A message: the body now wears old planks, a surface made from the picture |
+| SP3 | Right-click `medium_dumpster_a.mesh` › **View in 3D** | **Look:** does the dumpster look made of wooden boards, with dark gaps between them? |
+| SP4 | Right-click the body › **Make a Surface from a Picture...** again, with a picture of your own: a photo of a wall, cloth or metal, taken straight on. Choose its shine and bumps | **Look:** does the dumpster now look made of that material, with no clear seam where the picture repeats? |
+
+| Run | Result |
+|---|---|
+| | Not run yet |
+
 ### A new surface in the game
 
 Added 2026-12-30 (design, "Match a picture", T3's first step). Does the game draw a surface that is a mod's own, its `.mltemplate` and its textures both? `npm run build`, then `node scripts/game-surface-check.mjs --project "E:\Modding\Cyberpunk 2077\Projects\EDGEmat_SurfaceCheck"`: three floor panels (`edgemat\tests\surface\panel_a_picture.mesh`, `panel_b_surface.mesh`, `panel_c_red.mesh`) with one picture, boards of four browns with a blue L.
