@@ -46,8 +46,8 @@ The view called **Find** in the older steps and results below is **Game Items** 
 | [Wardrobe Designer: the owner's sitting](#wardrobe-designer-the-owners-sitting) | By hand, in the game | What is left of the two tests above it, for Wardrobe Designer's first release (EM8) | 2026-12-30 | **Partly run** (left for the owner: six free steps, three paid ones). WS1 passed by EDGEweb's run, 2026-12-30 |
 | [Wardrobe Designer patterns with GPT Image](#wardrobe-designer-patterns-with-gpt-image) | By hand, in the game with REDnode, REDagent and an OpenAI key | W2 | 2026-11-02 | **Passed** (owner, in the game): sharp, even dots front and back, none faded ("much better than Gemini"); REDnode asked for the OpenAI key once; the switch works and is saved. Not seen: a restart with Gemini chosen |
 | [Parts check](#parts-check) | From `node scripts/parts-check.mjs` | #12 | 2026-11-18 | **Passed** (Claude, outside the game, on a copy of EDGEfab's vending machine): 9 parts listed; red car paint on one (a one-layer setup, nothing embedded, tiling 5.9 from the part's size); 331 of the game's 10,660 materials suit any shape (read in 9 s); bulletproof glass on another; a decal refused; a third back on the model's texture; packed |
-| [An unused REDbridge ends](#an-unused-redbridge-ends) | `npm run bridge-rest-check`, then by script in an editor without REDcode | #38, before 0.6.0 | 2027-01-01 | **Partly run**: the check passed; UR1 to UR3 are for a script |
-| [Open In... from other tools](#open-in-from-other-tools) | Unit test, then by script with REDcode's main | #39, before 0.6.0 | 2027-01-01 | **Partly run**: the unit test and both readers passed; OE1 to OE3 are for a script |
+| [An unused REDbridge ends](#an-unused-redbridge-ends) | `npm run bridge-rest-check`, then by script in an editor without REDcode | #38, before 0.6.0 | 2027-01-01 | **Passed**: the check, and UR1 to UR3 (passed by EDGEweb's run) |
+| [Open In... from other tools](#open-in-from-other-tools) | Unit test, then by script with REDcode's main | #39, before 0.6.0 | 2027-01-01 | **Passed**: the unit test and REDcode's reader, and OE1 to OE3 (passed by EDGEweb's run) |
 | [New material on a prop's part](#new-material-on-a-props-part) | From `npm run new-part-check -- <project>`, then by hand, F5 or Ctrl+F5, with REDcode | #37, before 0.6.0 | 2026-12-31 | **Passed**: the check, and NP1 to NP6 (passed by EDGEweb's run) |
 | [Game materials on a prop's parts](#game-materials-on-a-props-parts) | By hand, F5, with REDcode; then in the game with EDGEbuilder | #12, before EDGEfab 0.1.0 | 2026-11-18 | **Passed**, all 11 steps (owner) |
 | [Desk parts check](#desk-parts-check) | From `npm run desk-parts-check` | Desk part commands; a made surface's textures go along | 2026-12-30 | **Passed** (Claude, outside the game, on the s1_055 sneakers with a scratch Desk and project; step 6 added 2026-12-30) |
@@ -913,7 +913,7 @@ In the editor (a script can run it; it costs nothing; the game is not needed). B
 | Run | Result |
 |---|---|
 | 2027-01-01, Claude, the check, REDbridge 0.25.0 | **Passed.** Idle: the process ended, and the next call started it again and read a game file in 6.7 s. Stop REDbridge: busy right after a call, documents with one open, an old or odd request left alone, freed when unused. The process that reads the shared keys ends after its last read. The MCP server: two calls at once start one REDbridge, a request frees it, and its next call works. Smoke and unit tests pass |
-| | UR1 to UR3 not run yet |
+| 2027-01-01, EDGEweb by script, `edgemat-main-556e681.vsix` | **UR1 to UR3 passed.** One REDbridge started, Game Materials built in 32.3 s. Asked while it built: busy; asked when unused: freed in 0.3 s, the process gone. A setup then opened with its picture, REDbridge started again. Seen: after drawing that setup the process held 3.3 GB, 1.2 to 1.7 GB before |
 
 ### Open In... from other tools
 
@@ -930,7 +930,7 @@ In the editor (a script can run it; the game is not needed). Before: EDGEmat's b
 | Run | Result |
 |---|---|
 | 2027-01-01, Claude, outside the editor | **Passed.** The unit test; REDcode's own reader (`opens.ts` at 6efd63b) takes the entry with nothing skipped, its label "Open in EDGEmat", a setup and a surface as first choice and a mesh after |
-| | OE1 to OE3 not run yet |
+| 2027-01-01, EDGEweb by script, `edgemat-main-556e681.vsix` beside REDcode's main | **OE1 to OE3 passed.** A setup lists **Open in EDGEmat**, then **Open in REDcode**, and opens on the Desk and in the setup editor; the mesh is on the Desk with its looks; the surface's page opens |
 
 ### New material on a prop's part
 
