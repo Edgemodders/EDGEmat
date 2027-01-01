@@ -2,7 +2,7 @@
 
 What has been done on EDGEmat, what was decided and why, and what is open. Newest first within each section. Read this to catch up without asking. The [design](design.html) and the [behavior spec](design/behavior.html) hold the full detail.
 
-Last updated 2026-12-31.
+Last updated 2027-01-01.
 
 ## At a glance
 
@@ -10,7 +10,7 @@ Last updated 2026-12-31.
 |---|---|
 | Released | **0.5.0, 2026-12-20**: the VS Code Marketplace, Open VSX, GitHub, Nexus and npm (the MCP server and the core package) |
 | On main, for 0.6.0 | The Looks editor, Match a Picture, View in Shadow Box, actions on a part in REDcode's 3D view, Search and Filter in every view, Connect an Assistant for more apps |
-| 0.6.0 waits on | Your test EM21 (Connect an Assistant), REDcode's release with its #57, and your go |
+| 0.6.0 waits on | Your test EM21 (Connect an Assistant), three script steps for #38, REDcode's release with its #57, and your go |
 | Phases | M0 to M3 done. **M4 Make**, **M5 Preview** and **M6 Beyond mlsetup** in progress. M7 Ship planned, with the stores, npm and Nexus done early |
 | Wardrobe Designer | W0 to W2 done, **W3 Reshape** in progress. Its first release (0.1.0) waits on EM8, EM2, then its install test |
 | Next up | Making a new surface when no game surface fits (T3): its core and its check project are built; the check in the game is next. Match a Picture reads thin lettering since 2026-12-30 |
@@ -21,7 +21,7 @@ Last updated 2026-12-31.
 | To-do | Why | Since |
 |---|---|---|
 | Run CA4, [Connect an Assistant](https://claude.ai/artifact/2BK6w824fva8D1Hf4NKwVY#EM21) on your own PC (EM21, five short steps with Claude Code and Claude Desktop, no game) | The last test before 0.6.0 | 2026-12-26 |
-| One sitting in the game, about 10 minutes, with a script (EM23, [the steps](https://claude.ai/artifact/2BK6w824fva8D1Hf4NKwVY#EM23)): does the game draw a surface made from a picture, and does Match a Picture run as a REDnode service? It needs your yes first: one archive put into the running game by the Shadow Box, and one development folder in REDnode, both taken out afterwards | The next steps of Match a picture (T3 and T4). It does not hold 0.6.0 | 2026-12-31 |
+| One sitting in the game, about 10 minutes, with a script (EM23, [the steps](https://claude.ai/artifact/2BK6w824fva8D1Hf4NKwVY#EM23)): does the game draw a surface made from a picture, and does Match a Picture run as a REDnode service? You said yes to both on 2026-12-31 (one archive put into the running game by the Shadow Box, and one development folder in REDnode, both taken out afterwards). EDGEweb tells you when | The next steps of Match a picture (T3 and T4). It does not hold 0.6.0 | 2026-12-31 |
 | ~~Answer step 5's look in "Layers on a prop's part" on EDGEweb's Overnight Results page, **Looks to judge**: two pictures of the vending machine in REDcode's 3D view, `weathered` then `default`; "is the machine's outer shell (the body) a patchwork of rust, dirt and red, while every other part looks the same as on the second picture?" (EM11)~~ **Done 2026-12-12** (owner: "Yes"; the test passed) | The last step of 0.4.0's tests; every other step ran as expected | 2026-12-06 |
 | Answer four looks side by side with the game (steps on [Current Tests](https://claude.ai/artifact/2BK6w824fva8D1Hf4NKwVY#EM13)): ~~skin's SK4~~ **passed 2026-12-15**; ~~eyes' EV4~~ **passed 2026-12-16**; hair's HV4 (Takemura's hair, `hh_085_ma__takemura.mesh`, in REDcode's 3D view beside the game; **not ready**: first the [hair check](testing.html#hair-check) in your game, a few minutes on a throwaway save), ~~the clear coat's CC3~~ **passed 2026-12-17** on your Type-66 Avenger and ~~the decals' DC4~~ **passed 2026-12-17**, by REDcode's steps "Side by side with the game (CC3, DC4)", GS1 to GS7 in REDcode's `docs/testing.md` (EM13; CC1 answered yes on the pictures 2026-12-09) | "Clear coat in the 3D view" and "Mesh decals in the 3D view" wait only on these; both are 0.4.0 tests | 2026-12-09 |
 | Look again at CC1 in the editor yourself (your ask, 2026-12-09): it is GS2 in REDcode's side-by-side steps (above, EM13), so it can be done in the same sitting: the Quadra Turbo-R body `v_sport1_quadra_turbo__ext01_body_01.mesh`, look `player`, in REDcode's 3D view under **Fixed light**, turned: do the grey panels show a glossy sheen that moves as the view turns, while the gold trims and the black rubber do not? (EM14) | Kept for you to come back to; your yes on the pictures already counts for CC1 (say if you want it to hold 0.4.0) | 2026-12-09 |
@@ -77,6 +77,7 @@ Last updated 2026-12-31.
 
 | What | Detail |
 |---|---|
+| **2027-01-01: an unused REDbridge ends (#38)** | Each one holds about 1 GB, and 54 of them held 59 GB on your PC. EDGEmat's own now end after a while without use, start again by themselves, and answer REDcode's **Stop REDbridge**. Checked with the real REDbridge; three steps in an editor go to the script |
 | **2026-12-31: Replace changes every part it says it does** | EDGEweb's script passed the two steps on names. It found that when two parts wear one material, **Replace** gave the second part the new color but the old bumps. Mended the same night, and its step passed by EDGEweb's script too |
 | **2026-12-31: Match a picture as a REDnode service (T4)** | The service method you asked for on 2026-12-22: another REDnode app hands over a picture and gets the closest game materials, or a layered material built from it on a mesh. Built, and passed outside the game. It is not loaded in your game: that waits for you. REDagent gets the same through EDGEmat's own tools once REDnode carries 0.6.0 |
 | **2026-12-31: #37 passed in the editor; names no longer collide** | EDGEweb's script ran the three steps: all passed. It also found that a second picture kept the first one's name, and adding it would have overwritten the first material on every part that wears it. EDGEmat asks now; two steps for that go to the script |

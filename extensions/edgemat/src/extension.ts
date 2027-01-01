@@ -6,7 +6,7 @@ import * as vscode from "vscode";
 import type { EDGEmatApi, MaterialsChange } from "./api";
 import * as path from "node:path";
 import * as fs from "node:fs";
-import { addToInventory, itemsWearing, namedMaterials, projectArchive, propRecord, backToModel, BridgeClient, buildLibrary, defaultCacheDir, Desk, deskLabel, deskProjectName, findGames, findTemplate, gamePathInProject, isCurrent, isFilePath, isGameFolder, layerPart, loadLibrary, meshDecal, onDisk, partsOf, projectAt, liveUniforms, materialsFromModel, renderMaterials, resolveBridge, resolveGame, suffixFor, useGameMaterial, useSurface, type DeskConflict, type GameChoice, type Library, type OpenedSetup, type Project } from "./core";
+import { addToInventory, answerFree, IdleMs, itemsWearing, namedMaterials, projectArchive, propRecord, backToModel, BridgeClient, buildLibrary, defaultCacheDir, Desk, deskLabel, deskProjectName, findGames, findTemplate, gamePathInProject, isCurrent, isFilePath, isGameFolder, layerPart, loadLibrary, meshDecal, onDisk, partsOf, projectAt, liveUniforms, materialsFromModel, renderMaterials, resolveBridge, resolveGame, suffixFor, useGameMaterial, useSurface, type DeskConflict, type GameChoice, type Library, type OpenedSetup, type Project } from "./core";
 import { registerPartCommands } from "./partCommands";
 import { matchPictureCommand } from "./matchCommand";
 import { loadSurfaceMeans } from "./core";
@@ -92,6 +92,8 @@ let view: LibraryView;
 let tree: vscode.TreeView<unknown>;
 let ownBridge: BridgeClient | undefined;
 let ownBridgeGame: string | undefined;
+/** EDGEmat's own bridge while it starts: two callers at once get one process, not two. */
+let bridgeStarting: { game: string; bridge: Promise<BridgeClient | undefined> } | undefined;
 let sharedBridge: BridgeClient | undefined;
 let building: Promise<void> | undefined;
 const cacheDir = defaultCacheDir();
@@ -165,18 +167,34 @@ async function getBridge(game: GameChoice): Promise<BridgeClient | undefined> {
   }
   sharedBridge = undefined;
   if (ownBridge?.running && ownBridgeGame === game.path) return ownBridge;
+  if (bridgeStarting?.game !== game.path) {
+    const one = (bridgeStarting = { game: game.path, bridge: startBridge(game) });
+    const done = () => {
+      if (bridgeStarting === one) bridgeStarting = undefined;
+    };
+    one.bridge.then(done, done);
+  }
+  return bridgeStarting!.bridge;
+}
+
+async function startBridge(game: GameChoice): Promise<BridgeClient | undefined> {
   ownBridge?.stop();
   const choice = resolveBridge(settings);
   if (!choice) return undefined;
   log(`Starting REDbridge from ${choice.exe} (${choice.from}) for ${game.path}`);
-  const b = new BridgeClient({ exe: choice.exe, gamePath: game.path, dotnetRoot: choice.dotnetRoot });
+  const b = new BridgeClient({ exe: choice.exe, gamePath: game.path, dotnetRoot: choice.dotnetRoot, idleMs: IdleMs.window });
   b.on("log", (line) => output.appendLine(`  bridge | ${line}`));
   b.on("exit", (code) => log(`REDbridge exited (${code}); it restarts when needed`));
   b.on("error", (e) => log(`REDbridge could not start: ${e.message}`));
   b.start();
-  const info = await b.info();
-  if (!info.gameLoaded) await b.load(game.path);
-  log(`REDbridge ${info.version}, WolvenKit ${info.wolvenKit}`);
+  try {
+    const info = await b.info();
+    if (!info.gameLoaded) await b.load(game.path);
+    log(`REDbridge ${info.version}, WolvenKit ${info.wolvenKit}`);
+  } catch (e) {
+    b.stop();
+    throw e;
+  }
   ownBridge = b;
   ownBridgeGame = game.path;
   return b;
@@ -943,6 +961,8 @@ export function activate(context: vscode.ExtensionContext): EDGEmatApi {
       }
     }),
     { dispose: () => ownBridge?.stop() },
+    // REDcode's Stop REDbridge (#38). REDcode's own bridge, when EDGEmat uses that one, is REDcode's to answer for.
+    answerFree(() => ownBridge, () => vscode.workspace.name),
   );
 
   /**

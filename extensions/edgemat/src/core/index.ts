@@ -2,6 +2,7 @@
 // bundle it as they are.
 
 export { BridgeClient, type BridgeOptions } from "./bridgeClient";
+export { answerFree, IdleMs } from "./bridgeRest";
 export { findGames, isGameFolder } from "./gameFinder";
 export { BridgeExeName, defaultCacheDir, resolveBridge, resolveGame, vscodeUserSettings, type BridgeChoice, type GameChoice, type OtherTools, type SettingsReader } from "./config";
 export {

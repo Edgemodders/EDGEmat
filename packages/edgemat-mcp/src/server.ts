@@ -20,7 +20,7 @@ import { z } from "zod";
 import {
   addSurfaceColor, CloseColor, composeMaterial, findTemplate, addToInventory, applyLayerEdit, BridgeClient, buildLibrary, defaultCacheDir, Desk, deskLabel, describeSurface, findSurface, gamePathInProject, isGameFile, itemMaterials, itemsWearing, loadItems, meshesToPoint, meshesUsing, meshMaterials, newPathFor, openSetup, patchFromWords, projectAt,
   saveToProject, searchItems, isCurrent, isGameFolder, loadLibrary, loadMicroblends, nearestColors, parseColor, plainColorName, resolveBridge, resolveGame, searchMicroblends, searchTemplates, suffixFor, vscodeUserSettings, withSetup,
-  applyMaterial, materialsFromModel, applyPatterns, applyRecipe, describeLook, RestyleBrief, generateTexture, envKey, imageAsPng, keysBridgeExe, KeysBridge, McpKeyCaller, type KeyService, freeMaterialName, makeMaterial, materialSlug, texturePrompt, Services,
+  answerFree, IdleMs, applyMaterial, materialsFromModel, applyPatterns, applyRecipe, describeLook, RestyleBrief, generateTexture, envKey, imageAsPng, keysBridgeExe, KeysBridge, McpKeyCaller, type KeyService, freeMaterialName, makeMaterial, materialSlug, texturePrompt, Services,
   bridgeOver, loadReshape, readPng, reshapeBack, reshapeChange, reshapeFit, reshapeModel, reshapeViews, resize, Tripo, writePng,
   addLook, changedLooks, hidePart, ownMaterial, readLooks, removeLook, renameLook, setLookMaterial, type LookResult,
   backToGame, backToModel, deskPartFolder, dropPartFiles, gameMaterials, layerPart, partsOf, searchGameMaterials, useGameMaterial, useSurface, meshDecal, matchPicture, loadSurfaceMeans, buildFromPicture, packCube, packMesh, readSetup, surfaceSetup, type Preview, projectArchive, inOwnArchive,
@@ -67,21 +67,38 @@ function rednodeBridge(): BridgeClient | undefined {
   });
 }
 const shared = rednodeBridge();
+// REDcode's Stop REDbridge (#38): only this server's own; REDnode's is REDnode's to answer for.
+if (!shared) answerFree(() => bridge, () => "assistant");
 
 async function getBridge(): Promise<BridgeClient> {
   if (shared) return shared;
   if (bridge?.running) return bridge;
+  // Two tools called at once get one process, not two.
+  return (bridgeStarting ??= startBridge().finally(() => (bridgeStarting = undefined)));
+}
+let bridgeStarting: Promise<BridgeClient> | undefined;
+
+async function startBridge(): Promise<BridgeClient> {
   const game = await resolveGame(settings, {}, true);
   if (!game || !isGameFolder(game.path)) throw new Error("No Cyberpunk 2077 folder found. Pass --game, or set edgemat.gamePath or redcode.gamePath in VS Code.");
   const choice = resolveBridge(settings);
   if (!choice) throw new Error("REDbridge.exe not found. Pass --bridge, or set edgemat.bridgePath or redcode.bridgePath in VS Code.");
   log(`starting ${choice.exe} for ${game.path}`);
-  const b = new BridgeClient({ exe: choice.exe, gamePath: game.path, dotnetRoot: choice.dotnetRoot });
+  const b = new BridgeClient({ exe: choice.exe, gamePath: game.path, dotnetRoot: choice.dotnetRoot, idleMs: IdleMs.assistant });
   b.on("log", (line) => log(`bridge | ${line}`));
   b.on("exit", () => (bridge = undefined));
+  b.on("error", (e) => {
+    log(`REDbridge could not start: ${e.message}`);
+    bridge = undefined;
+  });
   b.start();
-  const info = await b.info();
-  if (!info.gameLoaded) await b.load(game.path);
+  try {
+    const info = await b.info();
+    if (!info.gameLoaded) await b.load(game.path);
+  } catch (e) {
+    b.stop();
+    throw e;
+  }
   bridge = b;
   return b;
 }
@@ -672,7 +689,7 @@ const materialOutResult = (r: MaterialResult, project: string) => ({
 const HowToSetKey = "In VS Code: REDcode's Keys view, Set Key on the service (every EDGE tool shares it), or EDGEmat: Set Image Service Key. Or set GEMINI_API_KEY or OPENAI_API_KEY in this server's environment.";
 const KeyNames: Record<KeyService, string> = { gemini: Services.gemini.name, openai: Services.openai.name, tripo: "Tripo" };
 
-/** REDbridge for the key store, started on the first key read and kept while the server runs. */
+/** REDbridge for the key store, started on a key read and ended a minute after the last one. */
 let keysBridge: KeysBridge | undefined;
 
 /**

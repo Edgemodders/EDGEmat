@@ -48,8 +48,10 @@ export class KeysBridge {
   private child?: ChildProcess;
   private connection?: MessageConnection;
   private stderr: string[] = [];
+  private calls = 0;
+  private idle?: NodeJS.Timeout;
 
-  constructor(private readonly o: { exe: string; args?: string[]; dotnetRoot?: string; timeoutMs?: number }) {}
+  constructor(private readonly o: { exe: string; args?: string[]; dotnetRoot?: string; timeoutMs?: number; idleMs?: number }) {}
 
   get(service: KeyService, tool: string): Promise<KeyRead> {
     return this.call<KeyRead>("keys.get", { service, tool });
@@ -64,6 +66,7 @@ export class KeysBridge {
   }
 
   close(): void {
+    clearTimeout(this.idle);
     const child = this.child;
     this.child = undefined;
     this.connection?.dispose();
@@ -95,6 +98,8 @@ export class KeysBridge {
   }
 
   private call<T>(method: string, params: Record<string, unknown>): Promise<T> {
+    clearTimeout(this.idle);
+    this.calls++;
     const connection = this.start();
     const child = this.child!;
     let timer: NodeJS.Timeout | undefined;
@@ -115,6 +120,8 @@ export class KeysBridge {
       clearTimeout(timer);
       child.off("error", onError!);
       child.off("exit", onExit!);
+      // Ended a minute after the last read (it holds memory of its own); the next one starts it again.
+      if (--this.calls === 0) (this.idle = setTimeout(() => this.close(), this.o.idleMs ?? 60_000)).unref();
     });
   }
 }

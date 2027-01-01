@@ -46,6 +46,7 @@ The view called **Find** in the older steps and results below is **Game Items** 
 | [Wardrobe Designer: the owner's sitting](#wardrobe-designer-the-owners-sitting) | By hand, in the game | What is left of the two tests above it, for Wardrobe Designer's first release (EM8) | 2026-12-30 | **Partly run** (left for the owner: six free steps, three paid ones). WS1 passed by EDGEweb's run, 2026-12-30 |
 | [Wardrobe Designer patterns with GPT Image](#wardrobe-designer-patterns-with-gpt-image) | By hand, in the game with REDnode, REDagent and an OpenAI key | W2 | 2026-11-02 | **Passed** (owner, in the game): sharp, even dots front and back, none faded ("much better than Gemini"); REDnode asked for the OpenAI key once; the switch works and is saved. Not seen: a restart with Gemini chosen |
 | [Parts check](#parts-check) | From `node scripts/parts-check.mjs` | #12 | 2026-11-18 | **Passed** (Claude, outside the game, on a copy of EDGEfab's vending machine): 9 parts listed; red car paint on one (a one-layer setup, nothing embedded, tiling 5.9 from the part's size); 331 of the game's 10,660 materials suit any shape (read in 9 s); bulletproof glass on another; a decal refused; a third back on the model's texture; packed |
+| [An unused REDbridge ends](#an-unused-redbridge-ends) | `npm run bridge-rest-check`, then by script in an editor without REDcode | #38, before 0.6.0 | 2027-01-01 | **Partly run**: the check passed; UR1 to UR3 are for a script |
 | [New material on a prop's part](#new-material-on-a-props-part) | From `npm run new-part-check -- <project>`, then by hand, F5 or Ctrl+F5, with REDcode | #37, before 0.6.0 | 2026-12-31 | **Passed**: the check, and NP1 to NP6 (passed by EDGEweb's run) |
 | [Game materials on a prop's parts](#game-materials-on-a-props-parts) | By hand, F5, with REDcode; then in the game with EDGEbuilder | #12, before EDGEfab 0.1.0 | 2026-11-18 | **Passed**, all 11 steps (owner) |
 | [Desk parts check](#desk-parts-check) | From `npm run desk-parts-check` | Desk part commands; a made surface's textures go along | 2026-12-30 | **Passed** (Claude, outside the game, on the s1_055 sneakers with a scratch Desk and project; step 6 added 2026-12-30) |
@@ -894,6 +895,25 @@ Added 2026-11-18 (EDGEmat #12): the core of game materials on a prop's parts (`p
 |---|---|
 | 2026-11-18, Claude, on `Projects\EDGEmat_PartsCheck` (a copy of EDGEfab's `EDGEfab_PartMaterials`) | **Passed.** 9 parts. `..._wit_front`: car paint metallic 01, red (`1a5c5f_null`), tiling 5.9 (the part spans about 5.9 m of its UV square), its `.mi` naming its own setup with nothing embedded. 331 of 10,660 game materials suit any shape, read in 8.9 s ("glass" 112, "glow blue" 4, "wood" 6, "concrete" 1). `..._wit_body`: `glass_bulletproof_tileable_a.mi`. A decal (`asphalt_pothole_02_a.mi`, `decal_parallax.mt`) refused. `..._wit_back`: back on the model's texture. 53 files packed |
 
+### An unused REDbridge ends
+
+Added 2027-01-01 (EDGEmat #38, from REDcode, the owner's ask: 54 REDbridge processes held 59 GB on the owner's PC, most unused). EDGEmat's own REDbridge ends after 30 minutes without a call in an editor window, 15 in the MCP server, and the next call starts it again. It also answers REDcode's **Stop REDbridge** (REDcode's API page). REDcode's own REDbridge, which EDGEmat uses when REDcode is there, is REDcode's to end; REDnode's is REDnode's.
+
+The check: `npm run build` in `extensions\edgemat`, then `npm run bridge-rest-check` (about a minute). It runs the real REDbridge with a temporary `%LOCALAPPDATA%`, so no other tool's REDbridge is asked.
+
+In the editor (a script can run it; it costs nothing; the game is not needed). Before: a test copy of VS Code with EDGEmat and **without REDcode**, its own `%LOCALAPPDATA%` in which the folder `REDcode` exists before VS Code starts, and the settings `edgemat.gamePath` and `edgemat.bridgePath`. Open any folder.
+
+| # | Do | Expect |
+|---|---|---|
+| UR1 | Open EDGEmat's side bar and wait until **Game Materials** is built | The output **EDGEmat** says **Starting REDbridge from ...** once, and the editor has one `REDbridge.exe` |
+| UR2 | Ten seconds later make the folder `free\ur-1` in that `REDcode` folder, then write `free-request.json` there: `{ "id": "ur-1", "at": "<now>", "pid": 1 }` | Within a second `free\ur-1\<process id>.json` says `"tool":"EDGEmat"`, the open folder's name in `where`, and `"result":"freed"`. That `REDbridge.exe` is gone |
+| UR3 | In **Game Items** search `medium_dumpster_a` and open a setup of it | It opens as always, a few seconds later. The output says **Starting REDbridge again.** |
+
+| Run | Result |
+|---|---|
+| 2027-01-01, Claude, the check, REDbridge 0.25.0 | **Passed.** Idle: the process ended, and the next call started it again and read a game file in 6.7 s. Stop REDbridge: busy right after a call, documents with one open, an old or odd request left alone, freed when unused. The process that reads the shared keys ends after its last read. The MCP server: two calls at once start one REDbridge, a request frees it, and its next call works. Smoke and unit tests pass |
+| | UR1 to UR3 not run yet |
+
 ### New material on a prop's part
 
 Added 2026-12-30 (EDGEmat #37, from EDGEfactory). A part of a prop EDGEfab made has its own normal map in the project, not in the game. The check: `npm run build` in `extensions\edgemat`, then `npm run new-part-check -- "E:\Modding\Cyberpunk 2077\Projects\EDGEmat_PropParts"`. It only reads the project: the prop is copied to a temporary folder. It makes a material from a picture and puts it on a part on the model's own texture, again over that material, and over a game surface; each time the part's bumps must be the model's, with the picture's over them. A part whose map is missing must stop before anything is written.
@@ -1652,7 +1672,7 @@ In the game a small test package makes the calls, `packages\edgemat-service-chec
 
 Added 2026-12-31 (EM23): the game half of the two tests above. About 10 minutes. Neither holds 0.6.0. A script runs steps 4 to 6 in a test session; the rest are the owner's.
 
-Before: the owner's yes to both of these, then the game running with REDnode and a save loaded.
+The owner's yes to both of these came on 2026-12-31 (EDGEweb's morning page: during a test session). Before: the game running with REDnode and a save loaded. EDGEweb says when to start.
 
 | What goes in | From | How | Comes out |
 |---|---|---|---|
@@ -1661,14 +1681,14 @@ Before: the owner's yes to both of these, then the game running with REDnode and
 
 | # | Who | Do | Expect |
 |---|---|---|---|
-| 1 | Owner | Press **F10**, open the launcher's settings (the gear at the right of the Theme row) and switch on **Developer mode**. Under **Development folders** paste `E:\Modding\Cyberpunk 2077\EDGEmat\packages` and press **Enter** | The Mod Manager lists **EDGEmat Match** and **EDGEmat Match check**, both marked **DEV** |
-| 2 | Owner | In the Mod Manager open **EDGEmat Match** and allow its one permission, REDbridge | It asks for nothing else. **EDGEmat Match check** asks for no permission |
-| 3 | Owner | When the test session window opens, tick only **Tools and assistants call mods**, then press **Allow** | The launcher's **TEST** line shows the minutes left |
+| 1 | Owner | Press **F10** and open the launcher's settings (the gear at the right of the Theme row). Switch on **Developer mode**. Under **Development folders** paste `E:\Modding\Cyberpunk 2077\EDGEmat\packages` and press **Enter** | The Mod Manager lists **EDGEmat Match** and **EDGEmat Match check**, both marked **DEV** |
+| 2 | Owner | In the Mod Manager open **EDGEmat Match** and allow its one permission, REDbridge | It asks for nothing else, and **EDGEmat Match check** asks for no permission |
+| 3 | Owner | Tell EDGEweb you are ready. When the test session window opens, tick only **Tools and assistants call mods**, then press **Allow** | The launcher's **TEST** line shows the minutes left. Then the script works for a few minutes: three floor panels show in the Shadow Box and go away again |
 | 4 | Script | `test_call` with the tool `edgemat-match-check__run` | `ok: true`: two colors, two layers, files written into `Projects\EDGEmat_ServiceCheck`, and the wrong path refused. The Mod log has a line `EDGEmat Match check: ok` |
 | 5 | Script | Shadow Box `show` with the three panels, A at x −1.05, B at 0, C at +1.05, the archive in `files`, one lamp straight overhead; then pictures | B like A: the same browns, the L the same way round, the same number of boards. C red with a sharper highlight. No panel white or black |
 | 6 | Script | Close the Shadow Box and end the test session | The game is back as it was |
-| 7 | Owner | In the launcher's settings, under **Development folders**, press **Remove** beside the folder | Both packages are gone from the Mod Manager |
-| 8 | Owner | Close the game and say so | With the owner's yes, Claude deletes that one archive from the game's `archive\pc\mod` |
+| 7 | Owner | When the script says it is done: in the launcher's settings, under **Development folders**, press **Remove** beside the folder | Both packages are gone from the Mod Manager |
+| 8 | Owner | Close the game and say so in chat | Claude deletes that one archive from the game's `archive\pc\mod` and says it is gone |
 
 | Run | Result |
 |---|---|
@@ -2469,12 +2489,12 @@ Added for 0.3.1, when the MCP server came into the extension. In a normal VS Cod
 
 | Step | Do | Expect |
 |---|---|---|
-| 1 | EDGEmat's side bar › point at the **Desk** header › **...** › **Connect an Assistant (MCP)...** | **Connect** lines at the top. **Connect Claude Code** has **connected by the EDGE plugin (plugin:edge:edgemat)** beside it, and **Connect Claude Desktop** has nothing. Lines for other apps may be there too: leave those |
-| 2 | Pick **Connect Claude Code** | A message says the EDGE plugin already connects EDGEmat to Claude Code, and that nothing was added |
-| 3 | Open the list again and pick **Connect Claude Desktop** | "EDGEmat is connected to Claude Desktop: its entry is in ...", with the name of the copy of the file as it was, and how to start the app again |
-| 4 | Do what the message says to start Claude Desktop again, then ask it: "Which EDGEmat tools do you have?" | It names EDGEmat's tools, such as `mat_find` and `mat_describe` |
+| 1 | EDGEmat's side bar › point at the **Desk** header › **...** › **Connect an Assistant (MCP)...** | **Connect** lines at the top. **Connect Claude Code** has **connected by the EDGE plugin (plugin:edge:edgemat)** beside it. **Connect Claude Desktop** has nothing beside it. There may be lines for other apps too: leave those. |
+| 2 | Pick **Connect Claude Code**. | A message says the EDGE plugin already connects EDGEmat to Claude Code, and that nothing was added. |
+| 3 | Open the list again and pick **Connect Claude Desktop**. | A message that EDGEmat is connected to it, with the name of the copy it kept of the settings file, and how to start the app again. |
+| 4 | Start Claude Desktop again the way the message says, then ask it: `Which EDGEmat tools do you have?` | It names EDGEmat's tools, such as `mat_find` and `mat_describe`. |
 | 5 | Codex, Gemini CLI, Cursor, Windsurf and OpenCode | **Skipped, not tried**: the owner has none of them (2026-12-30) |
-| 6 | Open the list once more | **Connect Claude Desktop** has **connected** beside it |
+| 6 | Open the list once more. | **Connect Claude Desktop** has **connected** beside it. Claude Code is as in step 1. |
 
 Reworded 2026-12-30: the owner has only Claude Code and Claude Desktop, and Claude Code's hand-added EDGEmat server was taken off on their word, so "connected twice" no longer shows (CA3 covers it by script).
 
