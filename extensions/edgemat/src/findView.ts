@@ -418,7 +418,7 @@ export class FindView implements vscode.TreeDataProvider<Node> {
         if (u.multilayered) {
           const edited = !node.changed && !!node.desk && !!u.setup && !(node.root && fs.existsSync(onDisk(node.root, u.setup))) && !!this.desk?.copyOf({ id: node.desk }, u.setup);
           const surface = !!node.deskArchive && !!u.setup && u.setup.toLowerCase().startsWith(`${deskPartFolder(node.mesh)}\\`.toLowerCase());
-          t.description = `${changedHere}${edited ? "edited on the Desk · " : ""}${surface ? "a game surface" : "multilayered"} · ${file(u.setup ?? "no setup")}`;
+          t.description = `${changedHere}${edited ? "edited on the Desk · " : ""}${surface ? "one surface" : "multilayered"} · ${file(u.setup ?? "no setup")}`;
           t.iconPath = new vscode.ThemeIcon("layers");
           md.appendMarkdown(`Multilayered. Click to open its setup with the mask set this material names.${node.desk ? " Ctrl+S in the setup editor saves it on the Desk." : ""}\n\n`);
           appendPaths(md, [["setup", u.setup ?? "(none)"], ["mask", u.mask ?? "(none)"], ...(u.globalNormal ? [["normal", u.globalNormal] as [string, string]] : [])]);

@@ -2,7 +2,7 @@
 
 Every test run on EDGEmat so far: how to run it again, what to expect, and what it showed. Each phase ends with a test on the dev PC ([design, "Phases"](design.html#phases)); new tests are added here when they are first run.
 
-Last updated 2026-12-26.
+Last updated 2027-01-01.
 
 The view called **Find** in the older steps and results below is **Game Items** since 2026-12-26.
 
@@ -76,7 +76,7 @@ The view called **Find** in the older steps and results below is **Game Items** 
 | [Two renders at once](#two-renders-at-once) | By script, with REDcode's 3D view | After 0.5.0 | 2026-12-28 | **Passed** (EDGEweb by script, on 08f2a1e; Claude by script before it) |
 | [An edit during a save](#an-edit-during-a-save) | By script, in a scratch editor | #35, after 0.5.0 | 2026-12-30 | **Passed**, all 5 steps: 1 to 3 and 5 by EDGEweb's runs, 4 by Claude's script |
 | [EDGEmat on Linux](#edgemat-on-linux) | By hand, on the Linux laptop | #27, after 0.4.0, with EDGEkit #11 | | **Not run** (needs REDbridge's Linux artifact and a `linux-x64` VSIX from a build-only run on `main`; L1 to L6 the owner's) |
-| [Match check](#match-check) | From `npm run match-check` | Match a picture, T1 (after 0.5.0) | 2026-12-30 | **Passed** (Claude, all 30 checks, with thin lettering; also on 16 generated textures) |
+| [Match check](#match-check) | From `npm run match-check` | Match a picture, T1 (after 0.5.0) | 2027-01-01 | **Passed** (Claude, all 30 checks, with thin lettering; also on 16 generated textures) |
 | [Color check](#color-check) | `scripts/color-check.mjs --project`, then in the game's Shadow Box | The swatch question (Match a picture), after 0.5.0 | 2026-12-22 | **Passed** (Claude in the owner's game, Shadow Box: under an overhead lamp A 212, B 214, C 121: the bake's color math is right, the swatches show presets too dark) |
 | [Shine in the game](#shine-in-the-game) | `scripts/game-shine-check.mjs --project`, then in the game's Shadow Box | Toward the game's look, after 0.5.0 | 2026-12-22 | **Passed** (Claude in the owner's game, Shadow Box: B shines like A, the bake's reading, and not like C) |
 | [Metal and bumps in the game](#metal-and-bumps-in-the-game) | `scripts/game-metal-bumps-check.mjs --project`, then in the game's Shadow Box | Toward the game's look, after 0.5.0 | 2026-12-22 | **Passed** (Claude in the owner's game: B is like A, the bake's reading, in both sets) |
@@ -84,12 +84,14 @@ The view called **Find** in the older steps and results below is **Game Items** 
 | [Match a Picture](#match-a-picture) | By hand, Ctrl+F5, the game folder set | Match a picture, T1 and T2 (after 0.5.0) | 2026-12-26 | **Passed**: MP1 to MP11 (EDGEweb by script; MP7's look is the owner's yes to MO7, 2026-12-23), MP12 by script 2026-12-26 |
 | [Match a Picture by the owner](#match-a-picture-by-the-owner) | By hand, F5 or Ctrl+F5 | Match a picture, before 0.6.0 (EM19) | 2026-12-23 | **Passed** (the owner, all 7) |
 | [Match a Picture reads a sign](#match-a-picture-reads-a-sign) | By hand, F5 or Ctrl+F5 | Thin lettering, before 0.6.0 | 2026-12-30 | **Passed**, MS1 to MS4 (passed by EDGEweb's run) |
+| [Make a surface check](#make-a-surface-check) | From `npm run make-surface-check` | Match a picture, T3, before 0.6.0 | 2027-01-01 | **Passed** (Claude, outside the game, all 9 steps) |
+| [Make a Surface from a Picture](#make-a-surface-from-a-picture) | By hand, F5 or Ctrl+F5 | Match a picture, T3, before 0.6.0 | 2027-01-01 | **Passed**, SF1 to SF9 (Claude by script) |
 | [A new surface in the game](#a-new-surface-in-the-game) | `scripts/game-surface-check.mjs --project`, then in the game's Shadow Box | Match a picture, T3's first step | 2027-01-01 | **Passed in the game** by EDGEweb's run: the game draws it like the picture |
 | [Match service](#match-service) | From `npm run check` in `packages\edgemat-service`, then in the game | Match a picture, T4 (not a gate for 0.6.0) | 2026-12-31 | **Partly run**: passed outside the game; its run in the game is ready: [one sitting](#a-new-surface-and-the-match-service-one-sitting) (EM23) |
 | [View in Shadow Box](#view-in-shadow-box) | By hand, F5 or Ctrl+F5, with the game running | The owner's ask, before 0.6.0 (EM20) | 2026-12-23 | **Passed** (the owner, all 5) |
 | [Width check](#width-check) | From `npm run width-check`, needs Chrome or Edge | The owner's finding in EM20, before 0.6.0 | 2026-12-23 | **Passed** (Claude, both pages at all 6 widths) |
 | [Cube check](#cube-check) | From `npm run cube-check` | View in Shadow Box, before 0.6.0 | 2026-12-23 | **Passed** (Claude, all 7) |
-| [Build check](#build-check) | From `node scripts/build-check.mjs` | Match a picture, T2 (after 0.5.0) | 2026-12-25 | **Passed** (Claude, all 11; the dumpster's own material built back from its bake, 0.026 from the picture; a flat part flat, in its exact color) |
+| [Build check](#build-check) | From `node scripts/build-check.mjs` | Match a picture, T2 (after 0.5.0) | 2027-01-01 | **Passed** (Claude, all 11; the dumpster's own material built back from its bake, 0.026 from the picture; a flat part flat, in its exact color) |
 | [Actions on a part in the 3D view](#actions-on-a-part-in-the-3d-view) | By hand, Ctrl+F5, with REDcode main (07a504b or later) | REDcode #57 for EDGEmat, after 0.5.0 | 2026-12-24 | **Passed** (EDGEweb by script) |
 | [Another tool's setup](#another-tools-setup) | By hand, Ctrl+F5 | #30, after 0.5.0 | 2026-12-24 | **Passed** (EDGEweb by script) |
 | [Remove closes REDcode's tab](#remove-closes-redcodes-tab) | By hand, Ctrl+F5 | After 0.5.0 | 2026-12-24 | **Passed** (EDGEweb by script) |
@@ -1050,7 +1052,7 @@ Added 2026-11-25 (owner, 2026-11-22: part commands for game meshes on the Desk, 
 | # | Do | Expect |
 |---|---|---|
 | 1 | Hover the material row `red` under the look `red` | Three icons at its right: Copy Game Path, New Material Here..., Use a Game Surface.... The tooltip has "Right-click to put a game surface or a game material on it. It changes on this Desk entry: + puts the changed mesh in a project.", then the material's base (`base\engine\materials\multilayered.mt`) |
-| 2 | Click the colors icon on `red` (**Use a Game Surface...**). Type `car paint`, choose **car paint metallic 01**; in the color list type `blue`, choose the first | A notification "red now wears car paint metallic 01, ... It changed on the Desk: + on the Desk line puts the mesh in a project." with **Open Setup**. The `red` row says "changed on the Desk · a game surface · red.mlsetup". The mesh line says "edited on the Desk" |
+| 2 | Click the colors icon on `red` (**Use a Game Surface...**). Type `car paint`, choose **car paint metallic 01**; in the color list type `blue`, choose the first | A notification "red now wears car paint metallic 01, ... It changed on the Desk: + on the Desk line puts the mesh in a project." with **Open Setup**. The `red` row says "changed on the Desk · one surface · red.mlsetup" ("a game surface" before 2027-01-01). The mesh line says "edited on the Desk" |
 | 3 | On the look row `red`, click the eye (**View in 3D**). With a REDcode older than [REDcode #38](https://github.com/Edgemodders/REDcode/issues/38)'s `openMesh` (REDcode main 178ca04, 2026-11-28, not released yet), the status bar says to pick the look `red`: pick it in the 3D view's own list of looks. Then click the eye on the look row `default` | With REDcode's `openMesh`: the 3D view opens on `red`, the sneakers in blue (color only: car paint's shine comes later), and the eye on `default` switches the same tab to `default` (dark sneakers). With an older REDcode: it opens on the first look (`default`), and picking `red` shows them blue |
 | 4 | Click the `red` row. In the setup editor, pick another color for its layer and press **Ctrl+S** | The setup editor opens with one layer, car paint metallic 01, in blue. Ctrl+S saves on the Desk without asking for a project |
 | 5 | Look at the 3D view from step 3 | It redraws in the new color without reopening |
@@ -1524,6 +1526,7 @@ Added 2026-12-22 (design, "Match a picture", T1 Suggest). `npm run build`, then 
 
 | Run | Result |
 |---|---|
+| 2027-01-01, Claude, dev PC, after surfaces with a motif (camo, logos, plaid) cost more | **Passed**, all 30. Banned outright, the camo denim no longer found itself, so it is a cost, not a ban |
 | 2026-12-30, Claude, dev PC, with step 9 (lettering) | **Passed**, all 30. Also on 16 generated textures (EDGEfab's sign, wall, vending machines, oil drum and crate), looked at one by one. The sign built on the dumpster's body: every letter readable in the bake. The build check passes, its dumpster as before (0.026) |
 | 2026-12-28, Claude, dev PC, with step 8 (#36) | **Passed**, all 26. On the way: a surface was measured with its few strong marks and a picture without, so denim read as busier than a picture of itself; both are measured without now, and each surface finds itself first (denim at 0.06). EDGEfab's painted building, its wall marked out by hand, tiling 9: `factory floor cracked` in a new color, 0.037 from the picture, where `concrete new dirty` was 0.047 and looked blotchy |
 | 2026-12-25, Claude, dev PC, with step 7 (#32) | **Passed**, all 23. EDGEfab found it on a real sign: black letters came out `#403c35` for `#131b24` |
@@ -1658,6 +1661,44 @@ Added 2026-12-30 (the owner asked for it: signs first). Lettering in the editor;
 | 2026-12-30, through the core | The six colors as above, 0.053 from the picture, every letter readable |
 | 2026-12-30, EDGEweb by script, `edgemat-main-2c8572f.vsix` | **Passed**, all four: exactly the six colors and shares, after 2.6 s. `CITY` reads as well as on the left; the Chinese characters can all be read, their thinnest strokes a little broken. MS2 reworded: no **Choose a picture...** list comes first on this part |
 
+### Make a surface check
+
+Added 2027-01-01 (design, "Match a picture", T3). `npm run build`, then `npm run make-surface-check` in `extensions\edgemat` (needs the game and the library). It works on a copy of the game's dumpster in a temporary folder of its own.
+
+1. A region's piece: the largest square of a picture that is nearly all one color region, its painted-in shadow evened out, its pattern kept.
+2. `writeSurface`: the `.mltemplate` and its three textures written; its own color reads as the picture's; the same picture again writes nothing.
+3. `matchPicture` says when no surface has a region's pattern (planks), and does not for a plain picture.
+4. `buildFromPicture` with `make` puts the planks on the part, closer to the picture than without, and lists every file it wrote. Without it, a note says the pattern is missing.
+5. Two colors: one made, the other a game surface. The made one repeats so its planks keep their size.
+6. Refused, with nothing written: a color in no piece large enough, and `make` with a picture that repeats.
+7. The made surface by its path: on a part, as a layer, composed, and in a new color (added to the same file).
+8. Into another project: its textures go along.
+9. Only what the part shows is matched: an empty white texture with the part's own pieces painted green is one green.
+
+| Run | Result |
+|---|---|
+| 2027-01-01, Claude, dev PC | **Passed**, all 9. The planks 0.016 from the picture, 0.045 with the best game surface. Also passed the same day, on the same code: unit tests, smoke, and the match, build, parts, layer, new part, desk parts, new color, compose, looks and MCP annotations checks |
+
+### Make a Surface from a Picture
+
+Added 2027-01-01 (design, "Match a picture", T3). A script can run it, and it costs nothing. Before: `npm run build` in `extensions\edgemat` (Claude does it), then in VS Code on the EDGEmat repo, F5 or Ctrl+F5 with **Run EDGEmat**, with REDcode installed. The game is not needed.
+
+| # | Do | Expect |
+|---|---|---|
+| SF1 | EDGEmat's side bar › **Game Items** › the magnifier › `medium_dumpster_a`, Enter. On the line `medium_dumpster_a.mesh`, its **+**. On the **Desk**, open that line, then the look `default` | The dumpster's materials; the body is `ml_medium_dumpsters_masksset_all` |
+| SF2 | Right-click the body › **Make a Surface from a Picture...** › `E:\Modding\Cyberpunk 2077\Projects\EDGEmat_MatchTest\planks.png` › **Satin** › **Strong** › type `old planks`, Enter | A message that the body now wears old planks, a surface made from the picture, with **Open Setup** |
+| SF3 | Right-click `medium_dumpster_a.mesh` › **View in 3D** | **Look:** is the dumpster made of wooden boards, with dark gaps between them and the grain along them? |
+| SF4 | Click the body. In the setup, open the layer, then its surface's **Open** | The layer wears old planks. The surface's own page shows the picture in its own colors, one color, and its ways to shine and its bumps |
+| SF5 | Back in the setup, the layer's **Change...** | At the top **Make a surface from a picture...**, then **old planks** under **Made from pictures, here**, then the game's surfaces. Making one there puts it on the layer |
+| SF6 | Right-click the body › **Use a Game Surface...** › **old planks** | Its colors start with **New Color...** and **The picture's own colors** |
+| SF7 | On a part of a generated model in a project: **Match a Picture...** › **Its own texture** › **Laid out for this part**. In the list open a color | Only colors the part shows. Among its surfaces, **Make a surface from this part of the picture** |
+| SF8 | On that part again: **Match a Picture...** | **The model's own texture** is offered |
+| SF9 | Right-click `medium_dumpster_a.mesh` › **Add to Project...**, with a project open | The mesh, its material, and `base\surfaces\materials\made\edgemat\old_planks_<code>` with its three textures are in the project |
+
+| Run | Result |
+|---|---|
+| 2027-01-01, Claude by script, on the final code, VS Code 1.151.1, REDcode main 385fd3f, REDbridge 0.25.0 | **Passed**, all nine: SF1 to SF3 and SF9 on the dumpster, SF4 to SF8 on EDGEfab's vending machine. Found on the way and fixed: the empty part of a model's texture was matched as material; a part matched once did not offer the model's own texture again; the surface's page tinted the picture with its own color, then showed it too pale. The last change, the Desk's row saying "one surface" in place of "a game surface", was made after this run and not looked at again |
+
 ### A new surface in the game
 
 Added 2026-12-30 (design, "Match a picture", T3's first step). Does the game draw a surface that is a mod's own, its `.mltemplate` and its textures both? `npm run build`, then `node scripts/game-surface-check.mjs --project "E:\Modding\Cyberpunk 2077\Projects\EDGEmat_SurfaceCheck"`: three floor panels (`edgemat\tests\surface\panel_a_picture.mesh`, `panel_b_surface.mesh`, `panel_c_red.mesh`) with one picture, boards of four browns with a blue L.
@@ -1778,6 +1819,7 @@ Added 2026-12-22 (design, "Match a picture", T2 Build). `npm run build`, then `n
 
 | Run | Result |
 |---|---|
+| 2027-01-01, Claude, dev PC, now that only what the part shows is matched | **Passed**, all 11. The regions are counted without the unused parts, so step 9's brown is region 1. EDGEfab's vending machine, six parts from their own textures: 0.035 to 0.056 from the picture, in the dark greys and blues it has; before, the empty 30 to 81% of each texture was matched too, and the body came out white |
 | 2026-12-28, Claude, dev PC, after #36 | **Passed**, all 11; the dumpster 0.026 from its picture without words, as before |
 | 2026-12-25, Claude, dev PC, with step 11 (#32) | **Passed**, all 11. EDGEfab's vending machine body with rust painted over 15% and a pink block, `--given`: the base `#31373b` (`#31363b` clean), 0.002 from its color, 0.34 degrees of bumps added; `rust_thick_rough_01_300` where the rust was painted. Found on the way and fixed: the rust's edges were cut by the coarser used mask. Match check, unit tests, smoke and the MCP annotations check pass too. Not looked at in the game |
 | 2026-12-25, Claude, dev PC, with step 10 (#31) | **Passed**, all 10; the dumpster 0.026 from its picture without words. EDGEfab's neon vending box (`--picture`, `--normal`, `--used`, `metal paint plastic`): body 0.003 from its color with 0.32 degrees of bumps added (0.014 and 1.15 before), base 0.002 and 0.32, back 0.013 and 0.46. Unit tests, match check and smoke test pass too. Not looked at in the game |

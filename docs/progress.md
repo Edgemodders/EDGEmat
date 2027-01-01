@@ -9,11 +9,11 @@ Last updated 2027-01-01.
 | | |
 |---|---|
 | Released | **0.5.0, 2026-12-20**: the VS Code Marketplace, Open VSX, GitHub, Nexus and npm (the MCP server and the core package) |
-| On main, for 0.6.0 | The Looks editor, Match a Picture, View in Shadow Box, actions on a part in REDcode's 3D view, Search and Filter in every view, Connect an Assistant for more apps |
+| On main, for 0.6.0 | The Looks editor, Match a Picture, Make a Surface from a Picture, View in Shadow Box, actions on a part in REDcode's 3D view, Search and Filter in every view, Connect an Assistant for more apps |
 | 0.6.0 waits on | Your test EM21 (Connect an Assistant), REDcode's release with its #57, and your go |
 | Phases | M0 to M3 done. **M4 Make**, **M5 Preview** and **M6 Beyond mlsetup** in progress. M7 Ship planned, with the stores, npm and Nexus done early |
 | Wardrobe Designer | W0 to W2 done, **W3 Reshape** in progress. Its first release (0.1.0) waits on EM8, EM2, then its install test |
-| Next up | Making a new surface when no game surface fits (T3): the game draws one (2027-01-01), so its buttons and its MCP tool are being built. Match a Picture reads thin lettering since 2026-12-30 |
+| Next up | EM23 with you, for the Match service. After 0.6.0: changing a game item's own plain materials (M6) |
 | Linux | The first stage is built (#27). It waits on EDGEkit's test on your Linux laptop |
 
 ## Your to-dos
@@ -77,6 +77,8 @@ Last updated 2027-01-01.
 
 | What | Detail |
 |---|---|
+| **2027-01-01: Make a Surface from a Picture (T3)** | You can make a surface when the game has none that fits: right-click a part on the Desk, **Make a Surface from a Picture...**, and give it a photo or a texture. Also in **Use a Game Surface...**, in the setup editor and in **Match a Picture...**; assistants have `mat_surface`. With this, EDGEmat can find, change or make a material for a part, which was the goal for EDGEfab's models. One limit: planks or brick can break up on a generated model, whose texture is cut into small pieces; rust, plaster and leather do not |
+| **2027-01-01: Match a Picture no longer counts the empty part of a model's texture** | Found by clicking through it on EDGEfab's vending machine: up to 81% of a part's texture is blank, and a dark part came out white. Now only what the part shows is matched, and the same machine comes out in its dark greys and blues |
 | **2027-01-01: the game draws a surface made from a picture (T3)** | Boards made from a picture looked the same in the game as the picture itself, and a new color and a glossier finish work on them. So EDGEmat can make a surface when the game has none that fits. Seen by EDGEweb's script in the Shadow Box |
 | **2027-01-01: other tools find EDGEmat (#39)** | A game file shown in EDGEdb or REDcode's Game Assets can open in the tool made for it. EDGEmat now says it opens setups, surfaces and meshes. Passed in an editor by EDGEweb's script |
 | **2027-01-01: an unused REDbridge ends (#38)** | Each one holds about 1 GB, and 54 of them held 59 GB on your PC. EDGEmat's own now end after a while without use, start again by themselves, and answer REDcode's **Stop REDbridge**. Checked with the real REDbridge, and passed in an editor by EDGEweb's script |

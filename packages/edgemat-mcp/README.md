@@ -49,6 +49,13 @@ Game Materials, the extension's list of every surface and microblend, is built f
 | `mat_generate` | A material from words, through Google Gemini or OpenAI with your key |
 | `mat_from_image` | A material from an image file, no key |
 | `mat_apply` | Put a material on a garment's mesh materials |
+| `mat_parts`, `mat_materials` | What each part of a prop wears; the game's materials that are not layered |
+| `mat_compose`, `mat_layer_part` | Layers on a part: a material composed from surfaces and wear, or painted through your own mask |
+| `mat_mesh_decal` | A game decal, or a picture with see-through, on a mesh |
+| `mat_match`, `mat_match_build` | The closest game surfaces to a picture of a texture, color by color; a layered material built from it on a part |
+| `mat_surface` | A new surface from a picture, when the game has none like it |
+| `mat_looks` | A mesh's looks: add, rename, change or hide parts |
+| `mat_preview` | A surface or a mesh in the running game's Shadow Box |
 | `mat_desk` | EDGEmat's Desk: meshes and edited setups kept outside a project until you add them to one; each entry has its own edits, so one mesh can be there as variations |
 
 It sends no telemetry. Its only network calls are `mat_generate`'s, to the image service whose key you gave it.

@@ -136,6 +136,7 @@ From 0.3.0, the first preview (0.2.0 was never released). `.github/workflows/rel
    | Connect an Assistant's hint names VS Code's own chat, and only when it is on | `assistants.md` ("Connect Claude Code", step 1's hint) |
    | The Looks editor (**Edit Looks**; `mat_looks`) | `desk.md` (a section of its own or a new page), `assistants.md` (the tools list) |
    | Actions on a part in REDcode's 3D view (needs a REDcode with #57) | `view-in-3d.md`, `desk.md` |
+   | **Make a Surface from a Picture...** (a part's right-click, **Use a Game Surface...**, the setup editor's **Change...**, Match a Picture; `mat_surface`), with its limit: planks and brick can break up on a generated model | `game-materials.md`, `desk.md`, `assistants.md` (the tools list) |
    | **Match a Picture...** (Game Materials' **...** menu, a picture's right-click; `mat_match`) | `game-materials.md`, `assistants.md` (the tools list) |
    | **View in Shadow Box** on a surface's page (on a cube), on a mesh or look on the Desk, in Find and in the Project view, and on a setup's tab (its mesh with unsaved edits); needs REDnode and EDGEfab's Shadow Box in the game; `mat_preview` | The surface page's page, `desk.md`, `setup-editor.md`, `assistants.md` (the tools list) |
    | A setup another tool opened (EDGEfab's **Edit** on a part): its own title, **Save** in place of **Save to Project** (needs an EDGEfab that writes the words) | `setup-editor.md` |
