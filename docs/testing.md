@@ -84,7 +84,7 @@ The view called **Find** in the older steps and results below is **Game Items** 
 | [Match a Picture](#match-a-picture) | By hand, Ctrl+F5, the game folder set | Match a picture, T1 and T2 (after 0.5.0) | 2026-12-26 | **Passed**: MP1 to MP11 (EDGEweb by script; MP7's look is the owner's yes to MO7, 2026-12-23), MP12 by script 2026-12-26 |
 | [Match a Picture by the owner](#match-a-picture-by-the-owner) | By hand, F5 or Ctrl+F5 | Match a picture, before 0.6.0 (EM19) | 2026-12-23 | **Passed** (the owner, all 7) |
 | [Match a Picture reads a sign](#match-a-picture-reads-a-sign) | By hand, F5 or Ctrl+F5 | Thin lettering, before 0.6.0 | 2026-12-30 | **Passed**, MS1 to MS4 (passed by EDGEweb's run) |
-| [A new surface in the game](#a-new-surface-in-the-game) | `scripts/game-surface-check.mjs --project`, then in the game's Shadow Box | Match a picture, T3's first step | 2026-12-30 | **Partly run**: as expected outside the game; its run in the game is ready: [one sitting](#a-new-surface-and-the-match-service-one-sitting) (EM23) |
+| [A new surface in the game](#a-new-surface-in-the-game) | `scripts/game-surface-check.mjs --project`, then in the game's Shadow Box | Match a picture, T3's first step | 2027-01-01 | **Passed in the game** by EDGEweb's run: the game draws it like the picture |
 | [Match service](#match-service) | From `npm run check` in `packages\edgemat-service`, then in the game | Match a picture, T4 (not a gate for 0.6.0) | 2026-12-31 | **Partly run**: passed outside the game; its run in the game is ready: [one sitting](#a-new-surface-and-the-match-service-one-sitting) (EM23) |
 | [View in Shadow Box](#view-in-shadow-box) | By hand, F5 or Ctrl+F5, with the game running | The owner's ask, before 0.6.0 (EM20) | 2026-12-23 | **Passed** (the owner, all 5) |
 | [Width check](#width-check) | From `npm run width-check`, needs Chrome or Edge | The owner's finding in EM20, before 0.6.0 | 2026-12-23 | **Passed** (Claude, both pages at all 6 widths) |
@@ -1673,7 +1673,7 @@ In the Shadow Box, A at x −1.05, B at 0, C at +1.05, one lamp straight overhea
 | Run | Result |
 |---|---|
 | 2026-12-30, outside the game | **As expected**: the textures in the game's own groups for surfaces, every preset read back, the bake of B 1.4 of 255 from the picture, packed |
-| | Not run in the game yet |
+| 2027-01-01, in the game, EDGEweb's run (REDnode 0.107.4, Shadow Box 0.1.17) | **Passed.** B like A: eight boards each in the same four browns, the same grain, the blue Ls the same way round and the same size. C: the same boards in red, with a clearly sharper white highlight where A and B stay matt. Its Ls are black, as they should be: a color multiplies the surface's texture, and red times blue is near black. No panel white or black |
 
 ### Match service
 
@@ -1688,30 +1688,31 @@ In the game a small test package makes the calls, `packages\edgemat-service-chec
 
 ### A new surface and the Match service, one sitting
 
-Added 2026-12-31 (EM23): the game half of the two tests above. About 10 minutes. Neither holds 0.6.0. A script runs steps 4 to 6 in a test session; the rest are the owner's.
+Added 2026-12-31 (EM23): the game half of the two tests above. Neither holds 0.6.0. **Steps 5 and 6 are done** (EDGEweb's run, 2027-01-01). Left: the Match service, steps 1 to 4 and 7, about 5 minutes. A script runs step 4; the rest are the owner's.
 
 The owner's yes to both of these came on 2026-12-31 (EDGEweb's morning page: during a test session). Before: the game running with REDnode and a save loaded. EDGEweb says when to start.
 
 | What goes in | From | How | Comes out |
 |---|---|---|---|
-| `EDGEmat_SurfaceCheck.archive` (3.2 MB, three floor panels) | `E:\Modding\Cyberpunk 2077\Projects\EDGEmat_SurfaceCheck\packed\archive\pc\mod` | The Shadow Box puts it into the running game (`show` with `files`), as on 2026-12-22. Not through EDGEdeck, no deploy. It lands in the game's `archive\pc\mod` | Step 8, with the game closed |
+| `EDGEmat_SurfaceCheck.archive` (3.2 MB, three floor panels) | `E:\Modding\Cyberpunk 2077\Projects\EDGEmat_SurfaceCheck\packed\archive\pc\mod` | The Shadow Box puts it into the running game (`show` with `files`), as on 2026-12-22. Not through EDGEdeck, no deploy. It lands in the game's `archive\pc\mod` | Step 8, with the game closed. Step 4 does not need it |
 | EDGEmat Match and EDGEmat Match check | `E:\Modding\Cyberpunk 2077\EDGEmat\packages` | A development folder in REDnode. Nothing is copied into the game | Step 7 |
 
 | # | Who | Do | Expect |
 |---|---|---|---|
 | 1 | Owner | Press **F10** and open the launcher's settings (the gear at the right of the Theme row). Switch on **Developer mode**. Under **Development folders** paste `E:\Modding\Cyberpunk 2077\EDGEmat\packages` and press **Enter** | The Mod Manager lists **EDGEmat Match** and **EDGEmat Match check**, both marked **DEV** |
 | 2 | Owner | In the Mod Manager open **EDGEmat Match** and allow its one permission, REDbridge | It asks for nothing else, and **EDGEmat Match check** asks for no permission |
-| 3 | Owner | Tell EDGEweb you are ready. When the test session window opens, tick only **Tools and assistants call mods**, then press **Allow** | The launcher's **TEST** line shows the minutes left. Then the script works for a few minutes: three floor panels show in the Shadow Box and go away again |
+| 3 | Owner | Tell EDGEweb you are ready. When the test session window opens, tick only **Tools and assistants call mods**, then press **Allow** | The launcher's **TEST** line shows the minutes left. Then the script works for a minute; nothing shows in the game |
 | 4 | Script | `test_call` with the tool `edgemat-match-check__run` | `ok: true`: two colors, two layers, files written into `Projects\EDGEmat_ServiceCheck`, and the wrong path refused. The Mod log has a line `EDGEmat Match check: ok` |
 | 5 | Script | Shadow Box `show` with the three panels, A at x −1.05, B at 0, C at +1.05, the archive in `files`, one lamp straight overhead; then pictures | B like A: the same browns, the L the same way round, the same number of boards. C red with a sharper highlight. No panel white or black |
 | 6 | Script | Close the Shadow Box and end the test session | The game is back as it was |
 | 7 | Owner | When the script says it is done: in the launcher's settings, under **Development folders**, press **Remove** beside the folder | Both packages are gone from the Mod Manager |
-| 8 | Owner | Close the game and say so in chat | Claude deletes that one archive from the game's `archive\pc\mod` and says it is gone |
+| 8 | Script | When the game is next closed, delete `EDGEmat_SurfaceCheck.archive`, and only it, from the game's `archive\pc\mod` | It is gone; the game's other archives are as they were |
 
 | Run | Result |
 |---|---|
 | 2026-12-31, step 4 outside the game | As expected with a stand-in for REDnode, on a copy of the project: two colors, two layers, the wrong path refused |
-| | Not run in the game yet |
+| 2027-01-01, steps 5 and 6, EDGEweb | **Passed**: see [A new surface in the game](#a-new-surface-in-the-game). The box closed again |
+| | Steps 1 to 4 and 7 not run yet; step 8 waits for the game to be closed |
 
 ### View in Shadow Box
 

@@ -391,7 +391,7 @@ Never over the game's own `.mltemplate`: that recolors every item using the surf
 |---|---|---|
 | T1 Suggest | Read the picture; return per region the ranked surfaces with their closest colors and shine, and pictures | An agent picks by look at once (surface pictures, shine by number) |
 | T2 Build | Pick or change, masks from the regions, the best kept by comparing bakes | One call from a PNG to a finished setup |
-| T3 New surface | A surface made from the picture: a copy of a surface with its textures replaced. New colors showed the game reads a mod's `.mltemplate`; one with a mod's own textures is **unverified** and checked in the game first (the check is built, 2026-12-30: testing, "A new surface in the game") | Make, when nothing fits |
+| T3 New surface | A surface made from the picture: a copy of a surface with its textures replaced. New colors showed the game reads a mod's `.mltemplate`; one with a mod's own textures is drawn too (**confirmed in the game 2027-01-01**: testing, "A new surface in the game") | Make, when nothing fits |
 | T4 Service | A REDnode service in this repo (`packages/edgemat-service`), for other REDnode packages. **Built 2026-12-31**, not run in the game yet. REDnode's mod services do it as they are, so no request | The same in the game, for the apps. REDagent does not need it: REDnode runs EDGEmat's MCP server for in-game assistants, so `mat_match` and `mat_match_build` reach it when REDnode carries 0.6.0 |
 
 Every step ships in the UI (**Match a Picture...**) and the MCP server together, and in edgemat-core for EDGEfab.
