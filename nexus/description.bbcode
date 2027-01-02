@@ -7,7 +7,7 @@
 [line]
 
 [quote][size=4][b][color=#fcee0a]STATUS: PREVIEW[/color][/b][/size]
-Version 0.5.0 finds, recolors, composes and makes materials, puts the game's own materials on a mesh's parts, keeps what you are working on at hand on the Desk, and tells you which item to give V to see it. Everything on this page is built and tested on the developer's PC. It reads game version 2.5; the newest in-game checks were made on 2.51.
+Version 0.6.0 finds, recolors, composes and makes materials, matches a picture with the game's surfaces, puts the game's own materials on a mesh's parts, edits a mesh's looks, keeps what you are working on at hand on the Desk, and tells you which item to give V to see it. Everything on this page is built and tested on the developer's PC. It reads game version 2.5; the newest in-game checks were made on 2.51.
 [b]This is a VS Code extension, not a game mod.[/b] It never changes your game's files: it saves into a WolvenKit project, which REDcode packs into a mod. Do not install it with Vortex.[/quote]
 
 [line]
@@ -36,6 +36,18 @@ A prop or object in your project, such as one made with EDGEfab, shows its parts
 
 [size=4][b][color=#19f3ff]Compose a worn material, with no mask to paint[/color][/b][/size]
 Right-click a part on the Desk and choose [b]Compose a Material...[/b] Pick a base, such as painted iron in beige, then add layers over it: rust, dirt, dust, worn paint. For each, say how much it covers ("light wear", "patches", "scratches") and pick the pattern that places it. EDGEmat makes the whole layered material, on the part itself or as a new look of the mesh.
+
+[size=4][b][color=#19f3ff]Match a picture with the game's surfaces[/color][/b][/size]
+Have a picture of a texture, such as the one that came with a 3D model? Right-click a part on the Desk and choose [b]Match a Picture...[/b] EDGEmat splits it into its main colors and shows, for each, the game surfaces that look most like it. Then it builds them in layers on the part, where the picture has them, and shows the result beside the original. Say what a color is made of, such as rust for the brown, and it looks there first.
+
+[size=4][b][color=#19f3ff]A surface the game does not have[/color][/b][/size]
+Old planks, a weave, a printed cloth: [b]Make a Surface from a Picture...[/b] turns a photo or a texture into a surface like the game's own, with its bumps and shine, repeated over the part. Recolor it and change its finish like any other. On a 3D model whose texture is cut into many small pieces, planks and brick can break up; rust, plaster and leather do not.
+
+[size=4][b][color=#19f3ff]A mesh's looks, part by part[/color][/b][/size]
+[b]Edit Looks[/b] shows which material each look of a mesh wears on each part. Make a new look from another, change a part in one look only or in all of them, or hide it, with Undo.
+
+[size=4][b][color=#19f3ff]As your game draws it[/color][/b][/size]
+[b]View in Shadow Box[/b] shows a surface, a mesh or your unsaved edits in the running game, in a black room with one lamp. It needs REDnode and the Shadow Box.
 
 [size=4][b][color=#19f3ff]Which item to give V[/color][/b][/size]
 A mesh can be worn by several items, or only by NPCs. EDGEmat shows which of the game's items wear the look you changed, each with its command for REDnode's Console ([i]addItem("Items.Pants_01_basic_01")[/i]) and a Copy button. Install your project, press F10 in the game, open the Console, paste: V has it, in your colors.
@@ -66,7 +78,7 @@ Game Materials, a list of all the game's surfaces (about 390) and detail texture
 From the game, your WolvenKit project, a file on disk, or inside another mod's archive, without unpacking it. Right-click a [i].mlsetup[/i] or [i].mltemplate[/i] and choose [b]Open Material in EDGEmat[/b]. EDGEmat finds the right masks, and never changes the original.
 
 [size=4][b][color=#19f3ff]For AI assistants[/color][/b][/size]
-EDGEmat's MCP server comes with the extension and gives an AI assistant the same tools you have: find a garment, read its layers, recolor them, and save into your project or onto the Desk. Optional: every feature on this page works without one.
+EDGEmat's MCP server comes with the extension and gives an AI assistant the same tools you have: find a garment, read its layers, recolor them, match a picture, and save into your project or onto the Desk. [b]Connect an Assistant[/b] lists the ones on your PC and connects the one you pick. Optional: every feature on this page works without one.
 
 [size=5][b][color=#fcee0a]What is in the download[/color][/b][/size]
 
@@ -105,8 +117,8 @@ Or from a terminal: [i]code --install-extension edgemat-x.y.z.vsix[/i]. The step
 [size=5][b][color=#fcee0a]Roadmap[/color][/b][/size]
 
 [list]
-[*][b]Game Materials[/b], [b]Read[/b] and [b]Edit[/b]: the list of game materials, surface pages, the setup editor with editing and Save to Project, Find, the Desk, View in 3D with a live preview, New Material, the assistant's tools. Done: this version.[/*]
-[*][color=#19f3ff]Next:[/color] [b]Make[/b]: an editor for a mesh's looks, and the rest of materials for brand-new clothes and objects. Done so far: from a model's own textures, picked from the game, composed in layers, or made from a picture.[/*]
+[*][b]Game Materials[/b], [b]Read[/b] and [b]Edit[/b]: the list of game materials, surface pages, the setup editor with editing and Save to Project, Game Items, the Desk, View in 3D with a live preview, New Material, the assistant's tools. Done: this version.[/*]
+[*][color=#19f3ff]Next:[/color] [b]Make[/b]: the rest of materials for brand-new clothes and objects. Done so far: from a model's own textures, picked from the game, composed in layers, matched with a picture or made from one, and an editor for a mesh's looks.[/*]
 [*][b]Preview[/b]: shine, bumps, metal and detail on the 3D model are in since 0.4.0. Still to come: closer light and skin.[/*]
 [*][b]Beyond layers[/b]: colors no surface offers are in since 0.5.0. Still to come: other kinds of material.[/*]
 [*][b]Ship[/b]: a place in EDGEkit, and the docs a non-coder needs to recolor an item alone.[/*]
