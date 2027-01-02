@@ -126,6 +126,8 @@ From 0.3.0, the first preview (0.2.0 was never released). `.github/workflows/rel
 
    **For the next release's wiki** (each change a modder would notice since the last release, with the pages it touches; emptied after each release's step 6):
 
+   **Written for 0.6.0 on 2027-01-01**, on EDGEweb's branch `edgemat-0.6.0`: everything below but the pictures and Linux. After the release: rebase it on `main`, set the date in `index.md` and each `reviewed`, check the links, then merge. In `src/wikiPages.ts`, `find` can then go to `edgemat/game-items.html` and the Looks tab to `edgemat/looks.html`.
+
    | Change | EDGEweb pages |
    |---|---|
    | Linux, first stage (#27; only if the next release ships a Linux build, the owner's word) | `install.md`, `troubleshooting.md` |
