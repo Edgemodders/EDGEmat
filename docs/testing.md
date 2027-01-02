@@ -1693,7 +1693,7 @@ Added 2027-01-01 (design, "Match a picture", T3). A script can run it, and it co
 | SF4 | Click the body. In the setup, open the layer, then its surface's **Open** | The layer wears old planks. The surface's own page shows the picture in its own colors, one color, and its ways to shine and its bumps. Its **Bumps** picture shows the boards' edges, not "One flat tone" |
 | SF5 | Back in the setup, the layer's **Change...** | At the top **Make a surface from a picture...**, then **old planks** under **Made from pictures, here**, then the game's surfaces. Making one there puts it on the layer |
 | SF6 | Right-click the body › **Use a Game Surface...** › **old planks** | Its colors start with **New Color...** and **The picture's own colors** |
-| SF7 | On a part of a generated model in a project: **Match a Picture...** › **Its own texture** › **Laid out for this part**. In the list open a color | Only colors the part shows. Among its surfaces, **Make a surface from this part of the picture** |
+| SF7 | On a part of a generated model in a project: **Match a Picture...** › **Its own texture** › in the words box type `metal painted`, Enter. In the list open a color | Only colors the part shows. Among its surfaces, **Make a surface from this part of the picture** |
 | SF8 | On that part again: **Match a Picture...** | **The model's own texture** is offered |
 | SF9 | Right-click `medium_dumpster_a.mesh` › **Add to Project...**, with a project open | The mesh, its material, and `base\surfaces\materials\made\edgemat\old_planks_<code>` with its three textures are in the project |
 
@@ -1702,6 +1702,7 @@ Added 2027-01-01 (design, "Match a picture", T3). A script can run it, and it co
 | 2027-01-01, Claude by script, on the final code, VS Code 1.151.1, REDcode main 385fd3f, REDbridge 0.25.0 | **Passed**, all nine: SF1 to SF3 and SF9 on the dumpster, SF4 to SF8 on EDGEfab's vending machine. Found on the way and fixed: the empty part of a model's texture was matched as material; a part matched once did not offer the model's own texture again; the surface's page tinted the picture with its own color, then showed it too pale. The last change, the Desk's row saying "one surface" in place of "a game surface", was made after this run and not looked at again |
 | 2027-01-01, EDGEweb by script, the packaged 0.6.0 (built before the Bumps picture's fix) | **Passed**, SF1 to SF6 and SF9 (SF2 in 3.6 s, SF9 seven files in the project). Found: the surface page said "One flat tone" for the Bumps picture of boards that run across, since it was drawn from the sideways tilt only. Fixed the same day (`writeThumbnail`, unit tests in `scripts/thumbnail.test.mjs`; a made surface with such boards drawn and looked at). |
 | 2027-01-01, EDGEweb by script, the repacked 0.6.0 (591d97b), REDcode main 82d1c77, REDbridge 0.25.0 | **SF4 passed**: the Bumps picture shows the six boards, light and dark lines at their edges |
+| 2027-01-02, EDGEweb by script, the same file, REDcode main 5061bbc, REDbridge 0.26.0 | **SF7 and SF8 passed**, so all nine have on the packaged 0.6.0. SF7's step reworded: for the part's own texture the editor goes straight to the words, with no question how it is laid out |
 
 **By the owner** (EM24, when they like; it does not hold 0.6.0). F5 with **Run EDGEmat**, no game.
 
