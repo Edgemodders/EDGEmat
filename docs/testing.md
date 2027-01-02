@@ -1497,7 +1497,7 @@ Added 2026-12-21 (the owner's go): REDcode #57 lets the tool that opened a model
 | # | Do | Expect |
 |---|---|---|
 | AP1 | **Find** › **Search...** › `medium_dumpster_a`, Enter › **+** on `medium_dumpster_a.mesh`. On the Desk, the look `appearance_4` › its eye (**View in 3D**) | REDcode's 3D view on `appearance_4` |
-| AP2 | Right-click the dumpster's green body without dragging | A small menu at the pointer: the part's material name on top (`ml_medium_dumpsters_masksset_all`), then **Use a Game Surface...**, **Use a Game Material...**, **Match a Picture...**, **Compose a Material...**, **Edit Looks...**, **More for This Part...**. The body is outlined. Escape closes it |
+| AP2 | Right-click the dumpster's green body without dragging | A small menu at the pointer: the part's material name on top (`ml_medium_dumpsters_masksset_all`), then **Use a Game Surface...**, **Use a Game Material...**, **Compose a Material...**, **Match a Picture...**, **Edit Looks...**, **More for This Part...**. The body is outlined. Escape closes it |
 | AP3 | Right-click the body › **Use a Game Surface...** › `iron cast painted 01 300` › a red | "... now wears iron cast painted 01 300, ..." as on the Desk. The 3D view draws the body red; on the Desk the dumpster reads "edited on the Desk" |
 | AP4 | Right-click the body › **Edit Looks...** | The Looks tab of the dumpster, on `appearance_4`, the body's new material on it |
 | AP5 | Right-click a graffiti patch (`z_decals_a`) › **More for This Part...** | The menu of what can go on it, titled with `z_decals_a`, as a click on its row on the Desk gives |
@@ -1506,6 +1506,7 @@ Added 2026-12-21 (the owner's go): REDcode #57 lets the tool that opened a model
 
 | Run | Result |
 |---|---|
+| 2027-01-01, EDGEweb by script, the packaged 0.6.0, REDcode main 82d1c77 | **AP1 to AP6 passed**; AP7, with REDcode 0.10.20, to follow. AP3: the message and the Desk changed at once, the 3D view drew the red 6 to 21 s later on a busy PC |
 | 2026-12-24, EDGEweb by script, `edgemat-main-70315bb.vsix` in EDGEkit, REDcode main fd9f324, REDbridge 0.24.0 | **Passed**, AP1 to AP7 as expected (AP7 with REDcode 0.10.20). Found beside it: AP2's menu also has **Match a Picture...** (the step names it now); a right-click can pick the hidden part `off` lying in front (`chunk_invisible.mi`), asked of REDcode |
 
 ### Match check
@@ -1652,13 +1653,14 @@ Added 2026-12-30 (the owner asked for it: signs first). Lettering in the editor;
 | # | Do | Expect |
 |---|---|---|
 | MS1 | EDGEmat's side bar › **Game Items** › the magnifier › `medium_dumpster_a`, Enter. On the line `medium_dumpster_a.mesh`, its **+**. On the **Desk**, open that line, then the look `appearance_4` | The dumpster's materials under `appearance_4`; the body is `ml_medium_dumpsters_masksset_all` |
-| MS2 | Right-click the body › **Match a Picture...** (this part has no texture of its own, so the file dialog opens at once) › `E:\Modding\Cyberpunk 2077\Projects\EDGEmat_MatchTest\kowloon_sign.png` › **Laid out for this part** › type `painted metal`, Enter | A list titled "Match a Picture on ...: 6 colors": **Build it**, then **yellow, 53%**, **cool black, 15%** (the dark letters and bands), **greyish olive, 14%**, **warm grey, 13%**, **light greyish orange, 3%** (the cream letters) and **dark red, 1%** |
+| MS2 | Right-click the body › **Match a Picture...** (this part has no texture of its own, so the file dialog opens at once) › `E:\Modding\Cyberpunk 2077\Projects\EDGEmat_MatchTest\kowloon_sign.png` › **Laid out for this part** › type `painted metal`, Enter | A list titled "Match a Picture on ...: 6 colors": **Build it**, then **yellow, 34%**, **black, 30%**, **muted yellow, 12%**, **grey, 12%**, **cool black, 10%** and **light greyish orange, 3%** (the cream letters). (Since 2027-01-01 only what the body shows of the picture counts; before, the whole picture did, with yellow at 53% and a dark red) |
 | MS3 | **Build it** | A message that the body now wears the six surfaces, with **Show the Comparison** and **Open Setup** |
-| MS4 | **Show the Comparison** | **Look:** the picture on the left, the result on the right. Can you read `CITY` and the Chinese characters on the right as well as on the left? |
+| MS4 | **Show the Comparison** | **Look:** the picture on the left, the result on the right. Can you read `OON` and the Chinese strokes on the right as well as on the left? (Only the pieces the body uses are drawn, so `CITY` is not among them) |
 
 | Run | Result |
 |---|---|
 | 2026-12-30, through the core | The six colors as above, 0.053 from the picture, every letter readable |
+| 2027-01-01, EDGEweb by script, the packaged 0.6.0 (`dist\0.6.0\edgemat-0.6.0.vsix`) | **Passed**, all four: MS2's colors and MS4's letters as the steps now say. The same six colors through the core the same day, with the part's shape; the old six without it |
 | 2026-12-30, EDGEweb by script, `edgemat-main-2c8572f.vsix` | **Passed**, all four: exactly the six colors and shares, after 2.6 s. `CITY` reads as well as on the left; the Chinese characters can all be read, their thinnest strokes a little broken. MS2 reworded: no **Choose a picture...** list comes first on this part |
 
 ### Make a surface check
