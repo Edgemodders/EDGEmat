@@ -49,6 +49,10 @@ on:
         description: Update Nexus Mods (with Make a release) - upload the Nexus zip, its changelog and the page's description
         type: boolean
         default: false
+      openvsx:
+        description: Publish to Open VSX (with Make a release). Untick while Open VSX is down, and publish there later with Finish a release
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -167,7 +171,7 @@ jobs:
 
       # Each registry is tried even when another one failed; the run still fails if any of them did.
       - name: Open VSX
-        if: ${{ inputs.release && !cancelled() && steps.package.outcome == 'success' }}
+        if: ${{ inputs.release && inputs.openvsx && !cancelled() && steps.package.outcome == 'success' }}
         env:
           OVSX_PAT: ${{ secrets.OVSX_PAT }}
         run: |

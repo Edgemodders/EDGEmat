@@ -23,7 +23,9 @@ export async function textureImage(bridge: BridgeClient, dir: string, texture: s
   const name = crypto.createHash("sha1").update(`${source}:${size}:${contrast}:${texture}`).digest("hex").slice(0, 20) + ".png";
   const out = imageFile(dir, name);
   if (fs.existsSync(out)) return name;
-  if (fs.existsSync(out + ".flat")) return undefined;
+  // Another mark for relief: before 0.6.0 bumps that tilt only up and down were marked flat.
+  const flat = out + (source === "relief" ? ".flat2" : ".flat");
+  if (fs.existsSync(flat)) return undefined;
   return once(out, async () => {
     fs.mkdirSync(path.dirname(out), { recursive: true });
     const png = tempBeside(out, ".png"), made = tempBeside(out);
@@ -34,7 +36,7 @@ export async function textureImage(bridge: BridgeClient, dir: string, texture: s
         putInPlace(made, out);
         return name;
       }
-      fs.writeFileSync(out + ".flat", "");
+      fs.writeFileSync(flat, "");
       return undefined;
     } finally {
       fs.rmSync(png, { force: true });

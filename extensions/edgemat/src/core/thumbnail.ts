@@ -5,7 +5,7 @@
 import * as fs from "node:fs";
 import { PNG } from "pngjs";
 
-/** color: the image; alpha: its alpha channel (microblends); relief: a normal map's X channel, as shading. */
+/** color: the image; alpha: its alpha channel (microblends); relief: a normal map's tilt as shading, its X channel, or its Y where the bumps tilt only up and down (boards). */
 export type ThumbnailSource = "color" | "alpha" | "relief";
 
 /**
@@ -57,9 +57,20 @@ export function writeThumbnail(srcFile: string, outFile: string, size = 96, sour
     useAlpha = hi - lo > 8;
   }
 
+  // Relief: lit from the side, or from above when nearly all the tilt is up and down. The game's green points down,
+  // so it is turned over for the light to come from the top. "none" is for masks, which are in red.
+  const spread = (c: number) => {
+    const v: number[] = [];
+    for (let i = c; i < src.data.length; i += 4 * 97) v.push(src.data[i]);
+    v.sort((a, b) => a - b);
+    return v[Math.floor(v.length * 0.98)] - v[Math.floor(v.length * 0.02)];
+  };
+  const upDown = source === "relief" && contrast !== "none" && spread(0) * 4 < spread(1);
+  const relief = (i: number) => (upDown ? 255 - src.data[i + 1] : src.data[i]);
+
   const sample = (x: number, y: number, c: number): number => {
     const i = (y * src.width + x) * 4;
-    return useAlpha ? src.data[i + 3] : source === "relief" ? src.data[i] : src.data[i + c];
+    return useAlpha ? src.data[i + 3] : source === "relief" ? relief(i) : src.data[i + c];
   };
   const acc = new Float64Array(size * size * 3);
   if (step < 1) {
@@ -85,7 +96,7 @@ export function writeThumbnail(srcFile: string, outFile: string, size = 96, sour
         for (let x = sx0; x < sx1; x++) {
           const i = (y * src.width + x) * 4;
           if (useAlpha) { r += src.data[i + 3]; g += src.data[i + 3]; b += src.data[i + 3]; }
-          else if (source === "relief") { r += src.data[i]; g += src.data[i]; b += src.data[i]; }
+          else if (source === "relief") { const v = relief(i); r += v; g += v; b += v; }
           else { r += src.data[i]; g += src.data[i + 1]; b += src.data[i + 2]; }
           n++;
         }

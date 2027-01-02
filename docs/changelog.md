@@ -56,6 +56,7 @@ Other: EDGEmat gives back about 1 GB of memory when you are not using it
 - After a save, a setup's page stays where you had scrolled it, instead of jumping to its top.
 - On a setup's page, a layer's list of colors keeps its place after you pick a color or save, and opens at the layer's color. Before, it jumped to its top each time.
 - **View in 3D keeps every material when you change the look while it is still drawing.** Before, parts of a mesh could stay flat pink until you picked another look and came back.
+- **Bumps that run across show on a surface's page.** For a surface whose bumps tilt only up and down, such as level boards, the page said "One flat tone" in place of the Bumps picture.
 - **Narrow tabs.** On a surface's page the colors no longer slide over the preview, and on a setup's tab a layer's settings no longer run past the edge.
 - **Color swatches show a game color as the game draws it.** Before, a surface's swatches (and their plain names, and "closest to" a color) were much darker than the color in the game, often by half: checked in the game on 2026-12-22. The 3D view was right all along. Colors chosen by words or "closest to" now land where you expect in the game.
 - A game surface put on a part is the right size when only some of the mesh's looks wear that part. Before, it could be stretched over the whole part (seven times too large on a dumpster).

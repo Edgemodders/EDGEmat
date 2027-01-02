@@ -1497,7 +1497,7 @@ Added 2026-12-21 (the owner's go): REDcode #57 lets the tool that opened a model
 | # | Do | Expect |
 |---|---|---|
 | AP1 | **Find** › **Search...** › `medium_dumpster_a`, Enter › **+** on `medium_dumpster_a.mesh`. On the Desk, the look `appearance_4` › its eye (**View in 3D**) | REDcode's 3D view on `appearance_4` |
-| AP2 | Right-click the dumpster's green body without dragging | A small menu at the pointer: the part's material name on top (`ml_medium_dumpsters_masksset_all`), then **Use a Game Surface...**, **Use a Game Material...**, **Match a Picture...**, **Compose a Material...**, **Edit Looks...**, **More for This Part...**. The body is outlined. Escape closes it |
+| AP2 | Right-click the dumpster's green body without dragging | A small menu at the pointer: the part's material name on top (`ml_medium_dumpsters_masksset_all`), then **Use a Game Surface...**, **Use a Game Material...**, **Compose a Material...**, **Match a Picture...**, **Edit Looks...**, **More for This Part...**. The body is outlined. Escape closes it |
 | AP3 | Right-click the body › **Use a Game Surface...** › `iron cast painted 01 300` › a red | "... now wears iron cast painted 01 300, ..." as on the Desk. The 3D view draws the body red; on the Desk the dumpster reads "edited on the Desk" |
 | AP4 | Right-click the body › **Edit Looks...** | The Looks tab of the dumpster, on `appearance_4`, the body's new material on it |
 | AP5 | Right-click a graffiti patch (`z_decals_a`) › **More for This Part...** | The menu of what can go on it, titled with `z_decals_a`, as a click on its row on the Desk gives |
@@ -1506,6 +1506,7 @@ Added 2026-12-21 (the owner's go): REDcode #57 lets the tool that opened a model
 
 | Run | Result |
 |---|---|
+| 2027-01-01, EDGEweb by script, the packaged 0.6.0, REDcode main 82d1c77 | **Passed**, AP1 to AP7 (AP7 with REDcode 0.10.20). AP3: the message and the Desk changed at once, the 3D view drew the red 6 to 21 s later on a busy PC |
 | 2026-12-24, EDGEweb by script, `edgemat-main-70315bb.vsix` in EDGEkit, REDcode main fd9f324, REDbridge 0.24.0 | **Passed**, AP1 to AP7 as expected (AP7 with REDcode 0.10.20). Found beside it: AP2's menu also has **Match a Picture...** (the step names it now); a right-click can pick the hidden part `off` lying in front (`chunk_invisible.mi`), asked of REDcode |
 
 ### Match check
@@ -1652,13 +1653,14 @@ Added 2026-12-30 (the owner asked for it: signs first). Lettering in the editor;
 | # | Do | Expect |
 |---|---|---|
 | MS1 | EDGEmat's side bar › **Game Items** › the magnifier › `medium_dumpster_a`, Enter. On the line `medium_dumpster_a.mesh`, its **+**. On the **Desk**, open that line, then the look `appearance_4` | The dumpster's materials under `appearance_4`; the body is `ml_medium_dumpsters_masksset_all` |
-| MS2 | Right-click the body › **Match a Picture...** (this part has no texture of its own, so the file dialog opens at once) › `E:\Modding\Cyberpunk 2077\Projects\EDGEmat_MatchTest\kowloon_sign.png` › **Laid out for this part** › type `painted metal`, Enter | A list titled "Match a Picture on ...: 6 colors": **Build it**, then **yellow, 53%**, **cool black, 15%** (the dark letters and bands), **greyish olive, 14%**, **warm grey, 13%**, **light greyish orange, 3%** (the cream letters) and **dark red, 1%** |
+| MS2 | Right-click the body › **Match a Picture...** (this part has no texture of its own, so the file dialog opens at once) › `E:\Modding\Cyberpunk 2077\Projects\EDGEmat_MatchTest\kowloon_sign.png` › **Laid out for this part** › type `painted metal`, Enter | A list titled "Match a Picture on ...: 6 colors": **Build it**, then **yellow, 34%**, **black, 30%**, **muted yellow, 12%**, **grey, 12%**, **cool black, 10%** and **light greyish orange, 3%** (the cream letters). (Since 2027-01-01 only what the body shows of the picture counts; before, the whole picture did, with yellow at 53% and a dark red) |
 | MS3 | **Build it** | A message that the body now wears the six surfaces, with **Show the Comparison** and **Open Setup** |
-| MS4 | **Show the Comparison** | **Look:** the picture on the left, the result on the right. Can you read `CITY` and the Chinese characters on the right as well as on the left? |
+| MS4 | **Show the Comparison** | **Look:** the picture on the left, the result on the right. Can you read `OON` and the Chinese strokes on the right as well as on the left? (Only the pieces the body uses are drawn, so `CITY` is not among them) |
 
 | Run | Result |
 |---|---|
 | 2026-12-30, through the core | The six colors as above, 0.053 from the picture, every letter readable |
+| 2027-01-01, EDGEweb by script, the packaged 0.6.0 (`dist\0.6.0\edgemat-0.6.0.vsix`) | **Passed**, all four: MS2's colors and MS4's letters as the steps now say. The same six colors through the core the same day, with the part's shape; the old six without it |
 | 2026-12-30, EDGEweb by script, `edgemat-main-2c8572f.vsix` | **Passed**, all four: exactly the six colors and shares, after 2.6 s. `CITY` reads as well as on the left; the Chinese characters can all be read, their thinnest strokes a little broken. MS2 reworded: no **Choose a picture...** list comes first on this part |
 
 ### Make a surface check
@@ -1688,7 +1690,7 @@ Added 2027-01-01 (design, "Match a picture", T3). A script can run it, and it co
 | SF1 | EDGEmat's side bar › **Game Items** › the magnifier › `medium_dumpster_a`, Enter. On the line `medium_dumpster_a.mesh`, its **+**. On the **Desk**, open that line, then the look `default` | The dumpster's materials; the body is `ml_medium_dumpsters_masksset_all` |
 | SF2 | Right-click the body › **Make a Surface from a Picture...** › `E:\Modding\Cyberpunk 2077\Projects\EDGEmat_MatchTest\planks.png` › **Satin** › **Strong** › type `old planks`, Enter | A message that the body now wears old planks, a surface made from the picture, with **Open Setup** |
 | SF3 | Right-click `medium_dumpster_a.mesh` › **View in 3D** | **Look:** is the dumpster made of wooden boards, with dark gaps between them and the grain along them? |
-| SF4 | Click the body. In the setup, open the layer, then its surface's **Open** | The layer wears old planks. The surface's own page shows the picture in its own colors, one color, and its ways to shine and its bumps |
+| SF4 | Click the body. In the setup, open the layer, then its surface's **Open** | The layer wears old planks. The surface's own page shows the picture in its own colors, one color, and its ways to shine and its bumps. Its **Bumps** picture shows the boards' edges, not "One flat tone" |
 | SF5 | Back in the setup, the layer's **Change...** | At the top **Make a surface from a picture...**, then **old planks** under **Made from pictures, here**, then the game's surfaces. Making one there puts it on the layer |
 | SF6 | Right-click the body › **Use a Game Surface...** › **old planks** | Its colors start with **New Color...** and **The picture's own colors** |
 | SF7 | On a part of a generated model in a project: **Match a Picture...** › **Its own texture** › **Laid out for this part**. In the list open a color | Only colors the part shows. Among its surfaces, **Make a surface from this part of the picture** |
@@ -1698,6 +1700,7 @@ Added 2027-01-01 (design, "Match a picture", T3). A script can run it, and it co
 | Run | Result |
 |---|---|
 | 2027-01-01, Claude by script, on the final code, VS Code 1.151.1, REDcode main 385fd3f, REDbridge 0.25.0 | **Passed**, all nine: SF1 to SF3 and SF9 on the dumpster, SF4 to SF8 on EDGEfab's vending machine. Found on the way and fixed: the empty part of a model's texture was matched as material; a part matched once did not offer the model's own texture again; the surface's page tinted the picture with its own color, then showed it too pale. The last change, the Desk's row saying "one surface" in place of "a game surface", was made after this run and not looked at again |
+| 2027-01-01, EDGEweb by script, the packaged 0.6.0 (built before the Bumps picture's fix) | **Passed**, SF1 to SF6 and SF9 (SF2 in 3.6 s, SF9 seven files in the project). Found: the surface page said "One flat tone" for the Bumps picture of boards that run across, since it was drawn from the sideways tilt only. Fixed the same day (`writeThumbnail`, unit tests in `scripts/thumbnail.test.mjs`; a made surface with such boards drawn and looked at). SF4 on the new package is still to run |
 
 **By the owner** (EM24, when they like; it does not hold 0.6.0). F5 with **Run EDGEmat**, no game.
 

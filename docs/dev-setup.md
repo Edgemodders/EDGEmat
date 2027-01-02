@@ -126,6 +126,8 @@ From 0.3.0, the first preview (0.2.0 was never released). `.github/workflows/rel
 
    **For the next release's wiki** (each change a modder would notice since the last release, with the pages it touches; emptied after each release's step 6):
 
+   **Written for 0.6.0 on 2027-01-01**, on EDGEweb's branch `edgemat-0.6.0`: everything below but the pictures and Linux. After the release: rebase it on `main`, set the date in `index.md` and each `reviewed`, check the links, then merge. In `src/wikiPages.ts`, `find` can then go to `edgemat/game-items.html` and the Looks tab to `edgemat/looks.html`.
+
    | Change | EDGEweb pages |
    |---|---|
    | Linux, first stage (#27; only if the next release ships a Linux build, the owner's word) | `install.md`, `troubleshooting.md` |
@@ -143,6 +145,8 @@ From 0.3.0, the first preview (0.2.0 was never released). `.github/workflows/rel
    | The book in the side bar's top header (EDGEkit only) | `index.md` (where the wiki buttons are named) |
    | Pictures wanted since 0.5.0: **New Color...** beside the swatches (`setup-editor.md`), the **Compose a Material** list and its result in 3D (`desk.md`) | the owner's or EDGEweb's screenshot run |
    | Screenshots out of date since 0.4.0's wiki (EDGEweb's report): `edgemat/index-overview.png` and `install-first-start.png` (no Project view), `assistants-connect.png` (Reveal the server file), `view-in-3d-sneakers.png` and `view-in-3d-jacket.png` (no shine or bumps; also on `platform.html`) | the owner's or EDGEweb's screenshot run |
+
+**When Open VSX is down** (its maintenance of January 2027): release without it (`gh workflow run release.yml --ref main -f release=true -f nexus=true -f openvsx=false`). When it is back, and the owner has signed its new agreements: `gh workflow run finish-release.yml --ref main -f version=<version> -f openvsx=true`, which builds EDGEkit's copy from the tag. Until then EDGEkit keeps the earlier version.
 
 **When a release run stops partway** (0.3.2, 2026-11-13: the VS Code Marketplace step failed on an expired `VSCE_PAT`, so npm never ran): do not run Release again, which stops at "already released". Fix the cause (renew the token in the organisation's secrets), then **Actions** › **Finish a release** › **Run workflow** with the version and what is missing (`gh workflow run finish-release.yml --ref main -f version=<version> -f marketplace=true -f npm=true`). It works from the tag: the Marketplace gets the GitHub release's VSIX, and npm the MCP server and the core built from the tag, skipping a package already at that version. `VSCE_PAT` is an Azure DevOps personal access token with the **Marketplace › Manage** scope for **All accessible organizations**; they expire, at most a year after they are made.
 
