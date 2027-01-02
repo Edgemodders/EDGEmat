@@ -11,7 +11,7 @@ Last updated 2027-01-01.
 | Released | **0.5.0, 2026-12-20**: the VS Code Marketplace, Open VSX, GitHub, Nexus and npm (the MCP server and the core package) |
 | On main, for 0.6.0 | The Looks editor, Match a Picture, Make a Surface from a Picture, View in Shadow Box, actions on a part in REDcode's 3D view, Search and Filter in every view, Connect an Assistant for more apps |
 | 0.6.0 is prepared | On the branch `release-0.6.0` (version, changelog, README, Nexus text; every check passed; a build-only release run passed), with its wiki on EDGEweb's branch `edgemat-0.6.0`. Nothing is published |
-| 0.6.0 waits on | Your test EM21 (Connect an Assistant), REDcode's release with its #57, and your go |
+| 0.6.0 waits on | Your test EM21 (Connect an Assistant), and EDGEweb's script runs on the packaged version. You gave the go on 2027-01-01 for when both are clean, before REDcode's release with #57. Open VSX is under maintenance: 0.6.0 goes there later, after you sign its new agreements |
 | Phases | M0 to M3 done. **M4 Make**, **M5 Preview** and **M6 Beyond mlsetup** in progress. M7 Ship planned, with the stores, npm and Nexus done early |
 | Wardrobe Designer | W0 to W2 done, **W3 Reshape** in progress. Its first release (0.1.0) waits on EM8, EM2, then its install test |
 | Next up | EM23 with you, for the Match service. After 0.6.0: changing a game item's own plain materials (M6) |
