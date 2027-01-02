@@ -11,7 +11,7 @@ Last updated 2027-01-01.
 | Released | **0.5.0, 2026-12-20**: the VS Code Marketplace, Open VSX, GitHub, Nexus and npm (the MCP server and the core package) |
 | On main, for 0.6.0 | The Looks editor, Match a Picture, Make a Surface from a Picture, View in Shadow Box, actions on a part in REDcode's 3D view, Search and Filter in every view, Connect an Assistant for more apps |
 | 0.6.0 is prepared | On the branch `release-0.6.0` (version, changelog, README, Nexus text; every check passed; a build-only release run passed), with its wiki on EDGEweb's branch `edgemat-0.6.0`. Nothing is published |
-| 0.6.0 waits on | Your test EM21 (Connect an Assistant), and two short script steps on the newest package (AP1, SF4); EDGEweb's other runs on the packaged version are all clean. You gave the go on 2027-01-01 for when both are clean, before REDcode's release with #57. Open VSX is under maintenance: 0.6.0 goes there later, after you sign its new agreements |
+| 0.6.0 waits on | Your test EM21 (Connect an Assistant), and nothing else: EDGEweb's script runs on the final package are all clean. You gave the go on 2027-01-01 for when it has passed, before REDcode's release with #57. Open VSX is under maintenance: 0.6.0 goes there later, after you sign its new agreements |
 | Phases | M0 to M3 done. **M4 Make**, **M5 Preview** and **M6 Beyond mlsetup** in progress. M7 Ship planned, with the stores, npm and Nexus done early |
 | Wardrobe Designer | W0 to W2 done, **W3 Reshape** in progress. Its first release (0.1.0) waits on EM8, EM2, then its install test |
 | Next up | EM23 with you, for the Match service. After 0.6.0: changing a game item's own plain materials (M6) |
@@ -79,7 +79,7 @@ Last updated 2027-01-01.
 
 | What | Detail |
 |---|---|
-| **2027-01-01: the last script runs for 0.6.0, and one fault fixed** | EDGEweb ran the packaged 0.6.0 through the 3D view's right-click, Make a Surface and the sign: everything as expected. It found that a surface of boards that run across showed "One flat tone" in place of its bumps; fixed and packed again |
+| **2027-01-01: the last script runs for 0.6.0, and one fault fixed** | EDGEweb ran the packaged 0.6.0 through the 3D view's right-click, Make a Surface and the sign: everything as expected. It found that a surface of boards that run across showed "One flat tone" in place of its bumps; fixed, packed again, and seen right on the new package |
 | **2027-01-01: four old check mods out of EDGEdeck** | The hair, new color, compose and looks checks left the library, as you said. They leave the game at the next deploy, once it is closed |
 | **2027-01-01: Make a Surface from a Picture (T3)** | You can make a surface when the game has none that fits: right-click a part on the Desk, **Make a Surface from a Picture...**, and give it a photo or a texture. Also in **Use a Game Surface...**, in the setup editor and in **Match a Picture...**; assistants have `mat_surface`. With this, EDGEmat can find, change or make a material for a part, which was the goal for EDGEfab's models. One limit: planks or brick can break up on a generated model, whose texture is cut into small pieces; rust, plaster and leather do not |
 | **2027-01-01: Match a Picture no longer counts the empty part of a model's texture** | Found by clicking through it on EDGEfab's vending machine: up to 81% of a part's texture is blank, and a dark part came out white. Now only what the part shows is matched, and the same machine comes out in its dark greys and blues |

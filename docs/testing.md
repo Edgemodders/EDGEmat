@@ -1506,7 +1506,7 @@ Added 2026-12-21 (the owner's go): REDcode #57 lets the tool that opened a model
 
 | Run | Result |
 |---|---|
-| 2027-01-01, EDGEweb by script, the packaged 0.6.0, REDcode main 82d1c77 | **Passed**, AP1 to AP7 (AP7 with REDcode 0.10.20). AP3: the message and the Desk changed at once, the 3D view drew the red 6 to 21 s later on a busy PC |
+| 2027-01-01, EDGEweb by script, the packaged 0.6.0, REDcode main 82d1c77 | **Passed**, AP1 to AP7 (AP7 with REDcode 0.10.20); AP1 again on the repacked file (591d97b). AP3: the message and the Desk changed at once, the 3D view drew the red 6 to 21 s later on a busy PC |
 | 2026-12-24, EDGEweb by script, `edgemat-main-70315bb.vsix` in EDGEkit, REDcode main fd9f324, REDbridge 0.24.0 | **Passed**, AP1 to AP7 as expected (AP7 with REDcode 0.10.20). Found beside it: AP2's menu also has **Match a Picture...** (the step names it now); a right-click can pick the hidden part `off` lying in front (`chunk_invisible.mi`), asked of REDcode |
 
 ### Match check
@@ -1700,7 +1700,8 @@ Added 2027-01-01 (design, "Match a picture", T3). A script can run it, and it co
 | Run | Result |
 |---|---|
 | 2027-01-01, Claude by script, on the final code, VS Code 1.151.1, REDcode main 385fd3f, REDbridge 0.25.0 | **Passed**, all nine: SF1 to SF3 and SF9 on the dumpster, SF4 to SF8 on EDGEfab's vending machine. Found on the way and fixed: the empty part of a model's texture was matched as material; a part matched once did not offer the model's own texture again; the surface's page tinted the picture with its own color, then showed it too pale. The last change, the Desk's row saying "one surface" in place of "a game surface", was made after this run and not looked at again |
-| 2027-01-01, EDGEweb by script, the packaged 0.6.0 (built before the Bumps picture's fix) | **Passed**, SF1 to SF6 and SF9 (SF2 in 3.6 s, SF9 seven files in the project). Found: the surface page said "One flat tone" for the Bumps picture of boards that run across, since it was drawn from the sideways tilt only. Fixed the same day (`writeThumbnail`, unit tests in `scripts/thumbnail.test.mjs`; a made surface with such boards drawn and looked at). SF4 on the new package is still to run |
+| 2027-01-01, EDGEweb by script, the packaged 0.6.0 (built before the Bumps picture's fix) | **Passed**, SF1 to SF6 and SF9 (SF2 in 3.6 s, SF9 seven files in the project). Found: the surface page said "One flat tone" for the Bumps picture of boards that run across, since it was drawn from the sideways tilt only. Fixed the same day (`writeThumbnail`, unit tests in `scripts/thumbnail.test.mjs`; a made surface with such boards drawn and looked at). |
+| 2027-01-01, EDGEweb by script, the repacked 0.6.0 (591d97b), REDcode main 82d1c77, REDbridge 0.25.0 | **SF4 passed**: the Bumps picture shows the six boards, light and dark lines at their edges |
 
 **By the owner** (EM24, when they like; it does not hold 0.6.0). F5 with **Run EDGEmat**, no game.
 
